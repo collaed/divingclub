@@ -14,6 +14,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 /**
  * @property int $id
@@ -41,7 +42,37 @@ class LibraryFile extends Model
     }
 
     // Visibility levels ordered from most to least restrictive
-    const VISIBILITY_OPTIONS = ['public', 'members', 'instructors', 'bureau'];
+    const VISIBILITY_OPTIONS = ['public', 'members', 'instructors', 'auditor', 'bureau'];
+
+    /** Icon/label/Bootstrap-color per visibility tier — single source of truth for the views. */
+    public static function visibilityMeta(): array
+    {
+        return [
+            'public' => ['icon' => '🌍', 'label' => __('Public'), 'color' => 'success', 'description' => __('Public — visible to everyone')],
+            'members' => ['icon' => '👥', 'label' => __('Members'), 'color' => 'primary', 'description' => __('Members — logged-in members')],
+            'instructors' => ['icon' => '🎓', 'label' => __('Instructors'), 'color' => 'info', 'description' => __('Instructors — instructors & bureau')],
+            'auditor' => ['icon' => '🧾', 'label' => __('Financial auditors'), 'color' => 'warning', 'description' => __('Financial auditors — bureau & finance auditors')],
+            'bureau' => ['icon' => '🔒', 'label' => __('Bureau'), 'color' => 'danger', 'description' => __('Bureau — bureau only')],
+        ];
+    }
+
+    /**
+     * Which "elevated" visibility tiers (anything beyond public/members) are
+     * present in each folder — drives the restricted-folder badge. Every tier
+     * actually present is returned (not a single "ceiling"), since instructors
+     * and auditor are parallel tiers rather than nested.
+     *
+     * @return Collection<string, array<int, string>>
+     */
+    public static function elevatedTiersByFolder(): Collection
+    {
+        return static::where('original_name', '!=', '.folder')
+            ->get(['folder', 'visibility'])
+            ->groupBy('folder')
+            ->map(fn ($rows) => $rows->pluck('visibility')->unique()
+                ->reject(fn ($v) => in_array($v, ['public', 'members']))->values()->all())
+            ->filter(fn ($tiers) => $tiers !== []);
+    }
 
     /** @return BelongsTo<User, $this> */
     public function uploader(): BelongsTo
@@ -58,11 +89,16 @@ class LibraryFile extends Model
         if ($user->isBureau()) {
             return $q; // bureau sees everything
         }
+
+        $tiers = ['public', 'members'];
         if ($user->hasAnyRole(['instructor'])) {
-            return $q->whereIn('visibility', ['public', 'members', 'instructors']);
+            $tiers[] = 'instructors';
+        }
+        if ($user->isAuditor()) {
+            $tiers[] = 'auditor';
         }
 
-        return $q->whereIn('visibility', ['public', 'members']);
+        return $q->whereIn('visibility', $tiers);
     }
 
     public function scopePublic(Builder $q): Builder

@@ -52,8 +52,9 @@ class LibraryController extends Controller
         $fileCounts = LibraryFile::where('original_name', '!=', '.folder')
             ->selectRaw('folder, count(*) as cnt')->groupBy('folder')->pluck('cnt', 'folder');
         $subfolderCounts = $folders->reject(fn (string $f): bool => $f === '/')->countBy(fn (string $f): string => dirname($f));
+        $elevatedTiers = LibraryFile::elevatedTiersByFolder();
 
-        return view('admin.library.index', compact('files', 'folder', 'folders', 'search', 'fileCounts', 'subfolderCounts'));
+        return view('admin.library.index', compact('files', 'folder', 'folders', 'search', 'fileCounts', 'subfolderCounts', 'elevatedTiers'));
     }
 
     public function upload(Request $request): BinaryFileResponse|RedirectResponse
@@ -62,7 +63,7 @@ class LibraryController extends Controller
             'files' => 'required|array|min:1',
             'files.*' => 'file|max:51200',
             'folder' => 'required|string|max:255',
-            'visibility' => 'required|in:public,members,instructors,bureau',
+            'visibility' => 'required|in:public,members,instructors,auditor,bureau',
             'description' => 'nullable|string|max:500',
         ]);
 
@@ -109,7 +110,7 @@ class LibraryController extends Controller
     public function update(Request $request, LibraryFile $file): BinaryFileResponse|JsonResponse|RedirectResponse
     {
         $request->validate([
-            'visibility' => 'required|in:public,members,instructors,bureau',
+            'visibility' => 'required|in:public,members,instructors,auditor,bureau',
             'folder' => 'required|string',
             'description' => 'nullable|string|max:500',
         ]);

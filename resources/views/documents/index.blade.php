@@ -42,10 +42,9 @@
                             <div class="col-md-3">
                                 <label class="form-label small">{{ __('Visible to') }}</label>
                                 <select name="visibility" class="form-select form-select-sm">
-                                    <option value="public">@icon('🌍') {{ __('Everyone (public)') }}</option>
-                                    <option value="members" selected>@icon('👥') {{ __('Members') }}</option>
-                                    <option value="instructors">@icon('🎓') {{ __('Instructors & Bureau') }}</option>
-                                    <option value="bureau">@icon('🔒') {{ __('Bureau only') }}</option>
+                                    @foreach(\App\Models\LibraryFile::visibilityMeta() as $v => $meta)
+                                        <option value="{{ $v }}" {{ $v === 'members' ? 'selected' : '' }}>@icon($meta['icon']) {{ $meta['label'] }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                             <div class="col-md-2">
@@ -64,7 +63,13 @@
             <div class="card dc-card mb-3">
                 <div class="card-header py-2">{{ __('Folders') }}</div>
                 <div style="max-height:500px;overflow-y:auto">
-                    <a href="{{ route('documents.index', ['folder' => '/']) }}" class="list-group-item list-group-item-action py-1 border-0 {{ $folder === '/' ? 'active' : '' }}" style="font-size:13px">📁 {{ __('Root') }}</a>
+                    <a href="{{ route('documents.index', ['folder' => '/']) }}" class="list-group-item list-group-item-action py-1 border-0 {{ $folder === '/' ? 'active' : '' }}" style="font-size:13px">
+                        📁 {{ __('Root') }}
+                        @foreach($elevatedTiers['/'] ?? [] as $tier)
+                            @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
+                            <span class="badge bg-{{ $meta['color'] }} py-0" style="font-size:9px" title="{{ __('Contains :tier files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
+                        @endforeach
+                    </a>
                     @foreach($folders as $f)
                         @if($f !== '/')
                         @php
@@ -84,6 +89,10 @@
                            style="padding-left:{{ 8 + $depth * 16 }}px;font-size:13px;{{ $depth > 0 && !$isAncestor && !$isActive ? 'display:none' : '' }}">
                             <span class="tree-arrow" style="display:inline-block;width:14px;font-size:10px;cursor:pointer">{{ $isOpen ? '▼' : '▶' }}</span>
                             {{ $isActive ? '📂' : '📁' }} {{ basename($f) }}
+                            @foreach($elevatedTiers[$f] ?? [] as $tier)
+                                @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
+                                <span class="badge bg-{{ $meta['color'] }} py-0" style="font-size:9px" title="{{ __('Contains :tier files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
+                            @endforeach
                         </a>
                         @endif
                     @endforeach
@@ -181,7 +190,13 @@
                         @foreach($subfolders as $sf)
                             <tr style="cursor:pointer" onclick="window.location='{{ route('documents.index', ['folder' => $sf]) }}'">
                                 <td>📁</td>
-                                <td><a href="{{ route('documents.index', ['folder' => $sf]) }}" class="text-decoration-none fw-bold">{{ basename($sf) }}</a></td>
+                                <td>
+                                    <a href="{{ route('documents.index', ['folder' => $sf]) }}" class="text-decoration-none fw-bold">{{ basename($sf) }}</a>
+                                    @foreach($elevatedTiers[$sf] ?? [] as $tier)
+                                        @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
+                                        <span class="badge bg-{{ $meta['color'] }}" style="font-size:9px" title="{{ __('Contains :tier files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
+                                    @endforeach
+                                </td>
                                 <td></td><td></td><td></td><td></td>
                             </tr>
                         @endforeach
@@ -209,14 +224,16 @@
                                                 @csrf @method('PUT')
                                                 <input type="hidden" name="folder" value="{{ $f->folder }}">
                                                 <select name="visibility" class="form-select form-select-sm py-0" style="font-size:0.75rem;width:auto;display:inline" onchange="this.form.submit()">
-                                                    @foreach(['public' => '🌍', 'members' => '👥', 'instructors' => '🎓', 'bureau' => '🔒'] as $v => $icon)
-                                                        <option value="{{ $v }}" {{ $f->visibility === $v ? 'selected' : '' }}>@icon($icon) {{ ucfirst($v) }}</option>
+                                                    @foreach(\App\Models\LibraryFile::visibilityMeta() as $v => $meta)
+                                                        <option value="{{ $v }}" {{ $f->visibility === $v ? 'selected' : '' }}>@icon($meta['icon']) {{ $meta['label'] }}</option>
                                                     @endforeach
                                                 </select>
                                             </form>
                                         @else
-                                            @php $icons = ['public' => '🌍', 'members' => '👥', 'instructors' => '🎓', 'bureau' => '🔒']; @endphp
-                                            <span class="small">@icon($icons[$f->visibility] ?? '') {{ ucfirst($f->visibility) }}</span>
+                                            @php $meta = \App\Models\LibraryFile::visibilityMeta()[$f->visibility] ?? null; @endphp
+                                            @if($meta)
+                                                <span class="badge bg-{{ $meta['color'] }}">@icon($meta['icon']) {{ $meta['label'] }}</span>
+                                            @endif
                                         @endif
                                     </td>
                                     <td class="text-nowrap small">
@@ -245,10 +262,9 @@
 
             {{-- Visibility legend --}}
             <div class="small text-muted mt-2">
-                @icon('🌍') {{ __('Public — visible to everyone') }} ·
-                @icon('👥') {{ __('Members — logged-in members') }} ·
-                @icon('🎓') {{ __('Instructors — instructors & bureau') }} ·
-                @icon('🔒') {{ __('Bureau — bureau only') }}
+                @foreach(\App\Models\LibraryFile::visibilityMeta() as $meta)
+                    @icon($meta['icon']) {{ $meta['description'] }} @if(!$loop->last) · @endif
+                @endforeach
             </div>
         </div>
     </div>

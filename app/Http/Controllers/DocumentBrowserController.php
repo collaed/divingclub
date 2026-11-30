@@ -180,6 +180,7 @@ class DocumentBrowserController extends Controller
             ->values();
 
         $canManage = LibraryFile::canManage($user);
+        $elevatedTiers = LibraryFile::elevatedTiersByFolder();
 
         $subfolders = $folders->filter(function ($f) use ($folder): bool {
             if (! $folder || $f === $folder) {
@@ -193,7 +194,7 @@ class DocumentBrowserController extends Controller
         // Personal documents (medical certs, certifications, etc.)
         $myDocuments = $user ? $user->documents()->orderByDesc('created_at')->limit(20)->get() : collect();
 
-        return view('documents.index', compact('files', 'folder', 'folders', 'subfolders', 'canManage', 'search', 'myDocuments'));
+        return view('documents.index', compact('files', 'folder', 'folders', 'subfolders', 'canManage', 'search', 'myDocuments', 'elevatedTiers'));
     }
 
     public function upload(Request $request): RedirectResponse
@@ -204,7 +205,7 @@ class DocumentBrowserController extends Controller
             'files' => 'required|array|min:1',
             'files.*' => 'file|max:51200',
             'folder' => 'required|string',
-            'visibility' => 'required|in:public,members,instructors,bureau',
+            'visibility' => 'required|in:public,members,instructors,auditor,bureau',
             'description' => 'nullable|string|max:500',
         ]);
 
@@ -264,7 +265,7 @@ class DocumentBrowserController extends Controller
         abort_unless(LibraryFile::canManage(auth()->user()), 403);
 
         $request->validate([
-            'visibility' => 'required|in:public,members,instructors,bureau',
+            'visibility' => 'required|in:public,members,instructors,auditor,bureau',
             'folder' => 'nullable|string',
             'description' => 'nullable|string|max:500',
         ]);
