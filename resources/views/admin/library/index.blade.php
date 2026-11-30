@@ -28,7 +28,7 @@
                         📁 {{ __('Root') }}
                         @foreach($folderTiers['/'] ?? [] as $tier)
                             @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
-                            <span class="badge bg-{{ $meta['color'] }}" style="font-size:9px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
+                            <span class="badge bg-{{ $meta['color'] }}" style="font-size:12px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
                         @endforeach
                         @if(($subfolderCounts['/'] ?? 0) || ($fileCounts['/'] ?? 0))
                             <span class="text-muted ms-1" style="font-size:11px" title="{{ __(':files file(s), :folders subfolder(s)', ['files' => $fileCounts['/'] ?? 0, 'folders' => $subfolderCounts['/'] ?? 0]) }}">({{ $fileCounts['/'] ?? 0 }}, {{ $subfolderCounts['/'] ?? 0 }})</span>
@@ -70,7 +70,7 @@
                                 {{ $isActive ? '📂' : '📁' }} {{ basename($f) }}
                                 @foreach($folderTiers[$f] ?? [] as $tier)
                                     @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
-                                    <span class="badge bg-{{ $meta['color'] }}" style="font-size:9px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
+                                    <span class="badge bg-{{ $meta['color'] }}" style="font-size:12px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
                                 @endforeach
                                 @if(($subfolderCounts[$f] ?? 0) || ($fileCounts[$f] ?? 0))
                                     <span class="text-muted ms-1" style="font-size:11px" title="{{ __(':files file(s), :folders subfolder(s)', ['files' => $fileCounts[$f] ?? 0, 'folders' => $subfolderCounts[$f] ?? 0]) }}">({{ $fileCounts[$f] ?? 0 }}, {{ $subfolderCounts[$f] ?? 0 }})</span>
