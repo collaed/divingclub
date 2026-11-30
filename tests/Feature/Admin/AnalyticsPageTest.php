@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\TrafficDailyStat;
+use App\Models\TrafficIpVisit;
+use App\Models\TrafficUriStat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Group;
@@ -24,22 +27,23 @@ class AnalyticsPageTest extends TestCase
 
     public function test_bureau_master_can_open_analytics(): void
     {
-        config(['services.umami.share_url' => 'https://analytics.example/share/abc/cep']);
-
         $this->actingAs($this->createBureauUser())
             ->get(route('admin.analytics.index'))
             ->assertOk()
-            ->assertSee('analytics.example/share/abc/cep', false);
+            ->assertSee(__('Site analytics'));
     }
 
-    public function test_shows_setup_hint_when_share_url_missing(): void
+    public function test_shows_traffic_data_from_the_sync_tables(): void
     {
-        config(['services.umami.share_url' => null]);
+        TrafficDailyStat::create(['date' => today(), 'total_requests' => 42, 'anon_requests' => 10, 'bot_requests' => 5, 'unique_ips' => 8]);
+        TrafficUriStat::create(['date' => today(), 'uri' => '/events', 'is_bot' => false, 'hits' => 20]);
+        TrafficIpVisit::create(['date' => today(), 'ip' => '203.0.113.5', 'hits' => 3]);
 
         $this->actingAs($this->createBureauUser())
             ->get(route('admin.analytics.index'))
             ->assertOk()
-            ->assertSee('not configured yet');
+            ->assertSee('/events')
+            ->assertSee('203.0.113.5');
     }
 
     public function test_member_without_the_permission_is_denied(): void

@@ -437,7 +437,7 @@ Route::middleware(['auth', 'verified.email'])->group(function () {
         Route::post('/equipment/maintenance/{maintenance}/complete', [EquipmentController::class, 'completeMaintenance'])->name('equipment.maintenance.complete');
     });
 
-    // Site analytics (Umami embed) — its own permission so it can be delegated.
+    // Site traffic analytics (built from the Caddy access log) — its own permission so it can be delegated.
     Route::middleware('can:view analytics')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
     });
