@@ -95,6 +95,18 @@ class SyncTrafficStatsTest extends TestCase
         $this->assertSame(1, TrafficDailyStat::where('date', today())->sole()->total_requests);
     }
 
+    public function test_an_overlong_uri_is_truncated_instead_of_crashing_the_run(): void
+    {
+        $ts = now()->startOfDay()->addHours(10)->timestamp;
+        file_put_contents($this->logPath, $this->line($ts, '/'.str_repeat('a', 600), 'Mozilla/5.0', '203.0.113.5'));
+        config(['tracking.access_log_path' => $this->logPath]);
+
+        $this->artisan('traffic:sync-stats')->assertExitCode(0);
+
+        $this->assertSame(1, TrafficDailyStat::where('date', today())->sole()->total_requests);
+        $this->assertSame(500, mb_strlen(TrafficUriStat::sole()->uri));
+    }
+
     public function test_it_is_a_no_op_when_no_log_path_is_configured(): void
     {
         config(['tracking.access_log_path' => null]);

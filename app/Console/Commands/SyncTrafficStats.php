@@ -65,7 +65,10 @@ class SyncTrafficStats extends Command
                 }
 
                 $request = $row['request'] ?? [];
-                $uri = (string) ($request['uri'] ?? '/');
+                // A handful of malformed/abusive requests carry a "URI" that's
+                // actually a huge embedded data: URL — truncate to the column
+                // width rather than let one bad line crash the whole run.
+                $uri = mb_substr((string) ($request['uri'] ?? '/'), 0, 500);
                 $ua = (string) ($request['headers']['User-Agent'][0] ?? '');
                 $ip = (string) ($request['remote_ip'] ?? '');
                 $cookie = $request['headers']['Cookie'][0] ?? null;
