@@ -51,4 +51,8 @@ Schedule::command('horizon:snapshot')->everyFifteenMinutes();
 // this is a no-op (see CloudflareUsageService).
 Schedule::command('cloudflare:sync-usage')->dailyAt('05:00')->after(fn () => ScheduleHeartbeat::beat('cloudflare-usage'));
 
+// Feeds the /admin/analytics history chart + top-URIs/IP-visits tables from
+// this server's own Caddy access log. No-op where ACCESS_LOG_PATH isn't set.
+Schedule::command('traffic:sync-stats')->everyFifteenMinutes()->after(fn () => ScheduleHeartbeat::beat('traffic-stats'));
+
 Schedule::command('events:evaluate-automation')->everyFifteenMinutes()->after(fn () => ScheduleHeartbeat::beat('event-automation'));

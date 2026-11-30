@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Console\Commands;
+
+use App\Models\ThemeSetting;
+use App\Models\TrafficDailyStat;
+use App\Models\TrafficIpVisit;
+use App\Models\TrafficUriStat;
+use App\Services\TrafficLogClassifier;
+use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
+
+/**
+ * Parses this server's Caddy JSON access log into the three traffic_*
+ * tables that feed /admin/analytics. See devdocs or the class docblocks on
+ * TrafficDailyStat/TrafficUriStat/TrafficIpVisit for what each table is for.
+ */
+class SyncTrafficStats extends Command
+{
+    protected $signature = 'traffic:sync-stats {--backfill : Also process every rotated .gz archive on disk, ignoring the cursor}';
+
+    protected $description = 'Parse the Caddy access log into traffic_daily_stats/traffic_uri_stats/traffic_ip_visits for /admin/analytics';
+
+    private const CURSOR_KEY = 'traffic_log_last_synced_at';
+
+    public function handle(): int
+    {
+        $path = config('tracking.access_log_path');
+        if (! $path || ! is_file($path)) {
+            $this->info('No access log configured or found — nothing to do.');
+
+            return self::SUCCESS;
+        }
+
+        $backfill = (bool) $this->option('backfill');
+        $cursor = $backfill ? 0.0 : (float) (ThemeSetting::get(self::CURSOR_KEY) ?? 0);
+
+        $files = $this->filesToScan($path, $cursor, $backfill);
+
+        /** @var array<string, array{total: int, anon: int, bot: int, ips: array<string, true>}> $daily */
+        $daily = [];
+        /** @var array<string, int> $uriHits keyed "date|uri|is_bot" */
+        $uriHits = [];
+        /** @var array<string, int> $ipHits keyed "date|ip" */
+        $ipHits = [];
+
+        $latestTs = $cursor;
+        $lines = 0;
+
+        foreach ($files as $file) {
+            foreach ($this->readLines($file) as $json) {
+                $row = json_decode($json, true);
+                if (! is_array($row) || ($row['logger'] ?? null) !== 'http.log.access.log1') {
+                    continue;
+                }
+
+                $ts = (float) ($row['ts'] ?? 0);
+                if ($ts <= $cursor) {
+                    continue;
+                }
+
+                $request = $row['request'] ?? [];
+                $uri = (string) ($request['uri'] ?? '/');
+                $ua = (string) ($request['headers']['User-Agent'][0] ?? '');
+                $ip = (string) ($request['remote_ip'] ?? '');
+                $cookie = $request['headers']['Cookie'][0] ?? null;
+
+                $date = Carbon::createFromTimestamp($ts)->format('Y-m-d');
+                $isBot = TrafficLogClassifier::isBot($ua, $uri);
+                $isAnon = TrafficLogClassifier::isAnonymous($cookie);
+                $isReal = TrafficLogClassifier::isRealAppRoute($uri);
+
+                $daily[$date] ??= ['total' => 0, 'anon' => 0, 'bot' => 0, 'ips' => []];
+                $daily[$date]['total']++;
+                if ($isAnon) {
+                    $daily[$date]['anon']++;
+                }
+                if ($isBot) {
+                    $daily[$date]['bot']++;
+                }
+                if ($ip !== '') {
+                    $daily[$date]['ips'][$ip] = true;
+                }
+
+                $uriKey = $date.'|'.$uri.'|'.($isBot ? '1' : '0');
+                $uriHits[$uriKey] = ($uriHits[$uriKey] ?? 0) + 1;
+
+                if ($isReal && ! $isBot && $ip !== '') {
+                    $ipKey = $date.'|'.$ip;
+                    $ipHits[$ipKey] = ($ipHits[$ipKey] ?? 0) + 1;
+                }
+
+                $lines++;
+                $latestTs = max($latestTs, $ts);
+            }
+        }
+
+        foreach ($daily as $date => $stats) {
+            $model = TrafficDailyStat::firstOrNew(['date' => $date]);
+            $model->total_requests = ($model->exists ? $model->total_requests : 0) + $stats['total'];
+            $model->anon_requests = ($model->exists ? $model->anon_requests : 0) + $stats['anon'];
+            $model->bot_requests = ($model->exists ? $model->bot_requests : 0) + $stats['bot'];
+            // unique_ips is a per-run count re-merged with whatever was already
+            // stored — not exact across multiple runs on the same day, but
+            // good enough for the dashboard's "distinct visitors" number and
+            // never shrinks what was already recorded.
+            $model->unique_ips = max($model->unique_ips ?? 0, count($stats['ips']));
+            $model->save();
+        }
+
+        foreach ($uriHits as $key => $hits) {
+            [$date, $uri, $isBot] = explode('|', $key, 3);
+            $model = TrafficUriStat::firstOrNew(['date' => $date, 'uri' => $uri, 'is_bot' => (bool) $isBot]);
+            $model->hits = ($model->exists ? $model->hits : 0) + $hits;
+            $model->save();
+        }
+
+        foreach ($ipHits as $key => $hits) {
+            [$date, $ip] = explode('|', $key, 2);
+            $model = TrafficIpVisit::firstOrNew(['date' => $date, 'ip' => $ip]);
+            $model->hits = ($model->exists ? $model->hits : 0) + $hits;
+            $model->save();
+        }
+
+        if (! $backfill && $latestTs > $cursor) {
+            ThemeSetting::set(self::CURSOR_KEY, (string) $latestTs);
+        }
+
+        $this->prune();
+
+        $this->info("Processed {$lines} log line(s) across ".count($files).' file(s).');
+
+        return self::SUCCESS;
+    }
+
+    /** @return list<string> */
+    private function filesToScan(string $livePath, float $cursor, bool $backfill): array
+    {
+        $dir = dirname($livePath);
+        $stem = pathinfo($livePath, PATHINFO_FILENAME);
+        $rotated = glob($dir.'/'.$stem.'-*.log.gz') ?: [];
+
+        if (! $backfill) {
+            $rotated = array_filter($rotated, fn (string $f): bool => filemtime($f) >= $cursor);
+        }
+
+        sort($rotated);
+
+        return [...$rotated, $livePath];
+    }
+
+    /** @return \Generator<string> */
+    private function readLines(string $path): \Generator
+    {
+        $isGz = str_ends_with($path, '.gz');
+        $handle = $isGz ? gzopen($path, 'r') : fopen($path, 'r');
+        if (! $handle) {
+            return;
+        }
+
+        $eof = $isGz ? 'gzeof' : 'feof';
+        $gets = $isGz ? 'gzgets' : 'fgets';
+
+        while (! $eof($handle)) {
+            $line = $gets($handle);
+            if ($line !== false && trim($line) !== '') {
+                yield $line;
+            }
+        }
+
+        $isGz ? gzclose($handle) : fclose($handle);
+    }
+
+    private function prune(): void
+    {
+        TrafficDailyStat::where('date', '<', today()->subDays((int) config('tracking.traffic_daily_retention_days')))->delete();
+        TrafficUriStat::where('date', '<', today()->subDays((int) config('tracking.traffic_uri_retention_days')))->delete();
+        TrafficIpVisit::where('date', '<', today()->subDays((int) config('tracking.traffic_ip_retention_days')))->delete();
+    }
+}

@@ -31,4 +31,23 @@ return [
 
     'retention_days' => (int) env('TRACKING_RETENTION_DAYS', 3),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Traffic log stats (/admin/analytics)
+    |--------------------------------------------------------------------------
+    |
+    | Path to this server's Caddy JSON access log (staging: access.log,
+    | prod: prod-access.log — see .kiro/steering/deployment.md). Unset
+    | locally — `traffic:sync-stats` logs a notice and exits cleanly when
+    | the path isn't configured or doesn't exist, same as other legacy-sync
+    | commands that expect a server-only path.
+    |
+    */
+
+    'access_log_path' => env('ACCESS_LOG_PATH'),
+
+    'traffic_daily_retention_days' => (int) env('TRACKING_TRAFFIC_DAILY_RETENTION_DAYS', 90),
+    'traffic_uri_retention_days' => (int) env('TRACKING_TRAFFIC_URI_RETENTION_DAYS', 90),
+    'traffic_ip_retention_days' => (int) env('TRACKING_TRAFFIC_IP_RETENTION_DAYS', 30),
+
 ];
