@@ -20,7 +20,7 @@ class TrafficLogClassifier
      * this app's prod access logs: automated vulnerability scanners probing
      * for common CMS/framework fingerprints, not real visitors.
      */
-    private const BOT_USER_AGENT_PATTERN = '/bot|crawl|spider|curl|wget|python-requests|go-http-client|masscan|nmap|zgrab|scanner/i';
+    private const BOT_USER_AGENT_PATTERN = '/bot|crawl|spider|curl|wget|python-requests|go-http-client|masscan|nmap|zgrab|scanner|uptime-kuma|pingdom|statuscake|uptimerobot/i';
 
     private const BOT_URI_PATTERN = '#\.env|\.git/|\.svn/|\.hg/|wp-admin|wp-content|wp-login|wp-config|xmlrpc\.php|phpmyadmin|phpinfo|composer\.lock|Pipfile\.lock|Gemfile\.lock|vendor/composer|_ignition|\.vscode|Dockerfile|debug/|joomla#i';
 
