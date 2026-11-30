@@ -14,6 +14,11 @@ class TrafficLogClassifierTest extends TestCase
         $this->assertTrue(TrafficLogClassifier::isBot('Go-http-client/1.1', '/'));
     }
 
+    public function test_an_uptime_monitor_is_a_bot_not_a_real_visitor(): void
+    {
+        $this->assertTrue(TrafficLogClassifier::isBot('Uptime-Kuma/1.23.17', '/'));
+    }
+
     public function test_a_real_browser_probing_a_scanner_path_is_still_a_bot(): void
     {
         $this->assertTrue(TrafficLogClassifier::isBot(
