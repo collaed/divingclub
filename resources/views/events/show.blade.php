@@ -1,5 +1,12 @@
 <!-- Event detail page: registration, participants, payments, dive site, communications, photo gallery | ClubCEP.eu -->
 <x-layout :title="$event->title">
+    <style>
+        /* Bootstrap toggles .collapsed on this button to match the target's state;
+           rotate + color it so "there's more below" reads as a real affordance,
+           not a stray punctuation mark. */
+        .event-details-toggle { font-size: 1rem; transition: transform 0.2s ease; }
+        .event-details-toggle:not(.collapsed) { transform: rotate(180deg); }
+    </style>
     <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{{ route('events.index') }}">{{ __('Calendar') }}</a></li><li class="breadcrumb-item active">{{ $event->title }}</li></ol></nav>
 
     <div class="row">
@@ -13,7 +20,16 @@
                         <span class="badge" style="background:{{ $event->typeColor() }}">{{ ucfirst($event->event_type) }}</span>
                         <span class="badge bg-{{ $event->status === 'cancelled' ? 'danger' : ($event->status === 'completed' ? 'secondary' : 'success') }}">{{ __(ucfirst($event->status)) }}</span>
                         @if($isRoutine)
-                            <span class="small text-muted">{{ $event->event_date->format('d/m/Y') }}@if($event->location) · {{ $event->location }}@endif</span>
+                            @php
+                                $routineSummary = [$event->event_date->format('d/m/Y')];
+                                if ($event->event_time) {
+                                    $routineSummary[] = substr($event->event_time, 0, 5).($event->end_time ? '–'.substr($event->end_time, 0, 5) : '');
+                                }
+                                if ($event->location) {
+                                    $routineSummary[] = $event->location;
+                                }
+                            @endphp
+                            <span class="small text-muted">{{ implode(' · ', $routineSummary) }}</span>
                         @endif
                     </div>
                     <div class="d-flex gap-1 align-items-center">
@@ -33,7 +49,7 @@
                                 @endif
                             @endif
                         @endif
-                        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#eventDetailsBody" aria-expanded="{{ $isRoutine ? 'false' : 'true' }}" aria-controls="eventDetailsBody" title="{{ __('Show/hide venue details') }}">▾</button>
+                        <button class="btn btn-sm btn-outline-primary event-details-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#eventDetailsBody" aria-expanded="{{ $isRoutine ? 'false' : 'true' }}" aria-controls="eventDetailsBody" title="{{ __('Show/hide venue details') }}">▾</button>
                     </div>
                 </div>
                 <div class="collapse {{ $isRoutine ? '' : 'show' }}" id="eventDetailsBody">
