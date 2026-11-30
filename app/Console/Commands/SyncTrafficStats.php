@@ -52,7 +52,10 @@ class SyncTrafficStats extends Command
         foreach ($files as $file) {
             foreach ($this->readLines($file) as $json) {
                 $row = json_decode($json, true);
-                if (! is_array($row) || ($row['logger'] ?? null) !== 'http.log.access.log1') {
+                // The trailing log-id number (log0, log1, ...) is just Caddy's
+                // internal counter and differs per site config — staging and
+                // prod don't necessarily match.
+                if (! is_array($row) || ! str_starts_with((string) ($row['logger'] ?? ''), 'http.log.access.')) {
                     continue;
                 }
 
