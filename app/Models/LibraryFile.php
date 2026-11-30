@@ -57,20 +57,21 @@ class LibraryFile extends Model
     }
 
     /**
-     * Which "elevated" visibility tiers (anything beyond public/members) are
-     * present in each folder — drives the restricted-folder badge. Every tier
-     * actually present is returned (not a single "ceiling"), since instructors
-     * and auditor are parallel tiers rather than nested.
+     * Which visibility tiers are present in each folder — drives the
+     * per-folder accessibility badges in the sidebar tree, so a bureau
+     * member filing a document can tell at a glance who can already find
+     * things in a given folder. Every tier actually present is returned
+     * (not a single "ceiling"), since instructors and auditor are parallel
+     * tiers rather than nested.
      *
      * @return Collection<string, array<int, string>>
      */
-    public static function elevatedTiersByFolder(): Collection
+    public static function visibilityTiersByFolder(): Collection
     {
         return static::where('original_name', '!=', '.folder')
             ->get(['folder', 'visibility'])
             ->groupBy('folder')
-            ->map(fn ($rows) => $rows->pluck('visibility')->unique()
-                ->reject(fn ($v) => in_array($v, ['public', 'members']))->values()->all())
+            ->map(fn ($rows) => $rows->pluck('visibility')->unique()->values()->all())
             ->filter(fn ($tiers) => $tiers !== []);
     }
 
@@ -133,5 +134,15 @@ class LibraryFile extends Model
     public static function canManage(?User $user): bool
     {
         return $user && ($user->isBureau() || $user->hasAnyRole(['instructor']));
+    }
+
+    /**
+     * Files uploaded to an "incoming" folder are raw, unmatched personal
+     * documents (licence/medical scans) staged for `incoming:process` to
+     * file against the right member — never meant to be member-browsable.
+     */
+    public static function isIncomingFolder(string $folder): bool
+    {
+        return stripos($folder, 'incoming') !== false;
     }
 }

@@ -52,9 +52,9 @@ class LibraryController extends Controller
         $fileCounts = LibraryFile::where('original_name', '!=', '.folder')
             ->selectRaw('folder, count(*) as cnt')->groupBy('folder')->pluck('cnt', 'folder');
         $subfolderCounts = $folders->reject(fn (string $f): bool => $f === '/')->countBy(fn (string $f): string => dirname($f));
-        $elevatedTiers = LibraryFile::elevatedTiersByFolder();
+        $folderTiers = LibraryFile::visibilityTiersByFolder();
 
-        return view('admin.library.index', compact('files', 'folder', 'folders', 'search', 'fileCounts', 'subfolderCounts', 'elevatedTiers'));
+        return view('admin.library.index', compact('files', 'folder', 'folders', 'search', 'fileCounts', 'subfolderCounts', 'folderTiers'));
     }
 
     public function upload(Request $request): BinaryFileResponse|RedirectResponse
@@ -68,6 +68,7 @@ class LibraryController extends Controller
         ]);
 
         $folder = $request->input('folder', '/');
+        $isIncoming = LibraryFile::isIncomingFolder($folder);
 
         $stored = [];
         foreach ($request->file('files') as $file) {
@@ -80,7 +81,9 @@ class LibraryController extends Controller
                 'mime_type' => $file->getMimeType(),
                 'size' => $file->getSize(),
                 'folder' => $folder,
-                'visibility' => $request->input('visibility'),
+                // Unmatched intake scans are bureau-only regardless of what
+                // was picked in the form — they aren't filed to a member yet.
+                'visibility' => $isIncoming ? 'bureau' : $request->input('visibility'),
                 'description' => $request->input('description'),
                 'uploaded_by' => auth()->id(),
             ]);
@@ -91,7 +94,7 @@ class LibraryController extends Controller
         LibraryFile::where('folder', $folder)->where('original_name', '.folder')->delete();
 
         // Auto-copy to incoming/ for member matching
-        if (stripos($folder, 'incoming') !== false) {
+        if ($isIncoming) {
             $incomingDir = storage_path('app/incoming');
             if (! is_dir($incomingDir)) {
                 mkdir($incomingDir, 0755, true);
@@ -115,7 +118,10 @@ class LibraryController extends Controller
             'description' => 'nullable|string|max:500',
         ]);
 
-        $file->update($request->only('visibility', 'folder', 'description'));
+        $targetFolder = $request->input('folder');
+        $visibility = LibraryFile::isIncomingFolder($targetFolder) ? 'bureau' : $request->input('visibility');
+
+        $file->update(['visibility' => $visibility] + $request->only('folder', 'description'));
 
         return back()->with('success', __('File updated.'));
     }

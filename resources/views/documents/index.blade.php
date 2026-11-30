@@ -65,9 +65,9 @@
                 <div style="max-height:500px;overflow-y:auto">
                     <a href="{{ route('documents.index', ['folder' => '/']) }}" class="list-group-item list-group-item-action py-1 border-0 {{ $folder === '/' ? 'active' : '' }}" style="font-size:13px">
                         📁 {{ __('Root') }}
-                        @foreach($elevatedTiers['/'] ?? [] as $tier)
+                        @foreach($folderTiers['/'] ?? [] as $tier)
                             @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
-                            <span class="badge bg-{{ $meta['color'] }} py-0" style="font-size:9px" title="{{ __('Contains :tier files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
+                            <span class="badge bg-{{ $meta['color'] }} py-0" style="font-size:9px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
                         @endforeach
                     </a>
                     @foreach($folders as $f)
@@ -89,9 +89,9 @@
                            style="padding-left:{{ 8 + $depth * 16 }}px;font-size:13px;{{ $depth > 0 && !$isAncestor && !$isActive ? 'display:none' : '' }}">
                             <span class="tree-arrow" style="display:inline-block;width:14px;font-size:10px;cursor:pointer">{{ $isOpen ? '▼' : '▶' }}</span>
                             {{ $isActive ? '📂' : '📁' }} {{ basename($f) }}
-                            @foreach($elevatedTiers[$f] ?? [] as $tier)
+                            @foreach($folderTiers[$f] ?? [] as $tier)
                                 @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
-                                <span class="badge bg-{{ $meta['color'] }} py-0" style="font-size:9px" title="{{ __('Contains :tier files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
+                                <span class="badge bg-{{ $meta['color'] }} py-0" style="font-size:9px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
                             @endforeach
                         </a>
                         @endif
@@ -192,9 +192,9 @@
                                 <td>📁</td>
                                 <td>
                                     <a href="{{ route('documents.index', ['folder' => $sf]) }}" class="text-decoration-none fw-bold">{{ basename($sf) }}</a>
-                                    @foreach($elevatedTiers[$sf] ?? [] as $tier)
+                                    @foreach($folderTiers[$sf] ?? [] as $tier)
                                         @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
-                                        <span class="badge bg-{{ $meta['color'] }}" style="font-size:9px" title="{{ __('Contains :tier files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
+                                        <span class="badge bg-{{ $meta['color'] }}" style="font-size:9px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
                                     @endforeach
                                 </td>
                                 <td></td><td></td><td></td><td></td>

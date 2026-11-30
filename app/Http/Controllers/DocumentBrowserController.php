@@ -180,7 +180,7 @@ class DocumentBrowserController extends Controller
             ->values();
 
         $canManage = LibraryFile::canManage($user);
-        $elevatedTiers = LibraryFile::elevatedTiersByFolder();
+        $folderTiers = LibraryFile::visibilityTiersByFolder();
 
         $subfolders = $folders->filter(function ($f) use ($folder): bool {
             if (! $folder || $f === $folder) {
@@ -194,7 +194,7 @@ class DocumentBrowserController extends Controller
         // Personal documents (medical certs, certifications, etc.)
         $myDocuments = $user ? $user->documents()->orderByDesc('created_at')->limit(20)->get() : collect();
 
-        return view('documents.index', compact('files', 'folder', 'folders', 'subfolders', 'canManage', 'search', 'myDocuments', 'elevatedTiers'));
+        return view('documents.index', compact('files', 'folder', 'folders', 'subfolders', 'canManage', 'search', 'myDocuments', 'folderTiers'));
     }
 
     public function upload(Request $request): RedirectResponse
@@ -209,6 +209,9 @@ class DocumentBrowserController extends Controller
             'description' => 'nullable|string|max:500',
         ]);
 
+        $folder = $request->input('folder');
+        $isIncoming = LibraryFile::isIncomingFolder($folder);
+
         foreach ($request->file('files') as $file) {
             $path = $file->store('library', 'local');
             LibraryFile::create([
@@ -217,15 +220,17 @@ class DocumentBrowserController extends Controller
                 'path' => $path,
                 'mime_type' => $file->getMimeType(),
                 'size' => $file->getSize(),
-                'folder' => $request->input('folder'),
-                'visibility' => $request->input('visibility'),
+                'folder' => $folder,
+                // Unmatched intake scans are bureau-only regardless of what
+                // was picked in the form — they aren't filed to a member yet.
+                'visibility' => $isIncoming ? 'bureau' : $request->input('visibility'),
                 'description' => $request->input('description'),
                 'uploaded_by' => auth()->id(),
             ]);
         }
 
         // Remove folder placeholder now that real files exist
-        LibraryFile::where('folder', $request->input('folder'))
+        LibraryFile::where('folder', $folder)
             ->where('original_name', '.folder')->delete();
 
         return back()->with('success', __(':count file(s) uploaded.', ['count' => count($request->file('files'))]));
@@ -270,7 +275,10 @@ class DocumentBrowserController extends Controller
             'description' => 'nullable|string|max:500',
         ]);
 
-        $file->update($request->only('visibility', 'folder', 'description'));
+        $targetFolder = $request->input('folder', $file->folder);
+        $visibility = LibraryFile::isIncomingFolder($targetFolder) ? 'bureau' : $request->input('visibility');
+
+        $file->update(['visibility' => $visibility] + $request->only('folder', 'description'));
 
         return back()->with('success', __('File updated.'));
     }
