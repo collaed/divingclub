@@ -97,7 +97,7 @@ class LibraryVisibilityTest extends TestCase
         ]);
 
         $response = $this->actingAs($bureau)->get(route('admin.library.index'))->assertOk();
-        $response->assertSee('Contains '.LibraryFile::visibilityMeta()['bureau']['label'].' files', false);
+        $response->assertSee('Contains '.LibraryFile::visibilityMeta()['bureau']['label'].'-visible files', false);
     }
 
     public function test_a_folder_with_elevated_content_still_shows_a_badge_to_a_member_who_can_only_see_part_of_it(): void
@@ -119,6 +119,59 @@ class LibraryVisibilityTest extends TestCase
         // The folder is visible (it has a members-visible file) and flagged as
         // holding elevated content, but the bureau-only file itself never leaks.
         $response->assertDontSee('Secret Minutes.pdf');
-        $response->assertSee('Contains '.LibraryFile::visibilityMeta()['bureau']['label'].' files', false);
+        $response->assertSee('Contains '.LibraryFile::visibilityMeta()['bureau']['label'].'-visible files', false);
+    }
+
+    public function test_a_members_only_folder_still_shows_its_own_tier_badge(): void
+    {
+        $member = $this->createMemberUser();
+
+        LibraryFile::create([
+            'filename' => 'a.pdf', 'original_name' => 'Agenda.pdf', 'path' => 'library/a.pdf',
+            'mime_type' => 'application/pdf', 'size' => 100, 'folder' => '/Agendas', 'visibility' => 'members',
+            'uploaded_by' => $member->id,
+        ]);
+
+        // Folder-level badges show every tier actually present, including
+        // plain "members" — a bureau member filing something needs to know
+        // who can already find things in a folder, not just whether it's
+        // "restricted" beyond the member/public baseline.
+        $this->actingAs($member)->get(route('documents.index'))->assertOk()
+            ->assertSee('Contains '.LibraryFile::visibilityMeta()['members']['label'].'-visible files', false);
+    }
+
+    public function test_uploading_into_an_incoming_folder_forces_bureau_visibility_on_both_browsers(): void
+    {
+        Storage::fake('local');
+        $bureau = $this->createBureauUser();
+
+        $this->actingAs($bureau)->post(route('documents.upload'), [
+            'files' => [UploadedFile::fake()->create('scan1.pdf', 100, 'application/pdf')],
+            'folder' => '/incoming', 'visibility' => 'members',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('library_files', ['original_name' => 'scan1.pdf', 'visibility' => 'bureau']);
+
+        $this->actingAs($bureau)->post(route('admin.library.upload'), [
+            'files' => [UploadedFile::fake()->create('scan2.pdf', 100, 'application/pdf')],
+            'folder' => '/incoming', 'visibility' => 'public',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('library_files', ['original_name' => 'scan2.pdf', 'visibility' => 'bureau']);
+    }
+
+    public function test_an_unmatched_intake_scan_cannot_be_reopened_to_members_by_editing_it(): void
+    {
+        $bureau = $this->createBureauUser();
+
+        $file = LibraryFile::create([
+            'filename' => 'scan.pdf', 'original_name' => 'ACCADIA Lydija LS-0503.pdf', 'path' => 'library/scan.pdf',
+            'mime_type' => 'application/pdf', 'size' => 100, 'folder' => '/incoming', 'visibility' => 'bureau',
+            'uploaded_by' => $bureau->id,
+        ]);
+
+        $this->actingAs($bureau)->put(route('admin.library.update', $file), [
+            'visibility' => 'members', 'folder' => '/incoming',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('library_files', ['id' => $file->id, 'visibility' => 'bureau']);
     }
 }
