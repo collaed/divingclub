@@ -49,7 +49,7 @@
                                 @endif
                             @endif
                         @endif
-                        <button class="btn btn-sm btn-outline-primary event-details-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#eventDetailsBody" aria-expanded="{{ $isRoutine ? 'false' : 'true' }}" aria-controls="eventDetailsBody" title="{{ __('Show/hide venue details') }}">▾</button>
+                        <button class="btn btn-sm btn-primary event-details-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#eventDetailsBody" aria-expanded="{{ $isRoutine ? 'false' : 'true' }}" aria-controls="eventDetailsBody" title="{{ __('Show/hide venue details') }}">▾</button>
                     </div>
                 </div>
                 <div class="collapse {{ $isRoutine ? '' : 'show' }}" id="eventDetailsBody">
