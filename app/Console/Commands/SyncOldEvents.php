@@ -19,6 +19,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class SyncOldEvents extends Command
 {
@@ -603,12 +604,8 @@ class SyncOldEvents extends Command
                 continue;
             }
 
-            $storagePath = "private/medical/{$user->id}/{$f['name']}";
-            $dir = storage_path("app/private/medical/{$user->id}");
-            if (! is_dir($dir)) {
-                mkdir($dir, 0755, true);
-            }
-            file_put_contents(storage_path("app/{$storagePath}"), $content);
+            $storagePath = self::legacyMedicalCertPath((int) $user->id, $f['name']);
+            Storage::disk('local')->put($storagePath, $content);
 
             Document::where('user_id', $user->id)->where('category', 'medical')->where('is_current', true)->update(['is_current' => false]);
             $doc = Document::create([
@@ -628,6 +625,20 @@ class SyncOldEvents extends Command
         if ($imported > 0) {
             $this->line("    Medical certs: {$imported} updated from VisitesMed");
         }
+    }
+
+    /**
+     * Relative to the 'local' disk's own root (storage/app/private/ — not
+     * storage/app/), so Storage::disk('local') resolves it the same way
+     * every other reader (downloads, OCR, exports) does. A prior version of
+     * this prefixed the path with 'private/' itself, which double-counted
+     * that root and made every synced cert unreachable through Storage —
+     * the files were never lost, just unreachable at the path this method
+     * returned (see the 2026-11-30 data-correction migration).
+     */
+    public static function legacyMedicalCertPath(int $userId, string $filename): string
+    {
+        return "medical/{$userId}/{$filename}";
     }
 
     private function getLastSyncDate(): ?string
