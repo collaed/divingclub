@@ -1,5 +1,11 @@
 ## dive-group-federation-rules.md — Federation Rule Engine Architecture Proposal
 
+### Why this exists
+
+CEP (the club this system was built for) has members certified under FFESSM, LIFRAS, PADI, and CMAS, and runs mixed-federation events where they all dive together. But federations don't just use different numbers for the same concept — FFESSM/LIFRAS *legally mandate* who may lead a group and at what depth (Code du Sport), while PADI/BSAC treat diving as a buddy system where certified divers choose their own partners and a dive professional only supervises training. A single hardcoded rule set can't represent both "the law requires a Directeur de Plongée to assign groups" and "there is no such role." This document proposes a pluggable per-federation strategy so the planner can serve all of a mixed-federation club's members correctly, instead of applying French-system rules to everyone.
+
+**Status: unimplemented proposal.** Nothing under "Proposed Architecture" below exists in the codebase — no `GroupCompositionStrategy` interface, no `Resolver`, no `primary_federation` theme setting (verified: no occurrences anywhere in `app/`, `config/`, or migrations). The "Current State Analysis" and "Current Limitations" sections, however, describe the real, verified behaviour of today's `DiveGroupProposalService`/`DiveGroupRule` — see corrections inline and `devdocs/dive-groups.md` for what actually runs today.
+
 ## Executive Summary
 
 The current dive group proposal system is hardcoded for FFESSM/CMAS logic. To support multi-federation clubs (PADI, BSAC, SSI, LIFRAS, CMAS), we need a **strategy-based pluggable architecture** because the federations don't just have different numbers — they have fundamentally different *philosophies* about group composition.
@@ -15,12 +21,12 @@ The current dive group proposal system is hardcoded for FFESSM/CMAS logic. To su
 - HomogeneityAssessmentService is independent of federation rules
 
 ### Current Limitations
-1. `autonomousMaxDepth()` hardcodes FFESSM rank thresholds
-2. No scope filtering — loads ALL active rules regardless of club's federation
-3. Rank system (0-130 integer) maps poorly to PADI/BSAC
-4. No age-based restriction enforcement (FFESSM requires 12/16/17/18 age limits)
-5. `matchesDiver()` only handles rank-based conditions; named conditions (`PE20`, `OD`) in the seeder don't actually match
-6. Group size is hardcoded to 3+leader; BSAC requires exactly 2 (buddy pair)
+1. `autonomousMaxDepth()` hardcodes FFESSM rank thresholds — verified: `DiveGroupProposalService.php:237-250`.
+2. No scope filtering — loads ALL active rules regardless of club's federation — verified: `DiveGroupProposalService.php:48` (`DiveGroupRule::active()->get()`, no `scope` filter).
+3. Rank system (0-130 integer) maps poorly to PADI/BSAC — **partially outdated**: `CertificationLevelSeeder.php` already seeds PADI/SSI/BSAC levels on the same 0-130 scale with an `equivalence_group` tying e.g. PADI `OWD` and BSAC `OO` to `cmas_1s`. The scale itself isn't the gap — the gap is that `DiveGroupProposalService::buildProfile()` and `autonomousMaxDepth()` only ever reason about rank numbers and FFESSM-shaped thresholds, never about `equivalence_group` or "buddy pair, no leader."
+4. No age-based restriction enforcement (FFESSM requires 12/16/17/18 age limits) — verified: no age/`date_of_birth` check anywhere in `DiveGroupProposalService.php` or `DiveGroupController::checkGroup()`.
+5. `matchesDiver()` only handles rank-based conditions; named conditions (`PE20`, `OD`) in the seeder don't actually match — verified: `DiveGroupRule.php:41-57` only recognizes `no_cert`/`any`/`max_rank:`/`min_rank:`; most FFESSM/LIFRAS seed rows use named conditions like `PE12`, `PE20`, `NB` (`DiveGroupRuleSeeder.php:37-50`) that fall through to `false`.
+6. Group size is hardcoded to 3+leader; BSAC requires exactly 2 (buddy pair) — verified: `DiveGroupProposalService::MAX_DIVERS_PER_GROUP = 3` (`DiveGroupProposalService.php:36`).
 7. The concept of "group leader" doesn't exist in PADI/SSI certified diving
 
 ---
@@ -279,3 +285,18 @@ enforce_age_limits = true|false
 
 3. **Overridable vs mandatory**: Should bureau be able to override federation rules?
    - **Recommendation**: Yes, with audit trail. Add `override_reason` field. Some clubs operate under stricter house rules.
+
+### Key decisions
+
+- **This is a proposal, not implemented code.** No `GroupCompositionStrategy`, `Resolver`, or `primary_federation` setting exists; `DiveGroupProposalService` is still the single FFESSM-shaped implementation described in "Current State Analysis." Anyone picking this up should re-verify the "Current Limitations" list against the code before building on it — rules and ranks evolve independently of this doc.
+- **`equivalence_group` already exists and is underused** — `CertificationLevel.php:45-49` (`equivalenceGroup()`/lookup by `equivalence_group`) and seeded for PADI/SSI/BSAC/UCPA/NASDS in `CertificationLevelSeeder.php`. Why this matters for the proposal: the cross-federation mapping infrastructure this document proposes (Open Question 2) is partly already built — the gap is that `DiveGroupProposalService` never reads it.
+- **The rank scale is already shared across federations, contrary to Limitation 3's original framing** — PADI `OWD`/BSAC `OO`/CMAS `N1` all seed to `equivalence_group: 'cmas_1s'` on the same 0-130 rank axis (`CertificationLevelSeeder.php`). The real gap is behavioural (no "buddy pair, no leader" concept), not numerical.
+- **Recommendation to key proposals by club's primary federation, validate per-diver by personal federation** (Open Question 1) is a judgment call, not derived from existing code — there is no current precedent for mixed-federation validation to point to.
+
+### Test coverage
+
+No tests exist for anything under "Proposed Architecture" — there is nothing to test yet. The *current* FFESSM-shaped implementation this document critiques is covered by:
+- `tests/Unit/DiveGroupRuleTest.php` — `matchesDiver()`/`leaderSatisfied()` on the rank-based condition forms only (not the named conditions flagged in Limitation 5).
+- `tests/Feature/DiveGroupPlannerAccessTest.php` — route access, not rule logic.
+
+See `devdocs/dive-groups.md` → Test coverage for the full list.

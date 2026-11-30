@@ -1,4 +1,4 @@
-## routes.md — Route Map (341 routes)
+## routes.md — Route Map (~438 routes: web ~219, admin ~212, api ~7)
 
 All routes in `routes/web.php` unless noted. API routes in `routes/api.php`.
 
@@ -9,7 +9,7 @@ All routes in `routes/web.php` unless noted. API routes in `routes/api.php`.
 | `/` | HomeController | ~15 | Landing pages (home2, home3), about pages, schedule, values, history, bureau, instructors, contact |
 | `/login` | Auth\LoginController | 3 | Login form, authenticate, lockout |
 | `/register` | Auth\RegisterController | 2 | Registration form, store |
-| `/auth/{provider}` | Auth\SocialAuthController | 2 | OAuth redirect + callback (Google, Facebook, Microsoft, GitHub, LinkedIn) |
+| `/auth/{provider}` | Auth\SocialAuthController | 2 | OAuth redirect + callback (Google, Microsoft, Facebook, X) |
 | `/eulogin` | Auth\EuLoginController | 2 | EU Login CAS authentication |
 | `/password/reset` | Auth\PasswordResetController | 4 | Forgot password flow |
 | `/trial` | TrialController | 2 | Public free trial request form |
@@ -80,7 +80,7 @@ All routes in `routes/web.php` unless noted. API routes in `routes/api.php`.
 
 ## Middleware Applied
 
-- **All web routes**: StagingBasicAuth, SetLocale, EnsureInstalled
+- **All web routes**: StagingBasicAuth, SetLocale, EnsureInstalled, TrackActivity
 - **Authenticated**: + auth, verified.email (EnsureEmailVerified checks email_verified_at + must_change_password)
 - **Admin**: + role:bureau_master,bureau_finance,bureau_technical (via CheckRole middleware)
 - **API**: stateless, validated via X-Club-Key-Id + X-Club-Secret headers

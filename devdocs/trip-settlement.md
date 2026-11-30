@@ -1,5 +1,16 @@
 ## trip-settlement.md — Trip Cost-Splitting Engine
 
+### Why this exists
+
+Multi-day club trips (e.g. a week at Juan-les-Pins) mix group costs (van rental,
+fuel, communal groceries) with per-person costs (extra dives, a drink bought on
+someone's own tab) and partial prepayments made months in advance. Doing this
+by hand in a spreadsheet after the trip is slow and error-prone, and members
+want to know mid-trip whether they're in credit or owe money. This engine
+turns receipts + driving/transit choices into one settlement ledger per trip,
+with a single invariant (balances sum to zero) that catches arithmetic bugs
+before money actually moves.
+
 ## Scope
 
 Only for `long_trip` events with `trip_settlement_enabled = true`. Handles shared expenses for multi-day dive trips (van rental, fuel, tolls, groceries).
@@ -11,7 +22,7 @@ Only for `long_trip` events with `trip_settlement_enabled = true`. Handles share
 - `events.local_daily_charge` — daily € charge for non-van members using local transport
 - `events.settlement_status` — `open` (receipts allowed) or `closed` (ledger locked)
 - `event_registrations.transit_mode` — `van`, `fly`, `own` (chosen at registration)
-- `trip_participants` — user_id, event_id, driving_percentage (0-100), local_transit_days
+- `trip_participants` — user_id, event_id, driving_percentage (0-100), local_transit_days, non_member_name (nullable, for a non-member participant), prepaid_amount (already paid before settlement, offsets their balance), is_supervising_instructor, supervising_days (counted toward `events.instructor_daily_subsidy`)
 - `trip_receipts` — user_id, event_id, amount, approved_amount, category, image_path, status, reviewer_notes
 
 ## Receipt Categories
@@ -20,7 +31,7 @@ Only for `long_trip` events with `trip_settlement_enabled = true`. Handles share
 - `transit` — shared only among VAN riders (fuel, tolls, van rental, parking)
 - `diving` — club-level dive invoices (dive center charges); appears in accounting but individual charges use `individual`
 - `individual` — charged to a specific participant (e.g. extra dives, personal expenses); with `is_third_party=true`, it's a charge TO the person (increases what they owe)
-- `memo` — audit trail only; never counted in any settlement pool (e.g. auto-generated club advance records)
+- `memo` — audit trail only; never counted in any settlement pool (e.g. auto-generated club advance records) — see "Key decisions" below
 
 ## Receipt Status Flow
 
@@ -103,3 +114,17 @@ When a member registers for a trip with settlement enabled:
 - 3 vans, driver_bounty_total = €600
 - local_daily_charge = €10/day
 - Expected transit costs ~€4,500 / 19 van riders ≈ €236/person
+
+## Key decisions
+
+- **`memo` is excluded at the source, not filtered per-step.** `TripSettlementService::calculate()` drops every `category != 'memo'` receipt before any step runs (`app/Services/TripSettlementService.php:46`), so a future step added to the algorithm can't accidentally pull a memo row into a pool — the exclusion isn't something each step has to remember to do.
+- **`[AUTO]` memo receipts are system-managed, never hand-edited.** `TripSettlementController::syncClubOnsitePayments()` (`app/Http/Controllers/TripSettlementController.php:629-677`) regenerates the one `[AUTO]`-prefixed memo receipt for a trip every time an individual charge is created/edited/deleted, updating it in place if it exists or deleting it once there's nothing left to summarize. Any manual edit to that row would just be overwritten on the next change.
+- **Instructor subsidy is a shared cost credited back, not a transit cost.** It's added into the global pool before dividing by participant count, then credited to the supervising instructor individually (`app/Services/TripSettlementService.php:74-83, 176-180`) — the rationale (everyone subsidizes the instructor's dive costs) is spelled out in the inline comments, and `AGENTS.md` calls out keeping it out of the Transit summary card as a recurring mistake to avoid.
+- **Cancelled participants are excluded from every pool, but still get a balance row.** `activeParticipants` (line 62) drives `global_share`/`transit_share`; a cancelled participant's own balance is computed separately as `0 - prepaid - total_paid` (lines 154-174) so a refund still shows, without that person diluting everyone else's share.
+- **Third-party receipts are expenses, not income, for the payer.** `total_paid` explicitly excludes `is_third_party` receipts (line 132) — those are invoices the club paid on a member's behalf, not money the member spent, so crediting them to the member would let them pocket an expense they didn't incur.
+- **Non-members are matched by name, not by a null `user_id` key.** `getTransitMode()` and the participant/registration lookups fall back to `firstWhere('non_member_name', ...)` (lines 66-68, 119-121, 230-233) because `Collection::firstWhere('user_id', null)` only ever returns the *first* null match — a documented pitfall in `AGENTS.md` ("Non-Member (null user_id) Handling").
+
+## Test coverage
+
+- `tests/Feature/TripSettlementTest.php` — the primary suite: empty-trip zero balances, global pool split, transit split among van riders, driver bounty allocation, local daily charge subsidy, a full multi-rule scenario (`test_full_scenario_lux_to_jlp`) that asserts the zero-sum conservation invariant, pending receipts excluded, third-party expenses not credited to the payer, prepaid deposits reducing balance, and the bureau manage-page actions (allocate/reject expense, update day rate, edit/delete receipt, closed-ledger blocking changes).
+- No test directly exercises `syncClubOnsitePayments()`'s `[AUTO]` memo auto-sync (create/update/delete-when-empty) — the memo exclusion itself is covered indirectly (receipts default to non-memo categories in the fixtures above), but the auto-maintenance behavior described in "Key decisions" has no dedicated regression test.

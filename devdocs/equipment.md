@@ -1,5 +1,16 @@
 ## equipment.md — Equipment Management
 
+### Why this exists
+
+A dive club owns shared, safety-critical gear (tanks, regulators, BCDs) that
+members borrow for pool sessions and trips, and some of it is legally subject
+to periodic inspection (hydrostatic retest, annual regulator service) — lending
+out equipment that's overdue for a mandatory check is a real safety and
+liability risk, not just a bookkeeping gap. This module tracks who has what,
+blocks loans of overdue-maintenance gear automatically, and gives bureau
+members (not just one person with a spreadsheet) a shared view of the
+inventory, down to quick dive-boat identification via short numbers.
+
 ## Inventory
 
 `equipment` table: id, name, type, status, short_number, size, location, notes + tank-specific fields.
@@ -91,6 +102,19 @@ Admin selects equipment → enters user_id → POST /admin/equipment/{id}/loan
 ### Quick Loan
 `POST /admin/equipment/quick-loan` — select equipment type, system suggests available items sorted by size match for the borrowing member (BCD size from profile).
 
+### Gear Shorthand (event-page quick-entry)
+`POST /events/{event}/gear` → `EventController::updateGear()`, bureau-only. Lends
+gear to one registration straight from a typed shorthand string like
+`t14 r22 j36m 2w` — `GearShorthandParser::tokenize()` parses each space-separated
+token as either a specific item (letter + alphanumeric code containing a digit,
+e.g. `t14`, `tM4`) or a quantity (digits + letter, e.g. `2w` = 2 weights); codes
+are matched as-is, so tank `7` and tank `M7` are distinct items.
+`EventGearLoanService::preview()` resolves tokens against available equipment
+(422 JSON on an unresolved/ambiguous token) and `apply()` creates the loans —
+same underlying `EquipmentLoan` records and `Equipment::isAvailable()` checks as
+the admin Checkout Flow above, just entered in bulk from the event roster
+instead of one item at a time from `/admin/equipment`.
+
 ### Return Flow
 ```
 Admin clicks Return → POST /admin/equipment/return/{loan}
@@ -134,9 +158,18 @@ Equipment with overdue mandatory maintenance:
 
 ## Reminders
 
-`SendEquipmentReminders` job (daily at 09:00):
-- Finds overdue loans (past expected_return_date or > max_days)
-- Sends reminder email to borrower
+`SendEquipmentReminders` job (`app/Jobs/SendEquipmentReminders.php`, scheduled
+daily at 09:00 in `routes/console.php`):
+- Loans with an `expected_return_date` in the past and no reminder sent yet →
+  push notification to the borrower (`PushNotificationService::sendToUser()`),
+  not email, despite the similarly-named `SendGearReturnedEmail` job used on
+  return.
+- Loans with no `expected_return_date` set, open longer than
+  `equipment_loan_max_days` (ThemeSetting, default 30) → push notification to
+  bureau instead of the borrower, since there's no expected date to have missed.
+- Both branches skip loans whose `user`/`equipment` relation is gone
+  (`whereHas('user')`/`whereHas('equipment')`) and set `reminder_sent_at` so a
+  loan is only nagged about once.
 
 ## Admin UI
 
@@ -144,3 +177,20 @@ Equipment with overdue mandatory maintenance:
 - Clickable rows (data-href) to equipment detail page
 - Detail page: loan history, maintenance history, current loan
 - Bulk actions: none (individual management only)
+
+## Key decisions
+
+- **`location` became a fixed enum (`Equipment::LOCATIONS`), `size` stayed free text.** `app/Models/Equipment.php:61-65` — physical storage locations are a small, club-controlled set (and the old free-text version had accumulated a state masquerading as a place, `'Hors Service'`); BCD/wetsuit sizing varies by brand (`XLS`, `MD`, `ML`) enough that a fixed list would reject real sizes (see `devdocs/equipment.md` "Size" section above).
+- **`is_child_sized` is one shared flag reused across types rather than a regulator-specific column** — it answers the same practical question ("can a child use this as-is?") for a BCD/wetsuit and a regulator's fitted mouthpiece alike, so one column + one 👶 badge covers both instead of duplicating the concept per type.
+- **Maintenance gating is `status` + a separate overdue check, not just `status`.** `Equipment::isAvailable()` is `status === 'available' && ! isMaintenanceOverdue()` (`app/Models/Equipment.php:108-111`) — a unit can slip into "overdue" between inspections without anyone remembering to flip its status, so availability is derived at read time instead of trusted from a stale column.
+- **Gear shorthand codes are matched as typed, never reduced to digits.** `GearShorthandParser::tokenize()` keeps a specific item's full alphanumeric code (`app/Services/GearShorthandParser.php:26-33`) because the inventory can have both a plain-numbered item and a differently-labelled one (tank `7` vs tank `M7`) — collapsing to digits would make them collide.
+- **The maintenance-rule engine and the per-unit `last_maintenance_date`/`maintenance_due_date` columns are independent, not a migration from one to the other** — the columns give lightweight ad-hoc tracking at the unit level, the rule engine (`equipment_maintenance_rules` + `equipment_maintenance`) drives the mandatory, auto-regenerating task schedule; both feed into the "overdue" gate.
+
+## Test coverage
+
+- `tests/Feature/AdminEquipmentTest.php` — bureau CRUD, loan form, maintenance dates/location, size filtering, child-mouthpiece flag, and the overdue-maintenance loan block even when `status === 'available'`.
+- `tests/Feature/EquipmentLoanTest.php` — checkout/return flow, blocking a loan on unavailable equipment, return notification email (`SendGearReturnedEmail`).
+- `tests/Feature/SendEquipmentRemindersOrphanTest.php` — the reminder job skips loans whose borrower or equipment record has been deleted.
+- `tests/Feature/EventGearLoanTest.php` and `tests/Unit/GearShorthandParserTest.php` — the event-page shorthand lending flow (tokenize → preview → apply) and the tokenizer's item/quantity/invalid parsing rules.
+- `tests/Feature/ImportEquipmentFromSpreadsheetTest.php` — bulk CSV import of existing club inventory spreadsheets.
+- `tests/Feature/BackfillEquipmentShortNumbersTest.php` — one-off command that derives missing `short_number` values from existing item names.

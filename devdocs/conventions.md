@@ -53,9 +53,9 @@
 ## CSS / SCSS
 
 - Bootstrap 5 utilities first, custom SCSS only when needed
-- 12 SCSS partials in `resources/scss/`
+- 14 SCSS partials in `resources/scss/partials/`
 - CSS variables: `var(--dc-spacing-*)`
-- Dark mode via `.dark-mode` class (never `@media prefers-color-scheme`)
+- Dark mode via Bootstrap 5.3's `[data-bs-theme="dark"]` attribute selector (never `@media prefers-color-scheme`)
 - No inline styles (exception: email templates, PDF views)
 
 ## JavaScript
@@ -85,8 +85,9 @@
 
 ## Deployment
 
-- Target: Hetzner VPS at 204.168.168.60, app path `/opt/deploy/apps/divingclub`
-- Flow: git push → `ssh root@204.168.168.60` → `cd /opt/deploy/apps/divingclub && sudo -u clubcep git pull && php artisan migrate --force && php artisan optimize:clear`
+- One Hetzner host runs both staging (`/opt/deploy/apps/divingclub`, `test.clubcep.eu`) and production (`/opt/deploy/apps/divingclub-prod`, `prod.clubcep.eu`) as user `clubcep`.
+- Flow: push → merge to `main` → `ssh prod.clubcep.eu "sudo /opt/deploy/auto-deploy.sh"` (or the 01:00 cron) — a hardened script that resets to `origin/main`, runs `migrate --force`, health-checks `https://www.clubcep.eu/health`, and auto-rolls-back on failure.
+- Check `git log <prod sha>..origin/main` and the migration diff before deploying; record the release in `CHANGELOG.md` — full detail in root `CLAUDE.md` and `.kiro/steering/deployment.md` / `release-notes.md`.
 - Never deploy without passing local tests
 
 ## Database Compatibility
