@@ -26,6 +26,10 @@
                     <a href="{{ route('admin.library.index', ['folder' => '/']) }}" class="list-group-item list-group-item-action py-1 border-0 d-flex align-items-center {{ $folder === '/' ? 'active' : '' }}" style="font-size:13px">
                         <span class="tree-arrow-spacer" style="display:inline-block;width:20px"></span>
                         📁 {{ __('Root') }}
+                        @foreach($elevatedTiers['/'] ?? [] as $tier)
+                            @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
+                            <span class="badge bg-{{ $meta['color'] }}" style="font-size:9px" title="{{ __('Contains :tier files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
+                        @endforeach
                         @if(($subfolderCounts['/'] ?? 0) || ($fileCounts['/'] ?? 0))
                             <span class="text-muted ms-1" style="font-size:11px" title="{{ __(':files file(s), :folders subfolder(s)', ['files' => $fileCounts['/'] ?? 0, 'folders' => $subfolderCounts['/'] ?? 0]) }}">({{ $fileCounts['/'] ?? 0 }}, {{ $subfolderCounts['/'] ?? 0 }})</span>
                         @endif
@@ -64,6 +68,10 @@
                                     <span class="tree-arrow-spacer" style="display:inline-block;width:20px"></span>
                                 @endif
                                 {{ $isActive ? '📂' : '📁' }} {{ basename($f) }}
+                                @foreach($elevatedTiers[$f] ?? [] as $tier)
+                                    @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
+                                    <span class="badge bg-{{ $meta['color'] }}" style="font-size:9px" title="{{ __('Contains :tier files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
+                                @endforeach
                                 @if(($subfolderCounts[$f] ?? 0) || ($fileCounts[$f] ?? 0))
                                     <span class="text-muted ms-1" style="font-size:11px" title="{{ __(':files file(s), :folders subfolder(s)', ['files' => $fileCounts[$f] ?? 0, 'folders' => $subfolderCounts[$f] ?? 0]) }}">({{ $fileCounts[$f] ?? 0 }}, {{ $subfolderCounts[$f] ?? 0 }})</span>
                                 @endif
@@ -199,8 +207,8 @@
                                             @csrf @method('PUT')
                                             <input type="hidden" name="folder" value="{{ $f->folder }}">
                                             <select name="visibility" class="form-select form-select-sm py-0" style="font-size:0.7rem;width:auto" onchange="this.form.submit()">
-                                                @foreach(['public' => '🌍', 'members' => '👥', 'instructors' => '🎓', 'bureau' => '🔒'] as $v => $icon)
-                                                    <option value="{{ $v }}" {{ $f->visibility === $v ? 'selected' : '' }}>{{ $icon }} {{ ucfirst($v) }}</option>
+                                                @foreach(\App\Models\LibraryFile::visibilityMeta() as $v => $meta)
+                                                    <option value="{{ $v }}" {{ $f->visibility === $v ? 'selected' : '' }}>{{ $meta['icon'] }} {{ $meta['label'] }}</option>
                                                 @endforeach
                                             </select>
                                         </form>
@@ -257,10 +265,9 @@
                             </div>
                             <div class="col-md-3">
                                 <select name="visibility" class="form-select form-select-sm">
-                                    <option value="public">🌍 {{ __('Public') }}</option>
-                                    <option value="members" selected>👥 {{ __('Members') }}</option>
-                                    <option value="instructors">🎓 {{ __('Instructors') }}</option>
-                                    <option value="bureau">🔒 {{ __('Bureau') }}</option>
+                                    @foreach(\App\Models\LibraryFile::visibilityMeta() as $v => $meta)
+                                        <option value="{{ $v }}" {{ $v === 'members' ? 'selected' : '' }}>{{ $meta['icon'] }} {{ $meta['label'] }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                             <div class="col-md-3">

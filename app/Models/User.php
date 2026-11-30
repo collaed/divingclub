@@ -328,6 +328,12 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return $this->hasAnyRole(['bureau_master', 'bureau_finance', 'bureau_technical']);
     }
 
+    /** Financial auditor access — the same permission `AuditorController` gates on. */
+    public function isAuditor(): bool
+    {
+        return $this->can('view finances');
+    }
+
     /** First + last initial, e.g. "JD" — same derivation used for the nav avatar. */
     public function initials(): string
     {
