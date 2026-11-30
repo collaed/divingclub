@@ -1,4 +1,4 @@
-## data-model.md — Database Schema (131 tables, MySQL/PostgreSQL)
+## data-model.md — Database Schema (~155 migration files, MySQL/PostgreSQL — not 1:1 with table count, many are column additions)
 
 Note: some tables appear duplicated in listings due to the dual legacy_roles/roles setup.
 
@@ -8,7 +8,8 @@ Note: some tables appear duplicated in listings due to the dual legacy_roles/rol
 |-------|---------|-------------|
 | `users` | Core user accounts | id, username, primary_email, password, role_id, status_id, email_verified_at, must_change_password |
 | `member_details` | Extended profile (1:1 with users) | user_id, first_name, last_name, sex, date_of_birth, phone_*, country, iban, emergency_contact_*, cotisation_years (JSON), instructor_initial, instructor_color, active_instructor, bureau_member, locally_modified_at, synced_at |
-| `member_statuses` | 6 statuses | id, name, slug (membre_de_droit, actif, fonctionnaire, honoraire, junior, famille) |
+| `member_statuses` | 10 statuses (MemberStatusSeeder) | id, name, slug (membre_de_droit, actif, externe, fonctionnaire, associe, assimile, honoraire, sympathisant, famille, former) — no `junior` slug |
+| `status_sets` | Eligibility sets grouping statuses (StatusSetSeeder) | e.g. fonctionnaire/externe/a "Jeune" set covering enfant+junior ages — a newer layer on top of `member_statuses` |
 | `legacy_roles` | Old role table | id, name, slug |
 | `roles` / `permissions` / `model_has_roles` / `model_has_permissions` / `role_has_permissions` | Spatie Permission (6 roles: member, instructor, bureau_master, bureau_finance, bureau_technical, public) |
 | `user_emails` | Secondary email addresses | user_id, email, verified_at |
@@ -58,7 +59,7 @@ Note: some tables appear duplicated in listings due to the dual legacy_roles/rol
 | Table | Purpose | Key Columns |
 |-------|---------|-------------|
 | `trip_participants` | Cost-sharing participants | event_id, user_id, driving_percentage (0-100), local_transit_days |
-| `trip_receipts` | Expense submissions | event_id, user_id, amount, approved_amount, category (general/transit), image_path, status (pending/approved/rejected), reviewed_by, reviewed_at |
+| `trip_receipts` | Expense submissions | event_id, user_id, amount, approved_amount, category (general/transit/diving/individual/memo), image_path, status (pending/approved/rejected), reviewed_by, reviewed_at |
 
 ## Payments & Finance
 
@@ -73,7 +74,7 @@ Note: some tables appear duplicated in listings due to the dual legacy_roles/rol
 
 | Table | Purpose | Key Columns |
 |-------|---------|-------------|
-| `equipment` | Inventory items | id, name, type (tank/bcd/regulator/other), status (available/on_loan/maintenance_required/retired), short_number, size, location |
+| `equipment` | Inventory items | id, name, type (bcd/regulator/tank/wetsuit/mask/fins/computer/other), status (available/on_loan/maintenance_required/retired), short_number, size, location |
 | `equipment_loans` | Active/past loans | equipment_id, user_id, loaned_at, returned_at, expected_return_date, loaned_by |
 | `equipment_maintenance` | Scheduled tasks | equipment_id, maintenance_name, due_date, completed_at, is_mandatory |
 | `equipment_maintenance_rules` | Interval definitions | equipment_type, maintenance_name, interval_months, is_mandatory, regulation_reference |

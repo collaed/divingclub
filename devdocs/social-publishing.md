@@ -1,8 +1,12 @@
 ## social-publishing.md — Social Media Auto-Publishing
 
+### Why this exists
+
+Members expect event photos to show up on the club's Facebook group and Instagram without someone manually re-uploading them after every dive trip, but a public Instagram feed can't carry the same photos as a closed Facebook group — faces of members who never consented to public exposure need to stay off Instagram. `SocialPublishService` encodes that split as two independent eligibility checks (`isEligibleForFacebook` / `isEligibleForInstagram`) so the same photo can legitimately go to one platform and not the other.
+
 ## Overview
 
-Automatically publishes approved event photos to Facebook (closed group) and Instagram (public). Different eligibility rules per platform: Facebook allows faces (private group), Instagram excludes faces (public). Uses Meta Graph API v19.0.
+Automatically publishes approved event photos to Facebook (closed group) and Instagram (public). Different eligibility rules per platform: Facebook allows faces (private group), Instagram excludes faces (public). Uses Meta Graph API v19.0. **Only the Facebook path is actually wired up today** — see Key decisions.
 
 ## Data Model
 
@@ -110,4 +114,16 @@ pending → failed (API error, not eligible)
 
 ## Scheduled Execution
 
-Not a standalone scheduled job — triggered by `processQueue()` which can be called from a command or scheduled task. The daily 09:00 social publish is configured in the schedule.
+Corrected: `processQueue()` has **no callers anywhere in the codebase** — it is not wired to a scheduled task or console command (checked `routes/console.php` and `app/Console/Commands/`). The real trigger is synchronous: `EventController` calls `SocialPublishService::publishToFacebook($photo)` directly, inline, right after a non-video `EventPhoto` is created from an upload (`EventController.php:481-483`) — not batched, not queued, and Instagram is never called from application code at all. `processQueue()` and `publishToInstagram()` exist and are exercised by nothing; treat them as available-but-unused rather than an active pipeline.
+
+### Key decisions
+
+- **Photos are approved and GDPR-consented by default, not opt-in.** `EventPhoto.approved` defaults to `true` in the schema (`database/migrations/2026_03_17_234400_add_event_photos_and_club_iban.php:20`), and `EventController` hardcodes `'gdpr_consent' => true` on every upload (`EventController.php:477`) — eligibility is effectively gated by `social_auto_publish` + `public_photos_banned` + face detection alone, not by an explicit per-photo consent step.
+- **Facebook publish fires synchronously at upload time**, not via the `processQueue()`/batch path the service also exposes (`EventController.php:481-483`) — simplest-thing-that-works for the one path actually used; `processQueue()` looks designed for a scheduled batch but nothing schedules it.
+- **Instagram is implemented but dead.** `publishToInstagram()` and the Instagram branch of `processQueue()` are unreachable from any controller, command, or route — the eligibility rules (no faces, `ig_publish_enabled`, `ig_account_id`) are correct as documentation of intent but describe code that never runs today.
+- **Face detection, not a manual flag, drives the Instagram face exclusion.** `isEligibleForInstagram()` checks `$photo->has_faces` (set by `FaceDetectionService` at upload — see `EventController.php:465`), so the public/private split is automatic rather than requiring a human to tag which photos show faces.
+- **`fb_publish_enabled` defaults to enabled, `ig_publish_enabled` does not.** `ThemeSetting::get('fb_publish_enabled', '1')` vs `ThemeSetting::get('ig_publish_enabled')` with no default (`SocialPublishService.php:46,71`) — Facebook auto-publish is on unless explicitly turned off; Instagram requires explicit opt-in (consistent with it being the public-facing, higher-risk platform).
+
+### Test coverage
+
+No automated tests exist for `SocialPublishService`, `SocialPublishLog`, or the Facebook/Instagram eligibility and publish flows — confirmed via a repo-wide search of `tests/Feature` and `tests/Unit` for `SocialPublish*` and the `*_publish_enabled` theme-setting keys. This is a coverage gap, not an area already proven by tests.

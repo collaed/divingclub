@@ -1,8 +1,12 @@
 ## theme-settings.md — Theme, Settings & Club Identity
 
+### Why this exists
+
+DivingClub-Manager is a config-driven multi-club product, not a fork-per-club codebase (see root `CLAUDE.md`): the same install can be re-skinned for a different club without touching PHP or Blade. A flat `theme_settings` key-value table lets any admin reconfigure colors, identity, locales, and feature toggles from the UI — this is the mechanism that makes "no hardcoded club identity" actually true in practice, instead of just an aspiration. It also doubles as the general admin settings store (mail routing, license key, federations) well beyond visual "theme," since it's the one generic settings table the app has.
+
 ## Overview
 
-Centralized admin panel managing all configurable aspects: visual theme (6 presets + custom), club identity (name, IBAN, address), federation rules, medical rules, maintenance rules, membership fees, social media, and locales. All stored as key-value pairs in `theme_settings`.
+Centralized admin panel managing all configurable aspects: visual theme (7 presets + custom), club identity (name, IBAN, address), federation rules, medical rules, maintenance rules, membership fees, social media, and locales. All stored as key-value pairs in `theme_settings`.
 
 ## Data Model
 
@@ -22,16 +26,19 @@ Generates CSS custom properties (`:root { --dc-primary: ... }`) from stored sett
 ### UI Style Variables
 `--dc-radius`, `--dc-radius-lg`, `--dc-shadow`, `--dc-shadow-hover`, `--dc-border-width`, `--dc-font-size`
 
-### 6 Color Presets
+### 7 Color Presets
 
 | Preset | Primary | Secondary | Accent |
 |--------|---------|-----------|--------|
 | Ocean | #003366 | #0077be | #ffc107 |
+| Europe | #003E92 | #1E63C4 | #F3C118 |
 | Coral | #c0392b | #e74c3c | #f39c12 |
 | Lagoon | #00695c | #26a69a | #ffab40 |
 | Abyss | #1a237e | #3949ab | #00e5ff |
 | Tropical | #00838f | #4dd0e1 | #ff6f00 |
 | Arctic | #37474f | #78909c | #80deea |
+
+`europe` is the "designer palette from the CEP logo" — EU-flag blue and gold (`ThemeService::presets()`).
 
 ### 4 UI Styles
 
@@ -57,22 +64,28 @@ Single mega-page managing multiple domains via tabs:
 | Membership Fees | store (updateOrCreate), destroy |
 | Theme | updateTheme (50 keys), applyPreset, uploadLogo |
 
-### `updateTheme()` Allowed Keys (~50)
+### `updateTheme()` Allowed Keys (59)
 
 **Colors**: primary_color, secondary_color, accent_color, header_gradient_start, header_gradient_end, footer_bg, body_bg, body_color
 
 **Logo/Branding**: logo_text, logo_emoji, logo_accent_text, logo_plain_text, club_full_name
 
-**Club Identity**: club_iban, club_bic, club_email, club_address, club_phone, club_country, club_short_code, warehouse_address, warehouse_lat, warehouse_lon, training_locations
+**Club Identity**: club_iban, club_bic, club_email, club_address, club_phone, club_country, club_short_code, club_bank_name, warehouse_address, warehouse_lat, warehouse_lon, training_locations
 
 **Social Media**: social_facebook, social_instagram, social_youtube, social_tiktok, social_whatsapp, social_x, social_auto_publish, fb_group_is_closed, fb_group_id, fb_publish_enabled, ig_publish_enabled, ig_account_id
 
-**UI**: ui_style, ui_show_icons, layout_width, card_style, header_bubbles, preset
+**UI**: ui_style, ui_show_icons, layout_width, card_style, header_bubbles, preset, site_layout
 
-**System**: license_key, default_locale, newsletter_article_base_url, enabled_locales (JSON array)
+**System**: license_key, default_locale, newsletter_article_base_url, newsletter_font (clean/classic/sharp/modern), enabled_locales (JSON array)
+
+**Payments**: dues_cutoff_grace_days, fee_taper_reference_date (see `devdocs/seasons.md` for the per-season fee taper schedule itself)
+
+**Landing Page**: landing_cta_text, landing_cta_url, landing_cta_until
+
+**Mail Routing**: mail_from_address, mail_from_name, mail_reply_to, mail_inbound_address, mail_bare_aliases, mail_personal_alias_cc — not theme/visual settings at all, but stored here because it's the app's one generic key-value settings store (`SettingsController::updateTheme()`, app/Http/Controllers/Admin/SettingsController.php:254)
 
 ### Cache Invalidation
-After updateTheme or applyPreset: `Cache::forget('theme_css')` and `Cache::forget('theme_settings')`. License key changes also flush `LicenseService::flushCache()`.
+After updateTheme or applyPreset: `Cache::forget('theme_css')` and `Cache::forget('theme_settings')`. License key changes also flush `LicenseService::flushCache()` — because `CheckLicense` middleware reads the cached key on every request and a stale cache would let a revoked/expired key keep passing.
 
 ## ThemeSetting Model
 
@@ -161,3 +174,16 @@ Each layout has a corresponding `[data-bs-theme="dark"] body.layout-{name}` bloc
 ### Admin UI Location
 
 Settings → Appearance tab → "Site Layout" section (between Menu Icons and UI Style). Three card-style buttons with `aria-pressed` for screen reader support.
+
+## Key decisions
+
+- **Explicit allowlist, not mass-assignment of `$request->all()`**: `updateTheme()` iterates a hardcoded `$allowed` array of ~60 keys and writes only those (app/Http/Controllers/Admin/SettingsController.php:254-277) — `theme_settings` is a generic key-value store with no model-level `$fillable` protection per key, so the allowlist is the only thing stopping an admin form from writing arbitrary keys into it.
+- **Constrained values are validated server-side even though the column is a free-text string**: `site_layout`/`ui_style`/`newsletter_font` are checked against `ThemeService::layoutPresets()`/`stylePresets()`/a fixed list before being saved (SettingsController.php:263-271), and `ThemeService::activeLayout()` falls back to `'default'` for any value that still isn't a known key (app/Services/ThemeService.php:136-142) — belt-and-suspenders because the body-class value is rendered unescaped (`body.layout-{{ activeLayout() }}`), so an unconstrained value would be a CSS-class injection vector.
+- **5-minute cache on every settings read, explicitly busted on write**: `ThemeService::css()`/`settings()` cache the whole `theme_settings` table for 300s (app/Services/ThemeService.php:21,78) rather than hitting the DB on every page load (it's read via a view composer on every request, app/Providers/ThemeServiceProvider.php:16-19); `updateTheme`/`applyPreset`/`uploadLogo` all call `Cache::forget()` on save so an admin's own change is visible immediately rather than waiting out the TTL.
+- **One flat table for colors, identity, and unrelated mail-routing config**: there's no separate `club_settings`/`mail_settings` table — everything funnels through `ThemeSetting::get/set` because it's the app's only generic settings store, which is why "theme-settings.md" ends up documenting mail routing and license keys alongside color presets.
+
+## Test coverage
+
+- `tests/Unit/ThemeServiceTest.php` — pure data checks on `ThemeService::presets()` (7 presets, required color keys, valid hex) and `stylePresets()` (4 styles, label/desc present). No coverage of `css()`, `activeLayout()`, or `layoutPresets()` in this file.
+- `tests/Feature/AdminSettingsTest.php` — HTTP-level coverage: guest access denied, bureau can view/update theme colors and mail settings, color preset application, site-layout switch plus rejection of an invalid layout value, license-key display gating (omitted when unset or tampered), and the mail-forwarding-rule sub-CRUD (uniqueness, create/update/delete).
+- `tests/Feature/DuesBankSettingsTest.php` — covers the payments-related settings (`club_iban`/`club_bic`/fee-taper keys) saved through the same `updateTheme()` path.
