@@ -1,7 +1,7 @@
 <x-layout :title="__('Calendar')">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <h4 class="mb-0">{{ __('Event Calendar') }}</h4>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 flex-wrap">
             <div class="btn-group btn-group-sm">
                 <a href="{{ route('events.index', ['view' => 'month', 'date' => $date->format('Y-m-d')]) }}" class="btn btn-{{ $view === 'month' ? 'primary' : 'outline-primary' }}">{{ __('Month') }}</a>
                 <a href="{{ route('events.index', ['view' => 'week', 'date' => $date->format('Y-m-d')]) }}" class="btn btn-{{ $view === 'week' ? 'primary' : 'outline-primary' }}">{{ __('Week') }}</a>
