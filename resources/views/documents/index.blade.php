@@ -67,7 +67,10 @@
                         📁 {{ __('Root') }}
                         @foreach($folderTiers['/'] ?? [] as $tier)
                             @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
-                            <span class="badge bg-{{ $meta['color'] }} py-0" style="font-size:9px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
+                            {{-- Bare icon, not @icon(): this badge has no text fallback, so
+                                 gating it behind the decorative-icon preference would leave an
+                                 empty colored pill for anyone with icons turned off. --}}
+                            <span class="badge bg-{{ $meta['color'] }}" style="font-size:12px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
                         @endforeach
                     </a>
                     @foreach($folders as $f)
@@ -91,7 +94,7 @@
                             {{ $isActive ? '📂' : '📁' }} {{ basename($f) }}
                             @foreach($folderTiers[$f] ?? [] as $tier)
                                 @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
-                                <span class="badge bg-{{ $meta['color'] }} py-0" style="font-size:9px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
+                                <span class="badge bg-{{ $meta['color'] }}" style="font-size:12px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
                             @endforeach
                         </a>
                         @endif
@@ -194,7 +197,7 @@
                                     <a href="{{ route('documents.index', ['folder' => $sf]) }}" class="text-decoration-none fw-bold">{{ basename($sf) }}</a>
                                     @foreach($folderTiers[$sf] ?? [] as $tier)
                                         @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
-                                        <span class="badge bg-{{ $meta['color'] }}" style="font-size:9px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">@icon($meta['icon'])</span>
+                                        <span class="badge bg-{{ $meta['color'] }}" style="font-size:12px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
                                     @endforeach
                                 </td>
                                 <td></td><td></td><td></td><td></td>

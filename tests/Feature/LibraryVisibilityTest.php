@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\LibraryFile;
+use App\Models\ThemeSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -138,6 +139,24 @@ class LibraryVisibilityTest extends TestCase
         // "restricted" beyond the member/public baseline.
         $this->actingAs($member)->get(route('documents.index'))->assertOk()
             ->assertSee('Contains '.LibraryFile::visibilityMeta()['members']['label'].'-visible files', false);
+    }
+
+    public function test_the_folder_tier_badge_icon_still_renders_with_site_icons_turned_off(): void
+    {
+        ThemeSetting::set('ui_show_icons', '0');
+        $member = $this->createMemberUser();
+
+        LibraryFile::create([
+            'filename' => 'a.pdf', 'original_name' => 'Agenda.pdf', 'path' => 'library/a.pdf',
+            'mime_type' => 'application/pdf', 'size' => 100, 'folder' => '/Agendas', 'visibility' => 'members',
+            'uploaded_by' => $member->id,
+        ]);
+
+        // The folder badge carries no text fallback (unlike the per-file
+        // visibility select/badge), so it must not be wrapped in @icon() —
+        // with icons off, @icon() renders nothing and the badge goes blank.
+        $this->actingAs($member)->get(route('documents.index'))->assertOk()
+            ->assertSee(LibraryFile::visibilityMeta()['members']['icon'], false);
     }
 
     public function test_uploading_into_an_incoming_folder_forces_bureau_visibility_on_both_browsers(): void
