@@ -195,4 +195,18 @@ class DiveGroupAutoModeTest extends TestCase
 
         $this->assertSame(30, (int) DiveGroup::where('name', 'Default depth')->sole()->planned_depth);
     }
+
+    public function test_validating_groups_does_not_error_once_a_group_actually_exists(): void
+    {
+        $bureau = $this->bureauMaster();
+        $event = $this->event();
+        $group = DiveGroup::create(['event_id' => $event->id, 'name' => 'G1', 'dive_mode' => 'autonomous', 'created_by' => $bureau->id]);
+        $leader = $this->diver('Guide', category: 'diver', rank: 90);
+        DiveGroupMember::create(['dive_group_id' => $group->id, 'user_id' => $leader->id, 'role' => 'leader']);
+
+        $response = $this->actingAs($bureau)->getJson("/events/{$event->id}/dive-groups/validate");
+
+        $response->assertOk();
+        $response->assertJsonStructure(['valid', 'violations', 'homogeneity']);
+    }
 }

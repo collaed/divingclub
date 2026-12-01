@@ -159,4 +159,67 @@ class DiveGroupFichePdfTest extends TestCase
         $this->assertStringContainsString('1 / 2', $html);
         $this->assertStringContainsString('2 / 2', $html);
     }
+
+    /**
+     * Every row's rowspan-carried-over cells plus its own colspans must sum
+     * to the header's column count — a mismatch (the "dive params" sub-row
+     * once used colspan="13" instead of 12, one short of the 3 columns
+     * rowspan'd over it from above) throws every row below it visually out
+     * of alignment, since Dompdf normalizes column widths across the whole
+     * table rather than per row.
+     */
+    public function test_every_table_row_adds_up_to_the_headers_column_count(): void
+    {
+        $bureau = $this->bureauMaster();
+        $event = $this->event('dive', $bureau->id);
+        $this->group($event, 'Palanquée 1', ['Dupont', 'Martin']);
+        $this->group($event, 'Palanquée 2', ['Durand', 'Petit', 'Robert']);
+        $event->refresh();
+
+        $html = View::make('events.fiche-securite-pdf', ['event' => $event])->render();
+
+        $dom = new \DOMDocument;
+        libxml_use_internal_errors(true);
+        $dom->loadHTML($html);
+        libxml_clear_errors();
+
+        $table = null;
+        foreach ($dom->getElementsByTagName('table') as $candidate) {
+            if ($candidate->getElementsByTagName('th')->length > 0) {
+                $table = $candidate;
+                break;
+            }
+        }
+        $this->assertNotNull($table, 'could not find the palanquée table (the one with <th> headers)');
+        $rows = $table->getElementsByTagName('tr');
+
+        $headerCount = $rows->item(0)->getElementsByTagName('th')->length;
+        $this->assertGreaterThan(0, $headerCount);
+
+        $openRowspans = []; // rows remaining for each rowspan carried over from an earlier row
+        for ($r = 1; $r < $rows->length; $r++) {
+            $cells = $rows->item($r)->getElementsByTagName('td');
+
+            // Columns already claimed by a rowspan from an earlier row
+            $consumed = count($openRowspans);
+
+            // This row's own cells
+            $newSpans = [];
+            foreach ($cells as $cell) {
+                $consumed += (int) ($cell->getAttribute('colspan') ?: 1);
+                $span = (int) ($cell->getAttribute('rowspan') ?: 1);
+                if ($span > 1) {
+                    $newSpans[] = $span - 1; // rows remaining AFTER this one
+                }
+            }
+
+            $this->assertSame($headerCount, $consumed, "row {$r} does not add up to {$headerCount} columns");
+
+            // Age the carried-over spans and bring in this row's new ones for the next iteration
+            $openRowspans = array_merge(
+                array_filter(array_map(fn ($n) => $n - 1, $openRowspans), fn ($n) => $n > 0),
+                $newSpans
+            );
+        }
+    }
 }

@@ -31,6 +31,7 @@ use App\Services\Homogeneity\HomogeneityFactor;
 use App\Services\SwapSuggestionService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -318,7 +319,8 @@ class DiveGroupController extends Controller
     // Validates leader qualification, depth limits, and group size against
     // active DiveGroupRules. Federation-specific rules take priority over global.
 
-    private function checkGroup(DiveGroup $group, array $rules): array
+    /** @param  EloquentCollection<int, DiveGroupRule>  $rules */
+    private function checkGroup(DiveGroup $group, EloquentCollection $rules): array
     {
         $violations = [];
         $members = $group->members;
