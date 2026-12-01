@@ -5,6 +5,58 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-01 — prod at 817f63d
+
+### New
+- **Dive group planner**: open to the whole bureau (previously bureau_master
+  only).
+- **Fiche de sécurité PDF**: generates a different, purpose-built layout for
+  apnea sessions than for scuba dives, carries the club logo and identity,
+  and now shows weather and boat details. The Directeur de plongée /
+  Responsable sécurité surface / date-time signature line is prefilled from
+  the event's own instructor and responsible fields instead of being left
+  blank.
+- Dive groups can be dragged between palanquées with a finger on phone or
+  tablet, not only with a mouse.
+- A diver can be promoted to palanquée leader with a star button; whether a
+  group counts as supervised or autonomous, and its depth limit, are now
+  derived automatically (from who leads the group, and from the dive site)
+  instead of being picked by hand.
+- Bureau can remove a mistaken "payment required" setting from an event: it
+  clears the deposit schedule and deletes the payment records nobody has
+  paid yet. Anything already paid or bank-reconciled is always kept.
+- **Document library**: a new financial-auditor visibility tier.
+- **Analytics**: the admin traffic-stats page is now backed by real log
+  data instead of a stub.
+
+### Fixed
+- The auto-propose tool for dive groups piled every beginner onto a single
+  instructor instead of splitting them across all available instructors.
+- A palanquée could end up with two "leaders" if a second member was
+  promoted; promoting someone now properly replaces the previous leader.
+- "Validate Groups" on the dive-group planner hung on "Checking…" forever —
+  a server error with no on-screen feedback — as soon as an event had any
+  real dive group.
+- The fiche de sécurité PDF's palanquée table went visually out of
+  alignment from the second group onward.
+- Drag-and-drop on the dive-group planner's board silently did nothing on
+  the main board — a stale element reference meant it never received the
+  drop.
+- The "Level colors" legend showed a literal `@icon('★')` instead of a star.
+- Document-library badges had missing translations and an icon-visibility
+  bug.
+- Intake scans that couldn't be auto-matched are now bureau-only, not
+  visible more broadly.
+- The event calendar header row no longer overflows on phones.
+- The folded venue-details summary now shows the event time; its toggle is
+  a solid button instead of outline-only.
+- Legacy medical-certificate sync wrote files to a path unreachable via
+  Storage.
+- Traffic-stats: uptime monitors are classified as bots instead of counted
+  as real visitors; overlong URIs are truncated instead of crashing the
+  backfill; Caddy's access-logger name is matched by prefix instead of
+  requiring an exact value.
+
 ## 2026-11-27 — prod at 392552a
 
 ### New
