@@ -257,6 +257,28 @@ class EventRegistrationService
         return ['success' => true, 'message' => __('Registration cancelled.')];
     }
 
+    /**
+     * Promote as many waiting-list registrations to confirmed as there is
+     * now room for — called after an event's capacity grows (max_participants
+     * raised, or cleared to unlimited). Doesn't re-run the medical/licence
+     * checks from registration time: those already passed before the
+     * registration was placed on the waiting list.
+     */
+    public function promoteFromWaitingList(Event $event): int
+    {
+        $slots = $event->max_participants ? $event->max_participants - $event->confirmedCount() : PHP_INT_MAX;
+        if ($slots <= 0) {
+            return 0;
+        }
+
+        $promoted = $event->waitingRegistrations()->limit($slots)->get();
+        foreach ($promoted as $reg) {
+            $reg->update(['status' => 'confirmed', 'waiting_list_position' => null]);
+        }
+
+        return $promoted->count();
+    }
+
     /** Generate deposit payment if the event has deposits configured. */
     private function generateDepositPayment(Event $event, User $target): void
     {

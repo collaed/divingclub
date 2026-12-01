@@ -76,6 +76,56 @@ class EventRegistrationWorkflowTest extends TestCase
         $this->assertDatabaseHas('event_registrations', ['user_id' => $u2->id, 'status' => 'confirmed']);
     }
 
+    private function bureauMaster(): User
+    {
+        $u = $this->member();
+        $u->assignRole('bureau_master');
+
+        return $u;
+    }
+
+    public function test_increasing_capacity_promotes_the_waiting_list_in_order(): void
+    {
+        $bureau = $this->bureauMaster();
+        $event = $this->event(['max_participants' => 1, 'waiting_list_enabled' => true]);
+        $u1 = $this->member();
+        $u2 = $this->member();
+        $u3 = $this->member();
+
+        $this->actingAs($u1)->post("/events/{$event->id}/register");
+        $this->actingAs($u2)->post("/events/{$event->id}/register");
+        $this->actingAs($u3)->post("/events/{$event->id}/register");
+
+        $this->actingAs($bureau)->put("/events/{$event->id}", [
+            'title' => $event->title, 'event_type' => $event->event_type, 'event_date' => $event->event_date->format('Y-m-d'),
+            'max_participants' => 2,
+        ])->assertRedirect();
+
+        $this->assertSame('confirmed', EventRegistration::where('user_id', $u2->id)->sole()->status);
+        $this->assertSame('waiting', EventRegistration::where('user_id', $u3->id)->sole()->status);
+    }
+
+    public function test_clearing_capacity_promotes_the_entire_waiting_list(): void
+    {
+        $bureau = $this->bureauMaster();
+        $event = $this->event(['max_participants' => 1, 'waiting_list_enabled' => true]);
+        $u1 = $this->member();
+        $u2 = $this->member();
+        $u3 = $this->member();
+
+        $this->actingAs($u1)->post("/events/{$event->id}/register");
+        $this->actingAs($u2)->post("/events/{$event->id}/register");
+        $this->actingAs($u3)->post("/events/{$event->id}/register");
+
+        $this->actingAs($bureau)->put("/events/{$event->id}", [
+            'title' => $event->title, 'event_type' => $event->event_type, 'event_date' => $event->event_date->format('Y-m-d'),
+            'max_participants' => '',
+        ])->assertRedirect();
+
+        $this->assertSame('confirmed', EventRegistration::where('user_id', $u2->id)->sole()->status);
+        $this->assertSame('confirmed', EventRegistration::where('user_id', $u3->id)->sole()->status);
+    }
+
     public function test_full_event_without_waitlist_rejects(): void
     {
         $event = $this->event(['max_participants' => 1, 'waiting_list_enabled' => false]);
