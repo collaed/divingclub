@@ -5,6 +5,28 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-01 — prod at 32d0527
+
+### New
+- Increasing (or clearing) an event's capacity now automatically confirms
+  waitlisted participants, in order, up to the new number of slots —
+  previously they stayed stuck waiting even with room available.
+- The fiche de sécurité PDF lists every certification and federation
+  licence a diver holds, not just one, and shows the medical certificate's
+  signature date next to its compliance icon.
+- The gear-lending/return quick-entry shorthand (e.g. "tm2") now tolerates
+  a leading zero in the tag it's matching against (e.g. a tank tagged
+  "M02"), instead of requiring the code to be typed exactly as padded.
+- Tank equipment can now record and display its valve type (single/double
+  tap), brand, weight and max pressure from the admin equipment page —
+  previously only settable via the import spreadsheet.
+
+### Fixed
+- The dive-group planner, auto-propose and fiche de sécurité could show
+  the wrong certification when a member holds two that tie on rank (e.g.
+  FFESSM N3 and CMAS 3 étoiles, both rank 60) — the starred certification
+  is now always preferred.
+
 ## 2026-12-01 — prod at cef704e
 
 ### Changed
