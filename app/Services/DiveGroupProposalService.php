@@ -192,10 +192,7 @@ class DiveGroupProposalService
      */
     private function buildProfile(User $user): array
     {
-        $cert = $user->certificationLevels
-            ->where('category', '!=', 'specialty')
-            ->sortByDesc('rank')
-            ->first();
+        $cert = $user->bestCertification();
 
         $rank = $cert?->rank ?? 0;
         $category = $cert?->category ?? 'none';

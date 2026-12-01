@@ -106,7 +106,7 @@
                 <div class="dg-column-body" id="unassigned" data-group="0">
                     @forelse($unassigned as $reg)
                         @php
-                            $uc = $reg->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->first();
+                            $uc = $reg->user->bestCertification();
                             $rank = $uc?->rank ?? 0;
                         @endphp
                         <div class="dg-card" style="background:{{ rankColor($rank) }}" draggable="{{ $canManage ? 'true' : 'false' }}" data-user-id="{{ $reg->user_id }}">
@@ -204,7 +204,7 @@
                     @if($group->notes)<div class="small text-muted mb-1 px-1">{{ $group->notes }}</div>@endif
                     @foreach($group->members->sortByDesc('role') as $m)
                         @php
-                            $cert = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->first();
+                            $cert = $m->user->bestCertification();
                             $rank = $cert?->rank ?? 0;
                         @endphp
                         <div class="dg-card" style="background:{{ rankColor($rank) }}" draggable="{{ $canManage ? 'true' : 'false' }}" data-user-id="{{ $m->user_id }}" data-member-id="{{ $m->id }}">
@@ -243,7 +243,7 @@
                             @csrf
                             @php
                                 $unassignedOptions = $unassigned->map(function ($reg) {
-                                    $uc2 = $reg->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->first();
+                                    $uc2 = $reg->user->bestCertification();
 
                                     return (object) [
                                         'id' => $reg->user_id,

@@ -78,4 +78,35 @@ class CertificationStarFallbackTest extends TestCase
 
         $this->assertNull($user->primaryCertification());
     }
+
+    /**
+     * Two certs can share the same numeric rank (e.g. FFESSM N3 and CMAS 3
+     * étoiles, both rank 60) — sortByDesc('rank') alone has no stable
+     * tiebreaker for that, so which one showed was arbitrary and could
+     * disagree with the member's own starred choice. bestCertification()
+     * must always prefer the star regardless of the tie.
+     */
+    public function test_best_certification_prefers_the_star_even_when_another_cert_ties_its_rank(): void
+    {
+        $cmas = Federation::create(['acronym' => 'CMAS', 'full_name' => 'CMAS', 'visibility' => 'active']);
+        $user = User::factory()->create();
+        $n3 = CertificationLevel::create(['federation_id' => $this->fed->id, 'code' => 'N3', 'name' => 'Niveau 3', 'category' => 'diver', 'rank' => 60]);
+        $threeStar = CertificationLevel::create(['federation_id' => $cmas->id, 'code' => '3S', 'name' => '3 étoiles', 'category' => 'diver', 'rank' => 60]);
+        // Attach the tied, unstarred cert first so a naive rank sort's
+        // stable tiebreak would favor it over the starred one below.
+        $user->certificationLevels()->attach($threeStar->id, ['display_priority' => 0]);
+        $user->certificationLevels()->attach($n3->id, ['display_priority' => 0, 'is_primary' => true]);
+
+        $this->assertSame($n3->id, $user->bestCertification()?->id);
+    }
+
+    public function test_best_certification_falls_back_to_the_highest_rank_when_nothing_is_starred(): void
+    {
+        $user = User::factory()->create();
+        $n1 = CertificationLevel::create(['federation_id' => $this->fed->id, 'code' => 'N1', 'name' => 'Niveau 1', 'category' => 'diver', 'rank' => 20]);
+        $n2 = CertificationLevel::create(['federation_id' => $this->fed->id, 'code' => 'N2', 'name' => 'Niveau 2', 'category' => 'diver', 'rank' => 40]);
+        $user->certificationLevels()->attach([$n1->id => ['display_priority' => 0], $n2->id => ['display_priority' => 0]]);
+
+        $this->assertSame($n2->id, $user->bestCertification()?->id);
+    }
 }
