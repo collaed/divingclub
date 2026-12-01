@@ -112,8 +112,9 @@
                         @endphp
                         @foreach($members as $i => $m)
                             @php
-                                $cert = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->first();
-                                $licence = $m->user->licences->first();
+                                $certs = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->values();
+                                $cert = $m->user->bestCertification();
+                                $licences = $m->user->licences;
                                 $medStatus = app(\App\Services\MedicalComplianceService::class)->getStatus($m->user);
                             @endphp
                             <tr>
@@ -125,12 +126,15 @@
                                 @endif
                                 <td class="center">{{ $m->role === 'leader' ? 'GP' : '' }}</td>
                                 <td class="{{ $m->role === 'leader' ? 'leader' : '' }}">{{ $m->user->detail?->last_name }} {{ $m->user->detail?->first_name }}</td>
-                                <td class="center">{{ $cert?->code ?? '—' }}</td>
-                                <td class="center">{{ $cert?->federation?->acronym ?? '—' }}</td>
-                                <td class="center">{{ $licence?->licence_number ?? '—' }}</td>
+                                <td class="center">{!! $certs->isEmpty() ? '—' : $certs->map(fn ($c) => e($c->code))->join('<br>') !!}</td>
+                                <td class="center">{!! $certs->isEmpty() ? '—' : $certs->map(fn ($c) => e($c->federation?->acronym ?? '—'))->join('<br>') !!}</td>
+                                <td class="center">{!! $licences->isEmpty() ? '—' : $licences->map(fn ($l) => e($l->licence_number).' ('.e($l->federation?->acronym ?? '—').')')->join('<br>') !!}</td>
                                 <td class="center">{{ $cert?->code ?? '—' }}</td>
                                 <td class="center">
                                     @if($medStatus['status'] === 'compliant') @icon('✓')                                     @elseif($medStatus['status'] === 'expiring') @icon('⚠')                                     @else @icon('✗')                                     @endif
+                                    @if($medStatus['cert']?->date_established)
+                                        <br><span style="font-size:7px">{{ $medStatus['cert']->date_established->format('d/m/Y') }}</span>
+                                    @endif
                                 </td>
                                 <td></td>{{-- H. Immersion --}}
                                 <td></td>{{-- H. Sortie --}}

@@ -27,7 +27,7 @@
     };
 
     $dp = $event->instructor;
-    $dpCert = $dp?->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->first();
+    $dpCert = $dp?->bestCertification();
 @endphp
 <table class="header-table" style="margin-bottom:8px;">
     <tr>

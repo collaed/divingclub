@@ -268,6 +268,28 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     }
 
     /**
+     * The one non-specialty certification to show where a UI needs exactly
+     * one (dive-group planner cards/badges, the fiche de sécurité). Prefers
+     * whichever track the member starred (scuba or freediving), regardless
+     * of which one carries the numerically higher rank — two certs can
+     * share the same rank value (e.g. FFESSM N3 and CMAS 3 étoiles both
+     * rank 60), and sorting by rank alone has no stable tiebreaker then, so
+     * which one displays becomes arbitrary and can disagree with the
+     * member's own starred choice. Falls back to the highest-ranked cert,
+     * tie-broken by id so the choice is at least always the same one, only
+     * when nothing is starred.
+     */
+    public function bestCertification(): ?CertificationLevel
+    {
+        $certs = $this->relationLoaded('certificationLevels') ? $this->certificationLevels : $this->certificationLevels()->get();
+        $nonSpecialty = $certs->where('category', '!=', 'specialty');
+
+        $starred = $nonSpecialty->first(fn (CertificationLevel $c) => (bool) $c->pivot?->getAttribute('is_primary') || (bool) $c->pivot?->getAttribute('is_primary_freediving'));
+
+        return $starred ?? $nonSpecialty->sortBy([['rank', 'desc'], ['id', 'desc']])->first();
+    }
+
+    /**
      * Re-picks and stars the highest-rank cert in each track (scuba and
      * freediving) independently — called after an import adds or updates
      * this user's certifications. Never touches the other track's star,

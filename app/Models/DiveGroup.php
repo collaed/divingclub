@@ -89,7 +89,7 @@ class DiveGroup extends Model
             return 'autonomous';
         }
 
-        $cert = $leader->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->first();
+        $cert = $leader->user->bestCertification();
         $isInstructor = $cert?->category === 'instructor' || (bool) $leader->user->detail?->active_instructor;
 
         return $isInstructor ? 'supervised' : 'autonomous';

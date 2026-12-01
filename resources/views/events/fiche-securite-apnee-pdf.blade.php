@@ -97,7 +97,7 @@
                         @endphp
                         @forelse($members as $i => $m)
                             @php
-                                $cert = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->first();
+                                $certs = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->values();
                                 $medStatus = app(\App\Services\MedicalComplianceService::class)->getStatus($m->user);
                             @endphp
                             <tr>
@@ -107,13 +107,16 @@
                                 @endif
                                 <td class="center">{{ $m->role === 'leader' ? 'GP' : '' }}</td>
                                 <td class="{{ $m->role === 'leader' ? 'leader' : '' }}">{{ $m->user->detail?->last_name }} {{ $m->user->detail?->first_name }}</td>
-                                <td class="center">{{ $cert?->code ?? '—' }}</td>
+                                <td class="center">{!! $certs->isEmpty() ? '—' : $certs->map(fn ($c) => e($c->code))->join('<br>') !!}</td>
                                 @if($i === 0)
                                     <td rowspan="{{ $memberCount }}" class="center">{{ $typeLabel }}</td>
                                     <td rowspan="{{ $memberCount }}" class="pal-depth">{{ $group->planned_depth ? $group->planned_depth . 'm' : '—' }}</td>
                                 @endif
                                 <td class="center">
                                     @if($medStatus['status'] === 'compliant') @icon('✓')                                     @elseif($medStatus['status'] === 'expiring') @icon('⚠')                                     @else @icon('✗')                                     @endif
+                                    @if($medStatus['cert']?->date_established)
+                                        <br><span style="font-size:7px">{{ $medStatus['cert']->date_established->format('d/m/Y') }}</span>
+                                    @endif
                                 </td>
                                 @if($i === 0)
                                     <td rowspan="{{ $memberCount }}"></td>{{-- Observations --}}

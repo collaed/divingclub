@@ -7,9 +7,11 @@ namespace Tests\Feature;
 use App\Models\CertificationLevel;
 use App\Models\DiveGroup;
 use App\Models\DiveGroupMember;
+use App\Models\Document;
 use App\Models\Event;
 use App\Models\Federation;
 use App\Models\MemberDetail;
+use App\Models\MemberLicence;
 use App\Models\MemberStatus;
 use App\Models\Role;
 use App\Models\User;
@@ -140,6 +142,35 @@ class DiveGroupFichePdfTest extends TestCase
         $this->assertStringContainsString('Prof. Max', $html);
         $this->assertStringContainsString('Dupont', $html);
         $this->assertStringNotContainsString('Nitrox', $html);
+    }
+
+    public function test_the_scuba_fiche_lists_every_certification_and_licence_a_diver_holds(): void
+    {
+        $bureau = $this->bureauMaster();
+        $event = $this->event('dive', $bureau->id);
+        $group = $this->group($event, 'Palanquée 1', ['Dupont']);
+        $diver = $group->members->first()->user;
+
+        $ffessm = Federation::firstOrCreate(['acronym' => 'FFESSM'], ['full_name' => 'FFESSM', 'visibility' => 'active']);
+        $cmas = Federation::firstOrCreate(['acronym' => 'CMAS'], ['full_name' => 'CMAS', 'visibility' => 'active']);
+        $n2 = CertificationLevel::firstOrCreate(['federation_id' => $ffessm->id, 'code' => 'N2'], ['name' => 'Niveau 2', 'category' => 'diver', 'discipline' => 'scuba', 'rank' => 30]);
+        $a1 = CertificationLevel::firstOrCreate(['federation_id' => $cmas->id, 'code' => 'A1'], ['name' => 'Apnée 1', 'category' => 'diver', 'discipline' => 'freediving', 'rank' => 10]);
+        $diver->certificationLevels()->attach([$n2->id => ['is_primary' => true], $a1->id => ['is_primary_freediving' => true]]);
+        MemberLicence::create(['user_id' => $diver->id, 'federation_id' => $ffessm->id, 'licence_number' => 'FF-123']);
+        MemberLicence::create(['user_id' => $diver->id, 'federation_id' => $cmas->id, 'licence_number' => 'CM-456']);
+        Document::create([
+            'user_id' => $diver->id, 'category' => 'medical', 'file_path' => 'x', 'original_filename' => 'x.pdf',
+            'mime_type' => 'application/pdf', 'size_bytes' => 1, 'date_established' => '2026-03-15', 'expiry_date' => now()->addYear(), 'is_current' => true,
+        ]);
+        $event->refresh();
+
+        $html = View::make('events.fiche-securite-pdf', ['event' => $event])->render();
+
+        $this->assertStringContainsString('N2', $html);
+        $this->assertStringContainsString('A1', $html);
+        $this->assertStringContainsString('FF-123 (FFESSM)', $html);
+        $this->assertStringContainsString('CM-456 (CMAS)', $html);
+        $this->assertStringContainsString('15/03/2026', $html);
     }
 
     public function test_more_than_six_scuba_groups_are_paginated_not_dropped(): void
