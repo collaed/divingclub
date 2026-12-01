@@ -131,7 +131,15 @@ class DiveGroupController extends Controller
     {
         $group = $member->group;
         abort_unless($this->canManage($group->event), 403);
-        $member->update(['role' => $member->role === 'leader' ? 'diver' : 'leader']);
+
+        if ($member->role === 'leader') {
+            $member->update(['role' => 'diver']);
+        } else {
+            // A group has at most one leader — demote whoever held it before promoting this member.
+            $group->members()->where('id', '!=', $member->id)->where('role', 'leader')->update(['role' => 'diver']);
+            $member->update(['role' => 'leader']);
+        }
+
         $this->refreshDiveMode($group);
 
         return back();
