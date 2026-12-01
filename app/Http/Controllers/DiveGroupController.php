@@ -70,11 +70,16 @@ class DiveGroupController extends Controller
     {
         abort_unless($this->canManage($event), 403);
 
+        // Supervised/autonomous isn't chosen here — a brand-new group has no
+        // leader yet, so it starts "autonomous" (see DiveGroup::autoDiveMode())
+        // and gets re-derived as soon as members/leader are set. Training and
+        // certification stay explicit since they're the dive's purpose, not
+        // its supervision structure.
         DiveGroup::create([
             'event_id' => $event->id,
             'name' => $request->name ?: __('Group').' '.($event->diveGroups()->count() + 1),
-            'dive_mode' => $request->dive_mode,
-            'planned_depth' => $request->planned_depth,
+            'dive_mode' => $request->dive_mode ?: 'autonomous',
+            'planned_depth' => $request->planned_depth ?? $event->diveSite?->max_depth,
             'planned_duration' => $request->planned_duration,
             'gas_mix' => $request->gas_mix ?? 'air',
             'line_number' => $request->line_number,
@@ -107,24 +112,36 @@ class DiveGroupController extends Controller
             'user_id' => $request->user_id,
             'role' => $request->role,
         ]);
+        $this->refreshDiveMode($group);
 
         return back()->with('success', __('Member added to group.'));
     }
 
     public function removeMember(DiveGroupMember $member): JsonResponse|RedirectResponse
     {
-        abort_unless($this->canManage($member->group->event), 403);
+        $group = $member->group;
+        abort_unless($this->canManage($group->event), 403);
         $member->delete();
+        $this->refreshDiveMode($group);
 
         return back()->with('success', __('Member removed from group.'));
     }
 
     public function toggleLeader(DiveGroupMember $member): JsonResponse|RedirectResponse
     {
-        abort_unless($this->canManage($member->group->event), 403);
+        $group = $member->group;
+        abort_unless($this->canManage($group->event), 403);
         $member->update(['role' => $member->role === 'leader' ? 'diver' : 'leader']);
+        $this->refreshDiveMode($group);
 
         return back();
+    }
+
+    /** Re-derive and persist supervised/autonomous after a membership/leader change. */
+    private function refreshDiveMode(DiveGroup $group): void
+    {
+        $group->load('members.user.certificationLevels', 'members.user.detail');
+        $group->update(['dive_mode' => $group->autoDiveMode()]);
     }
 
     public function destroy(DiveGroup $group): JsonResponse|RedirectResponse
@@ -217,8 +234,12 @@ class DiveGroupController extends Controller
     {
         abort_unless($this->canManage($event), 403);
 
-        $maxDepth = $request->input('max_depth', $event->diveSite?->max_depth ?? 20);
-        $proposal = app(DiveGroupProposalService::class)->propose($event, (int) $maxDepth);
+        $siteMaxDepth = $event->diveSite?->max_depth;
+        $maxDepth = (int) $request->input('max_depth', $siteMaxDepth ?? 20);
+        if ($siteMaxDepth) {
+            $maxDepth = min($maxDepth, (int) $siteMaxDepth);
+        }
+        $proposal = app(DiveGroupProposalService::class)->propose($event, $maxDepth);
 
         return response()->json($proposal);
     }

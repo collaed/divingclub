@@ -1230,5 +1230,11 @@
     "— Not yet confirmed —": "— Még nincs megerősítve —",
     "📝 Memo (audit)": "📝 Feljegyzés (ellenőrzés)",
     "Financial auditors": "Pénzügyi ellenőrök",
-    "Financial auditors — bureau & finance auditors": "Pénzügyi ellenőrök — vezetőség és pénzügyi ellenőrök"
+    "Financial auditors — bureau & finance auditors": "Pénzügyi ellenőrök — vezetőség és pénzügyi ellenőrök",
+    "Weather": "Időjárás",
+    "Boat": "Hajó",
+    "Boat Registration": "Hajó lajstromszáma",
+    "Shown on the fiche de sécurité.": "Megjelenik a fiche de sécurité dokumentumon.",
+    "e.g. Sunny, light wind…": "pl. Napos, enyhe szél…",
+    "Auto-detect (Supervised/Autonomous)": "Automatikus felismerés (Felügyelt/Önálló)"
 }

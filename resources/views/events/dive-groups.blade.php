@@ -68,7 +68,7 @@
         @endif
         <div class="input-group input-group-sm" style="width:auto">
             <span class="input-group-text">{{ __('Max depth') }}</span>
-            <input type="number" id="proposeDepth" class="form-control" value="{{ $event->diveSite?->max_depth ?? 20 }}" min="1" max="60" style="width:60px" aria-label="{{ __('Max depth') }}">
+            <input type="number" id="proposeDepth" class="form-control" value="{{ $event->diveSite?->max_depth ?? 20 }}" min="1" max="{{ $event->diveSite?->max_depth ?? 60 }}" style="width:60px" aria-label="{{ __('Max depth') }}">
             <span class="input-group-text">m</span>
             <button class="btn btn-primary" onclick="proposeGroups()">@icon('🤖') {{ __('Auto-propose (Fiche de Sécurité)') }}</button>
         </div>
@@ -133,13 +133,12 @@
                         @csrf
                         <input type="text" name="name" class="form-control form-control-sm mb-1" placeholder="{{ __('Group name') }}" aria-label="{{ __('Group name') }}">
                         <div class="d-flex gap-1 mb-1">
-                            <select name="dive_mode" class="form-select form-select-sm" aria-label="{{ __('Dive mode') }}" required>
-                                <option value="supervised">{{ __('Supervised') }}</option>
-                                <option value="autonomous">{{ __('Autonomous') }}</option>
+                            <select name="dive_mode" class="form-select form-select-sm" aria-label="{{ __('Dive mode') }}">
+                                <option value="">{{ __('Auto-detect (Supervised/Autonomous)') }}</option>
                                 <option value="training">{{ __('Training') }}</option>
                                 <option value="certification">{{ __('Certification') }}</option>
                             </select>
-                            <input type="number" name="planned_depth" class="form-control form-control-sm" placeholder="m" style="width:60px" min="1" aria-label="{{ __('Planned depth') }}">
+                            <input type="number" name="planned_depth" class="form-control form-control-sm" placeholder="m" style="width:60px" min="1" max="{{ $event->diveSite?->max_depth }}" value="{{ $event->diveSite?->max_depth }}" aria-label="{{ __('Planned depth') }}">
                         </div>
                         <div class="d-flex gap-1 mb-1">
                             <input type="number" name="planned_duration" class="form-control form-control-sm" placeholder="{{ __('min') }}" style="width:60px" min="1" aria-label="{{ __('Planned duration') }}">
@@ -210,12 +209,12 @@
                             @if($canManage)<span class="drag-handle" title="{{ __('Drag') }}">⠿</span>@endif
                             <div style="flex:1;min-width:0">
                                 @if($canManage)
-                                    <form method="POST" action="{{ route('dive-groups.toggle-leader', $m) }}" class="d-inline" title="{{ $m->role === 'leader' ? __('Remove leader') : __('Make leader') }}">
+                                    <form method="POST" action="{{ route('dive-groups.toggle-leader', $m) }}" class="d-inline">
                                         @csrf
-                                        <button type="submit" class="btn btn-sm p-0 border-0" style="font-size:0.85rem;background:none">{{ $m->role === 'leader' ? '👑' : '👤' }}</button>
+                                        <button type="submit" class="btn btn-sm p-0 border-0" style="font-size:0.95rem;background:none" title="{{ $m->role === 'leader' ? __('Remove leader') : __('Make leader') }}" aria-label="{{ $m->role === 'leader' ? __('Remove leader') : __('Make leader') }}">{{ $m->role === 'leader' ? '★' : '☆' }}</button>
                                     </form>
                                 @else
-                                    @if($m->role === 'leader')👑 @endif
+                                    @if($m->role === 'leader')★ @endif
                                 @endif
                                 <strong>{{ $m->user->detail?->first_name }} {{ $m->user->detail?->last_name }}</strong>
                                 <br>
@@ -269,10 +268,10 @@
         <div class="card-body py-2 d-flex flex-wrap gap-3" style="font-size:0.8rem">
             <strong>{{ __('Level colors') }}:</strong>
             <span style="background:#f8d7da;padding:2px 8px;border-radius:4px">{{ __('No cert') }}</span>
-            <span style="background:#d4edda;padding:2px 8px;border-radius:4px">1@icon('★') / OWD</span>
-            <span style="background:#cce5ff;padding:2px 8px;border-radius:4px">2@icon('★') / AOWD</span>
-            <span style="background:#d1ecf1;padding:2px 8px;border-radius:4px">3@icon('★') / DM</span>
-            <span style="background:#fff3cd;padding:2px 8px;border-radius:4px">4@icon('★') / GP</span>
+            <span style="background:#d4edda;padding:2px 8px;border-radius:4px">1 @icon('★') / OWD</span>
+            <span style="background:#cce5ff;padding:2px 8px;border-radius:4px">2 @icon('★') / AOWD</span>
+            <span style="background:#d1ecf1;padding:2px 8px;border-radius:4px">3 @icon('★') / DM</span>
+            <span style="background:#fff3cd;padding:2px 8px;border-radius:4px">4 @icon('★') / GP</span>
             <span style="background:#e2d5f1;padding:2px 8px;border-radius:4px">{{ __('Instructor') }}</span>
         </div>
     </div>

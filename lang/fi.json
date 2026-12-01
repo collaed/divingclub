@@ -1230,5 +1230,11 @@
     "— Not yet confirmed —": "— Ei vielä vahvistettu —",
     "📝 Memo (audit)": "📝 Muistio (tarkastus)",
     "Financial auditors": "Talouden tarkastajat",
-    "Financial auditors — bureau & finance auditors": "Talouden tarkastajat — johtokunta ja talouden tarkastajat"
+    "Financial auditors — bureau & finance auditors": "Talouden tarkastajat — johtokunta ja talouden tarkastajat",
+    "Weather": "Sää",
+    "Boat": "Vene",
+    "Boat Registration": "Veneen rekisterinumero",
+    "Shown on the fiche de sécurité.": "Näkyy fiche de sécurité -asiakirjassa.",
+    "e.g. Sunny, light wind…": "esim. aurinkoista, heikko tuuli…",
+    "Auto-detect (Supervised/Autonomous)": "Automaattinen tunnistus (Valvottu/Itsenäinen)"
 }

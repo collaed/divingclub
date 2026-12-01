@@ -77,7 +77,7 @@
         <div class="row">
             <div class="col-md-4 mb-3">
                 <label class="form-label" for="eventWeather">{{ __('Weather') }}</label>
-                <input type="text" id="eventWeather" name="weather" class="form-control" value="{{ old('weather', $event->weather) }}" placeholder="{{ __('e.g. Sunny, light wind') }}">
+                <input type="text" id="eventWeather" name="weather" class="form-control" value="{{ old('weather', $event->weather) }}" placeholder="{{ __('e.g. Sunny, light wind…') }}">
                 <div class="form-text">{{ __('Shown on the fiche de sécurité.') }}</div>
             </div>
             <div class="col-md-4 mb-3">

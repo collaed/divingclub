@@ -1230,5 +1230,11 @@
     "— Not yet confirmed —": "— Nog niet bevestigd —",
     "📝 Memo (audit)": "📝 Memo (audit)",
     "Financial auditors": "Financiële auditors",
-    "Financial auditors — bureau & finance auditors": "Financiële auditors — bestuur & financiële auditors"
+    "Financial auditors — bureau & finance auditors": "Financiële auditors — bestuur & financiële auditors",
+    "Weather": "Weer",
+    "Boat": "Boot",
+    "Boat Registration": "Registratienummer van de boot",
+    "Shown on the fiche de sécurité.": "Wordt getoond op de fiche de sécurité.",
+    "e.g. Sunny, light wind…": "bijv. Zonnig, lichte wind…",
+    "Auto-detect (Supervised/Autonomous)": "Automatisch detecteren (Begeleid/Autonoom)"
 }

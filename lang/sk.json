@@ -1230,5 +1230,11 @@
     "— Not yet confirmed —": "— Ešte nepotvrdené —",
     "📝 Memo (audit)": "📝 Poznámka (audit)",
     "Financial auditors": "Finanční audítori",
-    "Financial auditors — bureau & finance auditors": "Finanční audítori — výbor a finanční audítori"
+    "Financial auditors — bureau & finance auditors": "Finanční audítori — výbor a finanční audítori",
+    "Weather": "Počasie",
+    "Boat": "Loď",
+    "Boat Registration": "Evidenčné číslo lode",
+    "Shown on the fiche de sécurité.": "Zobrazuje sa na fiche de sécurité.",
+    "e.g. Sunny, light wind…": "napr. Slnečno, mierny vietor…",
+    "Auto-detect (Supervised/Autonomous)": "Automatická detekcia (Pod dohľadom/Samostatné)"
 }

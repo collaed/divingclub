@@ -1230,5 +1230,11 @@
     "— Not yet confirmed —": "— Neconfirmat încă —",
     "📝 Memo (audit)": "📝 Memo (audit)",
     "Financial auditors": "Auditori financiari",
-    "Financial auditors — bureau & finance auditors": "Auditori financiari — birou și auditori financiari"
+    "Financial auditors — bureau & finance auditors": "Auditori financiari — birou și auditori financiari",
+    "Weather": "Vreme",
+    "Boat": "Barcă",
+    "Boat Registration": "Numărul de înmatriculare al bărcii",
+    "Shown on the fiche de sécurité.": "Afișat pe fiche de sécurité.",
+    "e.g. Sunny, light wind…": "ex. Însorit, vânt slab…",
+    "Auto-detect (Supervised/Autonomous)": "Detectare automată (Supravegheat/Autonom)"
 }

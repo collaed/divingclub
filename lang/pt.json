@@ -1230,5 +1230,11 @@
     "— Not yet confirmed —": "— Ainda não confirmado —",
     "📝 Memo (audit)": "📝 Memorando (auditoria)",
     "Financial auditors": "Auditores financeiros",
-    "Financial auditors — bureau & finance auditors": "Auditores financeiros — direção e auditores financeiros"
+    "Financial auditors — bureau & finance auditors": "Auditores financeiros — direção e auditores financeiros",
+    "Weather": "Meteorologia",
+    "Boat": "Barco",
+    "Boat Registration": "Matrícula do Barco",
+    "Shown on the fiche de sécurité.": "Apresentado na fiche de sécurité.",
+    "e.g. Sunny, light wind…": "ex.: Soalheiro, vento fraco…",
+    "Auto-detect (Supervised/Autonomous)": "Deteção automática (Supervisionado/Autónomo)"
 }
