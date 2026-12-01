@@ -41,7 +41,7 @@
         .dg-column-body { padding: 8px; min-height: 150px; }
         .dg-card { padding: 8px 10px; margin-bottom: 6px; border-radius: 6px; border: 1px solid #dee2e6; cursor: grab; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; transition: box-shadow 0.15s; user-select: none; -webkit-user-select: none; }
         .dg-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
-        .dg-card .drag-handle { cursor: grab; padding: 0 6px; font-size: 1rem; color: #aaa; flex-shrink: 0; }
+        .dg-card .drag-handle { cursor: grab; touch-action: none; padding: 10px 8px; font-size: 1rem; color: #aaa; flex-shrink: 0; }
         .dg-card .drag-handle:hover { color: #333; }
         .dg-card.dragging { opacity: 0.5; }
         .dg-column-body.drag-over { background: #e3f2fd; border-radius: 6px; }
@@ -339,6 +339,90 @@
             }
         });
     });
+
+    // ── Touch support for the drag-and-drop above ──────────────
+    // Phones/tablets don't fire dragstart/dragover/drop from a finger, so
+    // without this the whole board (and the proposal board below) was
+    // mouse-only. Rather than reimplementing the move/reorder logic above
+    // and in wireProposalDragDrop(), this replays it: it dispatches real
+    // 'dragstart'/'drop'/'dragend' events (with a tiny fake dataTransfer)
+    // on the element under the finger, so every listener already wired
+    // above runs unchanged for touch too. Only the 'drag-over' highlight
+    // (cosmetic) is handled here directly, since there's no dragover/
+    // dragleave bubbling to piggyback on without a real pointer.
+    // A drag only starts from the ⠿ handle, so the rest of the card (and
+    // the board's horizontal/vertical scrolling) stays a normal touch area.
+    (function enableTouchDragDrop() {
+        let card = null, dataTransfer = null, ghost = null;
+
+        function fakeDataTransfer() {
+            const store = {};
+            return {
+                effectAllowed: 'move', dropEffect: 'move',
+                setData: (type, val) => { store[type] = val; },
+                getData: (type) => store[type] ?? '',
+            };
+        }
+
+        function makeGhost(el) {
+            const rect = el.getBoundingClientRect();
+            const g = el.cloneNode(true);
+            g.style.position = 'fixed';
+            g.style.top = rect.top + 'px';
+            g.style.left = rect.left + 'px';
+            g.style.width = rect.width + 'px';
+            g.style.pointerEvents = 'none';
+            g.style.opacity = '0.9';
+            g.style.boxShadow = '0 4px 14px rgba(0,0,0,.35)';
+            g.style.zIndex = '2000';
+            document.body.appendChild(g);
+            return g;
+        }
+
+        function clearHighlights() {
+            document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+        }
+
+        document.addEventListener('touchstart', e => {
+            const handle = e.target.closest('.drag-handle');
+            card = handle ? handle.closest('.dg-card[draggable="true"]') : null;
+            if (!card) return;
+            e.preventDefault();
+            dataTransfer = fakeDataTransfer();
+            ghost = makeGhost(card);
+            const evt = new Event('dragstart', {bubbles: true, cancelable: true});
+            evt.dataTransfer = dataTransfer;
+            card.dispatchEvent(evt);
+        }, {passive: false});
+
+        document.addEventListener('touchmove', e => {
+            if (!card) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            ghost.style.top = (touch.clientY - ghost.offsetHeight / 2) + 'px';
+            ghost.style.left = (touch.clientX - ghost.offsetWidth / 2) + 'px';
+
+            clearHighlights();
+            const under = document.elementFromPoint(touch.clientX, touch.clientY);
+            under?.closest('[data-group], [data-proposal-group]')?.classList.add('drag-over');
+        }, {passive: false});
+
+        function endDrag(touch) {
+            clearHighlights();
+            const under = touch && document.elementFromPoint(touch.clientX, touch.clientY);
+            if (under) {
+                const evt = new Event('drop', {bubbles: true, cancelable: true});
+                evt.dataTransfer = dataTransfer;
+                under.dispatchEvent(evt);
+            }
+            card.dispatchEvent(new Event('dragend', {bubbles: true}));
+            ghost?.remove();
+            card = null; dataTransfer = null; ghost = null;
+        }
+
+        document.addEventListener('touchend', e => { if (card) endDrag(e.changedTouches[0]); });
+        document.addEventListener('touchcancel', () => { if (card) endDrag(null); });
+    })();
 
     function suggestSwaps() {
         const result = document.getElementById('validationResult');
