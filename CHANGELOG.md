@@ -5,6 +5,20 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-01 — prod at cef704e
+
+### Changed
+- A new or changed username can no longer contain a space, or be a
+  case-variant duplicate of another member's (e.g. "Jean.Dupont" when
+  "jean.dupont" already exists). Existing usernames with spaces or
+  case-variants are left untouched.
+
+### Fixed
+- The dive-group planner's cards and columns are always light/pastel by
+  design (for the certification-level colour coding), but had no explicit
+  text colour; in dark mode the names and headers were washed out against
+  their own light backgrounds, nearly unreadable.
+
 ## 2026-12-01 — prod at 817f63d
 
 ### New
