@@ -7,6 +7,9 @@
         @if($equipment->size)
             <span class="badge bg-light text-dark border">{{ $equipment->size }}</span>
         @endif
+        @if($equipment->valve_type)
+            <span class="badge bg-light text-dark border">{{ $equipment->valve_type === 'double' ? __('Double tap') : __('Single tap') }}</span>
+        @endif
         @if($equipment->isMaintenanceOverdue())
             <span class="badge bg-warning text-dark">{{ __('Maintenance overdue') }}</span>
         @endif
@@ -33,6 +36,19 @@
                             </div>
                             <div class="col-md-4"><label class="form-label">{{ __('Last maintenance') }}</label><input type="date" name="last_maintenance_date" class="form-control form-control-sm" value="{{ $equipment->last_maintenance_date?->format('Y-m-d') }}"></div>
                             <div class="col-md-4"><label class="form-label">{{ __('Maintenance due') }}</label><input type="date" name="maintenance_due_date" class="form-control form-control-sm" value="{{ $equipment->maintenance_due_date?->format('Y-m-d') }}"></div>
+                            @if($equipment->type === 'tank')
+                                <div class="col-md-3"><label class="form-label">{{ __('Volume (L)') }}</label><input type="text" name="volume" class="form-control form-control-sm" value="{{ $equipment->volume }}" maxlength="20" placeholder="e.g. 15L"></div>
+                                <div class="col-md-3"><label class="form-label">{{ __('Valve') }}</label>
+                                    <select name="valve_type" class="form-select form-select-sm">
+                                        <option value="">{{ __('— Select —') }}</option>
+                                        <option value="single" {{ $equipment->valve_type === 'single' ? 'selected' : '' }}>{{ __('Single tap') }}</option>
+                                        <option value="double" {{ $equipment->valve_type === 'double' ? 'selected' : '' }}>{{ __('Double tap') }}</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3"><label class="form-label">{{ __('Brand') }}</label><input type="text" name="brand" class="form-control form-control-sm" value="{{ $equipment->brand }}"></div>
+                                <div class="col-md-3"><label class="form-label">{{ __('Weight (kg)') }}</label><input type="number" step="0.1" min="0" name="weight_kg" class="form-control form-control-sm" value="{{ $equipment->weight_kg }}"></div>
+                                <div class="col-md-3"><label class="form-label">{{ __('Max pressure (bar)') }}</label><input type="number" min="0" name="working_pressure_bar" class="form-control form-control-sm" value="{{ $equipment->working_pressure_bar }}"></div>
+                            @endif
                             <div class="col-12"><textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="{{ __('Notes') }}">{{ $equipment->notes }}</textarea></div>
                             <div class="col-md-6"><label class="form-label">{{ __('Location') }}</label>
                                 <select name="location" class="form-select form-select-sm">

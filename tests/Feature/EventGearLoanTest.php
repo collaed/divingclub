@@ -191,6 +191,21 @@ class EventGearLoanTest extends TestCase
         $this->assertSame(0, EventWeightLoan::sum('quantity_returned'));
     }
 
+    public function test_returning_tolerates_a_leading_zero_typed_without_it(): void
+    {
+        Bus::fake();
+        $bureau = $this->createBureauUser();
+        $reg = $this->registration();
+        $tank = $this->item('tank', 'M02');
+        EquipmentLoan::create(['equipment_id' => $tank->id, 'user_id' => $reg->user_id, 'event_registration_id' => $reg->id, 'loaned_at' => now()]);
+        $tank->update(['status' => 'on_loan']);
+
+        $this->actingAs($bureau)->post(route('admin.equipment.batch-return'), ['text' => 'tm2'])
+            ->assertRedirect();
+
+        $this->assertSame('available', $tank->fresh()->status);
+    }
+
     public function test_a_bad_return_code_applies_nothing(): void
     {
         $bureau = $this->createBureauUser();
@@ -228,6 +243,36 @@ class EventGearLoanTest extends TestCase
 
         $this->assertSame('on_loan', $lettered->fresh()->status);
         $this->assertSame('available', $plain->fresh()->status);
+    }
+
+    public function test_a_leading_zero_in_the_tag_is_tolerated_when_typed_without_it(): void
+    {
+        // Real tag: "Bloc Air #M02" -> short_number "M02". Typing "tm2" should
+        // still find it once the exact "m02" match fails.
+        $bureau = $this->createBureauUser();
+        $reg = $this->registration();
+        $tank = $this->item('tank', 'M02');
+
+        $this->actingAs($bureau)->postJson(route('events.gear', $reg->event), [
+            'registration_id' => $reg->id,
+            'text' => 'tm2',
+        ])->assertOk();
+
+        $this->assertSame('on_loan', $tank->fresh()->status);
+    }
+
+    public function test_the_zero_tolerant_fallback_still_respects_the_letter_prefix(): void
+    {
+        $bureau = $this->createBureauUser();
+        $reg = $this->registration();
+        $this->item('tank', 'M02');
+
+        $this->actingAs($bureau)->postJson(route('events.gear', $reg->event), [
+            'registration_id' => $reg->id,
+            'text' => 't2',
+        ])->assertStatus(422);
+
+        $this->assertSame(0, EquipmentLoan::count());
     }
 
     public function test_bcd_whose_short_number_already_bakes_in_the_size_letter_matches_directly(): void

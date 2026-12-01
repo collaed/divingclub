@@ -82,6 +82,7 @@ final class EquipmentReturnService
             ->get();
 
         $exact = $pool->first(fn (EquipmentLoan $l): bool => $this->codeMatches($l->equipment->short_number, $rawCode));
+        $exact ??= $pool->first(fn (EquipmentLoan $l): bool => $this->normalizedCodeMatches($l->equipment->short_number, $rawCode));
         if ($exact !== null || $type !== 'bcd') {
             return $exact;
         }
@@ -97,6 +98,32 @@ final class EquipmentReturnService
     private function codeMatches(?string $shortNumber, string $code): bool
     {
         return $shortNumber !== null && strcasecmp(trim($shortNumber), $code) === 0;
+    }
+
+    /**
+     * Falls back to a leading-zero-tolerant match when the exact code isn't
+     * found — a tag printed as "M02" gets typed as "m2" in practice.
+     */
+    private function normalizedCodeMatches(?string $shortNumber, string $code): bool
+    {
+        $stored = $this->splitLetterDigits($shortNumber);
+        $typed = $this->splitLetterDigits($code);
+
+        return $stored !== null && $typed !== null
+            && strcasecmp($stored[0], $typed[0]) === 0
+            && $stored[1] === $typed[1];
+    }
+
+    /**
+     * @return array{0: string, 1: string}|null [letter prefix, digits with leading zeros stripped]
+     */
+    private function splitLetterDigits(?string $value): ?array
+    {
+        if ($value === null || ! preg_match('/^([A-Za-z]*)0*(\d+)$/', trim($value), $m)) {
+            return null;
+        }
+
+        return [$m[1], $m[2]];
     }
 
     private function digitsMatch(?string $shortNumber, string $digits): bool

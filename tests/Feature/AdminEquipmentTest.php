@@ -150,6 +150,32 @@ class AdminEquipmentTest extends TestCase
         $this->assertSame('ML', $eq->refresh()->size);
     }
 
+    public function test_bureau_can_document_a_tanks_valve_brand_weight_and_pressure(): void
+    {
+        $eq = Equipment::create(['name' => 'Bloc Air #M02', 'type' => 'tank', 'status' => 'available', 'condition' => 'good']);
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.equipment.update', $eq), [
+                'name' => $eq->name,
+                'type' => $eq->type,
+                'condition' => 'good',
+                'status' => 'available',
+                'volume' => '15L',
+                'valve_type' => 'double',
+                'brand' => 'Cressi',
+                'weight_kg' => '14.5',
+                'working_pressure_bar' => '232',
+            ])
+            ->assertRedirect();
+
+        $eq->refresh();
+        $this->assertSame('15L', $eq->volume);
+        $this->assertSame('double', $eq->valve_type);
+        $this->assertSame('Cressi', $eq->brand);
+        $this->assertSame('14.5', $eq->weight_kg);
+        $this->assertSame(232, $eq->working_pressure_bar);
+    }
+
     public function test_size_filter_searches_the_size_column_not_the_name(): void
     {
         if (config('database.default') === 'mysql') {
