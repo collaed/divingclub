@@ -199,10 +199,10 @@
         </div>
 
         @if($event->exists && auth()->user()->isBureau() && ($event->deposit_1_amount || $event->deposit_2_amount || $event->deposit_3_amount))
-            <form method="POST" action="{{ route('events.disable-payment', $event) }}" class="d-inline">
-                @csrf
-                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="{{ __('Disable payment for this event? This clears the deposit schedule and deletes any unpaid payment records it generated. Already-paid or reconciled payments are kept untouched.') }}">{{ __('Disable Payment') }}</button>
-            </form>
+            <div class="mb-3">
+                <small class="form-text d-block mb-1">{{ __('Payment is configured for this event.') }}</small>
+                <button type="submit" form="disablePaymentForm" class="btn btn-sm btn-outline-danger">{{ __('Disable Payment') }}</button>
+            </div>
         @endif
 
         {{-- Communication links --}}
@@ -229,6 +229,12 @@
         <button type="submit" class="btn btn-primary">{{ __('Save') }}</button>
         <a href="{{ route('events.index') }}" class="btn btn-outline-secondary">{{ __('Cancel') }}</a>
     </form>
+
+    @if($event->exists && auth()->user()->isBureau() && ($event->deposit_1_amount || $event->deposit_2_amount || $event->deposit_3_amount))
+        <form id="disablePaymentForm" method="POST" action="{{ route('events.disable-payment', $event) }}" data-confirm="{{ __('Disable payment for this event? This clears the deposit schedule and deletes any unpaid payment records it generated. Already-paid or reconciled payments are kept untouched.') }}">
+            @csrf
+        </form>
+    @endif
 
     <x-rich-editor />
 </x-layout>
