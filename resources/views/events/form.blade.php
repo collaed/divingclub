@@ -198,6 +198,13 @@
             @endforeach
         </div>
 
+        @if($event->exists && auth()->user()->isBureau() && ($event->deposit_1_amount || $event->deposit_2_amount || $event->deposit_3_amount))
+            <form method="POST" action="{{ route('events.disable-payment', $event) }}" class="d-inline">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="{{ __('Disable payment for this event? This clears the deposit schedule and deletes any unpaid payment records it generated. Already-paid or reconciled payments are kept untouched.') }}">{{ __('Disable Payment') }}</button>
+            </form>
+        @endif
+
         {{-- Communication links --}}
         <h6 class="mt-3">{{ __('Communication') }}</h6>
         <div class="row">

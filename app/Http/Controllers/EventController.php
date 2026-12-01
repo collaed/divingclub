@@ -33,6 +33,7 @@ use App\Models\GdprConsent;
 use App\Models\Season;
 use App\Models\User;
 use App\Services\EventGearLoanService;
+use App\Services\EventPaymentDisableService;
 use App\Services\EventRegistrationService;
 use App\Services\FaceDetectionService;
 use App\Services\ImageQualityService;
@@ -328,6 +329,20 @@ class EventController extends Controller
         $event->update(['status' => 'scheduled', 'inscriptions_closed' => false]);
 
         return back()->with('success', __('Event restored.'));
+    }
+
+    /** Clears the deposit schedule and deletes any unpaid/unreconciled PaymentExpected rows it generated. Paid or reconciled ones are never touched. */
+    public function disablePayment(Event $event): RedirectResponse
+    {
+        $this->authorizeBureau();
+
+        $result = app(EventPaymentDisableService::class)->disable($event);
+
+        $message = $result['preserved'] > 0
+            ? __(':deleted unpaid payment record(s) removed. :preserved already-paid or reconciled record(s) were left untouched.', ['deleted' => $result['deleted'], 'preserved' => $result['preserved']])
+            : __('Payment disabled for this event. :deleted unpaid payment record(s) removed.', ['deleted' => $result['deleted']]);
+
+        return back()->with('success', $message);
     }
 
     // ─── Photo Gallery (GDPR-gated) ──────────────────────────
