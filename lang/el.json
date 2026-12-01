@@ -1230,5 +1230,11 @@
     "— Not yet confirmed —": "— Δεν έχει επιβεβαιωθεί ακόμη —",
     "📝 Memo (audit)": "📝 Σημείωμα (έλεγχος)",
     "Financial auditors": "Οικονομικοί ελεγκτές",
-    "Financial auditors — bureau & finance auditors": "Οικονομικοί ελεγκτές — διοικητικό συμβούλιο & οικονομικοί ελεγκτές"
+    "Financial auditors — bureau & finance auditors": "Οικονομικοί ελεγκτές — διοικητικό συμβούλιο & οικονομικοί ελεγκτές",
+    "Weather": "Καιρός",
+    "Boat": "Σκάφος",
+    "Boat Registration": "Αριθμός νηολογίου σκάφους",
+    "Shown on the fiche de sécurité.": "Εμφανίζεται στο fiche de sécurité.",
+    "e.g. Sunny, light wind…": "π.χ. Ηλιόλουστος, ελαφρύς άνεμος…",
+    "Auto-detect (Supervised/Autonomous)": "Αυτόματος εντοπισμός (Υπό επίβλεψη/Αυτόνομη)"
 }

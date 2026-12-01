@@ -1793,5 +1793,11 @@
     "✓ Saved": "✓ Enregistré",
     "📝 Memo (audit)": "📝 Mémo (audit)",
     "Financial auditors": "Réviseurs aux Comptes",
-    "Financial auditors — bureau & finance auditors": "Réviseurs aux Comptes — bureau et réviseurs aux comptes"
+    "Financial auditors — bureau & finance auditors": "Réviseurs aux Comptes — bureau et réviseurs aux comptes",
+    "Weather": "Météo",
+    "Boat": "Bateau",
+    "Boat Registration": "Immatriculation du bateau",
+    "Shown on the fiche de sécurité.": "Affiché sur la fiche de sécurité.",
+    "e.g. Sunny, light wind…": "ex. Ensoleillé, vent léger…",
+    "Auto-detect (Supervised/Autonomous)": "Détection automatique (Supervisée/Autonome)"
 }

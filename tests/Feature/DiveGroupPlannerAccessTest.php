@@ -64,6 +64,25 @@ class DiveGroupPlannerAccessTest extends TestCase
     }
 
     /**
+     * Regression test: `1@icon('★') / OWD` (no space before the directive)
+     * silently failed to compile — Blade's directive regex requires a
+     * non-word character immediately before `@`, the same rule that lets
+     * `user@example.com` print literally instead of being parsed as a
+     * directive — so the legend showed the literal text "1@icon('★')"
+     * instead of a star icon.
+     */
+    public function test_the_level_colour_legend_renders_the_star_icon_not_the_literal_directive(): void
+    {
+        $event = $this->event();
+
+        $response = $this->actingAs($this->user('bureau_master'))->get("/events/{$event->id}/dive-groups");
+
+        $response->assertOk();
+        $response->assertSee('<span aria-hidden="true">★</span>', false);
+        $response->assertDontSee("@icon('★')", false);
+    }
+
+    /**
      * The planner is open to the whole bureau (see the "manage dive groups"
      * permission migrations) but deliberately not yet to instructors, even
      * though they lead the dives it plans.

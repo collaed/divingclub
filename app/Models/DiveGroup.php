@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Http\Controllers\DiveGroupController;
+use App\Services\DiveGroupProposalService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -59,6 +61,38 @@ class DiveGroup extends Model
     public function divers(): Collection
     {
         return $this->members()->where('role', 'diver');
+    }
+
+    /**
+     * Supervised vs. autonomous is derived from who leads the group, not
+     * picked by the organizer: an instructor-led group is supervised; a
+     * group led by a qualified diver, or with no designated leader at all
+     * (a peer buddy team), is autonomous — same rule
+     * {@see DiveGroupProposalService} already uses for
+     * auto-proposed groups. Training/certification stay explicit choices
+     * since they describe the dive's purpose, not its supervision
+     * structure, so they're returned unchanged.
+     *
+     * Call after any membership/leader change (see
+     * {@see DiveGroupController}) and persist the
+     * result — this does not save itself, since callers batch it with the
+     * triggering change.
+     */
+    public function autoDiveMode(): string
+    {
+        if (in_array($this->dive_mode, ['training', 'certification'], true)) {
+            return $this->dive_mode;
+        }
+
+        $leader = $this->members->firstWhere('role', 'leader');
+        if (! $leader) {
+            return 'autonomous';
+        }
+
+        $cert = $leader->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->first();
+        $isInstructor = $cert?->category === 'instructor' || (bool) $leader->user->detail?->active_instructor;
+
+        return $isInstructor ? 'supervised' : 'autonomous';
     }
 
     public const DIVE_MODES = ['supervised', 'autonomous', 'training', 'certification'];

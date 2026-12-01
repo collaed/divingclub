@@ -1230,5 +1230,11 @@
     "— Not yet confirmed —": "— Veel kinnitamata —",
     "📝 Memo (audit)": "📝 Märkus (audit)",
     "Financial auditors": "Finantsaudiitorid",
-    "Financial auditors — bureau & finance auditors": "Finantsaudiitorid — juhatus ja finantsaudiitorid"
+    "Financial auditors — bureau & finance auditors": "Finantsaudiitorid — juhatus ja finantsaudiitorid",
+    "Weather": "Ilm",
+    "Boat": "Paat",
+    "Boat Registration": "Paadi registreerimisnumber",
+    "Shown on the fiche de sécurité.": "Kuvatakse fiche de sécurité dokumendil.",
+    "e.g. Sunny, light wind…": "nt päikseline, kerge tuul…",
+    "Auto-detect (Supervised/Autonomous)": "Automaattuvastus (Juhendatud/Iseseisev)"
 }

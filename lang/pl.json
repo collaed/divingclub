@@ -1230,5 +1230,11 @@
     "— Not yet confirmed —": "— Jeszcze niepotwierdzone —",
     "📝 Memo (audit)": "📝 Notatka (audyt)",
     "Financial auditors": "Audytorzy finansowi",
-    "Financial auditors — bureau & finance auditors": "Audytorzy finansowi — zarząd i audytorzy finansowi"
+    "Financial auditors — bureau & finance auditors": "Audytorzy finansowi — zarząd i audytorzy finansowi",
+    "Weather": "Pogoda",
+    "Boat": "Łódź",
+    "Boat Registration": "Numer rejestracyjny łodzi",
+    "Shown on the fiche de sécurité.": "Widoczne na fiche de sécurité.",
+    "e.g. Sunny, light wind…": "np. Słonecznie, lekki wiatr…",
+    "Auto-detect (Supervised/Autonomous)": "Wykrywanie automatyczne (Pod nadzorem/Autonomiczne)"
 }
