@@ -34,6 +34,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class DiveGroupController extends Controller
 {
@@ -373,12 +374,13 @@ class DiveGroupController extends Controller
     // ─── PDF Export (Fiche de Sécurité) ────────────────────────
 
     /** Generate a printable fiche de sécurité PDF for the event's dive groups. */
-    public function printFiche(Event $event): View
+    public function printFiche(Event $event): Response
     {
         abort_unless($this->canView($event), 403);
-        $event->load(['diveGroups.members.user.certificationLevels.federation', 'diveGroups.members.user.detail', 'diveSite', 'registrations']);
+        $event->load(['diveGroups.members.user.certificationLevels.federation', 'diveGroups.members.user.detail', 'diveSite', 'registrations', 'instructor.certificationLevels']);
 
-        $pdf = Pdf::loadView('events.fiche-securite-pdf', compact('event'))
+        $view = $event->event_type === 'apnea' ? 'events.fiche-securite-apnee-pdf' : 'events.fiche-securite-pdf';
+        $pdf = Pdf::loadView($view, compact('event'))
             ->setPaper('a4', 'landscape');
 
         $filename = 'fiche-securite-'.$event->event_date->format('Y-m-d').'-'.\Str::slug($event->title).'.pdf';

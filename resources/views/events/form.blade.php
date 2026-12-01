@@ -14,7 +14,7 @@
             <div class="col-md-3 mb-3">
                 <label class="form-label">{{ __('Type') }} *</label>
                 <select name="event_type" id="eventType" class="form-select" required>
-                    @foreach(['pool','dive','training','theory','social','trip'] as $t)
+                    @foreach(['pool','dive','training','theory','social','trip','apnea'] as $t)
                         <option value="{{ $t }}" {{ old('event_type', $event->event_type) === $t ? 'selected' : '' }}>{{ ucfirst($t) }}</option>
                     @endforeach
                 </select>
@@ -72,6 +72,22 @@
                     <option value="{{ $loc }}">
                 @endforeach
             </datalist>
+        </div>
+
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label class="form-label" for="eventWeather">{{ __('Weather') }}</label>
+                <input type="text" id="eventWeather" name="weather" class="form-control" value="{{ old('weather', $event->weather) }}" placeholder="{{ __('e.g. Sunny, light wind') }}">
+                <div class="form-text">{{ __('Shown on the fiche de sécurité.') }}</div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label" for="eventBoatName">{{ __('Boat') }}</label>
+                <input type="text" id="eventBoatName" name="boat_name" class="form-control" value="{{ old('boat_name', $event->boat_name) }}">
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label" for="eventBoatRegistration">{{ __('Boat Registration') }}</label>
+                <input type="text" id="eventBoatRegistration" name="boat_registration" class="form-control" value="{{ old('boat_registration', $event->boat_registration) }}">
+            </div>
         </div>
 
         <div class="mb-3">

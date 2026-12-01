@@ -30,17 +30,7 @@
             }
         }
 
-        $purposes = [
-            'explo' => ['label' => __('Exploration'), 'icon' => '🌊', 'color' => '#0d6efd'],
-            'exercise' => ['label' => __('Exercise'), 'icon' => '🏋️', 'color' => '#198754'],
-            'certify' => ['label' => __('Certification'), 'icon' => '🎓', 'color' => '#dc3545'],
-            'autonomous_training' => ['label' => __('Autonomous Training'), 'icon' => '🧭', 'color' => '#fd7e14'],
-            'bapteme' => ['label' => __('Try Dive'), 'icon' => '🐠', 'color' => '#20c997'],
-            'navigation' => ['label' => __('Navigation'), 'icon' => '🧭', 'color' => '#6f42c1'],
-            'night' => ['label' => __('Night Dive'), 'icon' => '🌙', 'color' => '#343a40'],
-            'deep' => ['label' => __('Deep Dive'), 'icon' => '⬇️', 'color' => '#003366'],
-            'rescue' => ['label' => __('Rescue Exercise'), 'icon' => '🚑', 'color' => '#e74c3c'],
-        ];
+        $purposes = \App\Models\DiveGroup::purposes();
     @endphp
 
     {{-- Board layout: Trello-style horizontal columns with drag-drop support --}}

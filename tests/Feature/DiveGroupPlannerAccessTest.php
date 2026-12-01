@@ -64,9 +64,9 @@ class DiveGroupPlannerAccessTest extends TestCase
     }
 
     /**
-     * The planner is still being built out (see the "manage dive groups"
-     * permission migration) and is deliberately bureau_master only for now,
-     * even though instructors lead the dives it plans.
+     * The planner is open to the whole bureau (see the "manage dive groups"
+     * permission migrations) but deliberately not yet to instructors, even
+     * though they lead the dives it plans.
      */
     public function test_instructors_cannot_yet_reach_the_planner(): void
     {
