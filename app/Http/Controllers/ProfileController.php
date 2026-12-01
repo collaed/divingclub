@@ -131,7 +131,32 @@ class ProfileController extends Controller
         $rules = [
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
-            'username' => 'nullable|string|max:255|unique:users,username,'.$target->id,
+            'username' => [
+                'nullable', 'string', 'max:255',
+                // Existing usernames with spaces or case-variant duplicates (legacy
+                // imports) are left alone — these only block a new or changed value
+                // from introducing one. Uniqueness is checked case-insensitively
+                // (matching how login already resolves a username — see
+                // DivingClubUserProvider) rather than with Rule::unique(), since
+                // Postgres's default collation is case-sensitive and wouldn't catch
+                // a same-letters-different-case collision on its own.
+                function (string $attribute, mixed $value, \Closure $fail) use ($target): void {
+                    if ($value === null || $value === $target->username) {
+                        return;
+                    }
+                    if (str_contains($value, ' ')) {
+                        $fail(__('Usernames cannot contain spaces.'));
+
+                        return;
+                    }
+                    $taken = User::whereKeyNot($target->id)
+                        ->whereRaw('LOWER(username) = ?', [mb_strtolower($value)])
+                        ->exists();
+                    if ($taken) {
+                        $fail(__('This username is already taken.'));
+                    }
+                },
+            ],
             // Canonical list from config/countries.php, but tolerate a member's
             // already-stored legacy value so they can still save other fields.
             'nationality' => [

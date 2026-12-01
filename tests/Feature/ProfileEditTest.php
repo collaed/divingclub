@@ -65,6 +65,35 @@ class ProfileEditTest extends TestCase
         $this->get('/profile')->assertRedirect('/login');
     }
 
+    public function test_a_new_username_cannot_contain_a_space(): void
+    {
+        $user = $this->createUser();
+
+        $this->actingAs($user)->post('/profile/info', [
+            'first_name' => 'Jean', 'last_name' => 'Dupont', 'username' => 'jean dupont',
+        ])->assertSessionHasErrors('username');
+    }
+
+    public function test_a_legacy_username_with_a_space_can_be_kept_unchanged(): void
+    {
+        $user = $this->createUser();
+        $user->update(['username' => 'Legacy User']);
+
+        $this->actingAs($user)->post('/profile/info', [
+            'first_name' => 'Jean', 'last_name' => 'Dupont', 'username' => 'Legacy User', 'sex' => 'M',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+    }
+
+    public function test_a_new_username_cannot_be_a_case_variant_of_an_existing_one(): void
+    {
+        $this->createUser()->update(['username' => 'jean.dupont']);
+        $user = $this->createUser();
+
+        $this->actingAs($user)->post('/profile/info', [
+            'first_name' => 'Jean', 'last_name' => 'Martin', 'username' => 'Jean.Dupont',
+        ])->assertSessionHasErrors('username');
+    }
+
     public function test_member_can_self_report_their_last_dive_date(): void
     {
         $user = $this->createUser();

@@ -36,9 +36,11 @@
     {{-- Board layout: Trello-style horizontal columns with drag-drop support --}}
     <style>
         .dg-board { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 16px; align-items: flex-start; }
-        .dg-column { min-width: 260px; max-width: 300px; flex-shrink: 0; background: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6; }
+        .dg-column { min-width: 260px; max-width: 300px; flex-shrink: 0; background: #f8f9fa; color: #212529; border-radius: 8px; border: 1px solid #dee2e6; }
         .dg-column-header { padding: 10px 12px; font-weight: 600; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; }
         .dg-column-body { padding: 8px; min-height: 150px; }
+        {{-- The rank-colour cards are always light/pastel by design (same palette as the printed fiche de sécurité), so their text must stay dark regardless of the site's light/dark theme toggle — otherwise dark mode's light body text washes out against these light backgrounds. --}}
+        .dg-unassigned .card, .dg-card { color: #212529; }
         .dg-card { padding: 8px 10px; margin-bottom: 6px; border-radius: 6px; border: 1px solid #dee2e6; cursor: grab; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; transition: box-shadow 0.15s; user-select: none; -webkit-user-select: none; }
         .dg-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
         .dg-card .drag-handle { cursor: grab; touch-action: none; padding: 10px 8px; font-size: 1rem; color: #aaa; flex-shrink: 0; }
