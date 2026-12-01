@@ -13,8 +13,10 @@ use Tests\TestCase;
 
 /**
  * Club Partnerships and the Dive Group Planner are gated behind their own
- * permissions (manage partnerships / manage dive groups), bureau_master only
- * for now — see the 2026_09_11_090000 migration.
+ * permissions (manage partnerships / manage dive groups). Partnerships is
+ * still bureau_master only; the planner was opened to the whole bureau in
+ * the 2026_12_01_085417 migration (started bureau_master-only in
+ * 2026_09_11_090000).
  */
 class UnreleasedFeaturePermissionsTest extends TestCase
 {
@@ -52,12 +54,12 @@ class UnreleasedFeaturePermissionsTest extends TestCase
             ->assertDontSee(route('admin.partnerships.registrations'), false);
     }
 
-    public function test_only_bureau_master_can_reach_the_dive_group_planner(): void
+    public function test_the_whole_bureau_can_reach_the_dive_group_planner(): void
     {
         $event = Event::factory()->create(['event_type' => 'dive']);
 
         $this->actingAs($this->createBureauUser())->get(route('events.dive-groups', $event))->assertOk();
-        $this->actingAs($this->bureauFinanceUser())->get(route('events.dive-groups', $event))->assertForbidden();
+        $this->actingAs($this->bureauFinanceUser())->get(route('events.dive-groups', $event))->assertOk();
     }
 
     public function test_event_page_only_shows_the_group_planner_card_to_bureau_master(): void

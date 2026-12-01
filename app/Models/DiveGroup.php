@@ -71,4 +71,26 @@ class DiveGroup extends Model
         'trimix' => 'Trimix',
         'O2' => 'O₂ (deco)',
     ];
+
+    /**
+     * Group purpose labels, shared by the planner board and the fiche de
+     * sécurité PDFs (scuba and apnea) so "Type de plongée"/"Type d'apnée"
+     * stay in sync with one source.
+     *
+     * @return array<string, array{label: string, icon: string, color: string}>
+     */
+    public static function purposes(): array
+    {
+        return [
+            'explo' => ['label' => __('Exploration'), 'icon' => '🌊', 'color' => '#0d6efd'],
+            'exercise' => ['label' => __('Exercise'), 'icon' => '🏋️', 'color' => '#198754'],
+            'certify' => ['label' => __('Certification'), 'icon' => '🎓', 'color' => '#dc3545'],
+            'autonomous_training' => ['label' => __('Autonomous Training'), 'icon' => '🧭', 'color' => '#fd7e14'],
+            'bapteme' => ['label' => __('Try Dive'), 'icon' => '🐠', 'color' => '#20c997'],
+            'navigation' => ['label' => __('Navigation'), 'icon' => '🧭', 'color' => '#6f42c1'],
+            'night' => ['label' => __('Night Dive'), 'icon' => '🌙', 'color' => '#343a40'],
+            'deep' => ['label' => __('Deep Dive'), 'icon' => '⬇️', 'color' => '#003366'],
+            'rescue' => ['label' => __('Rescue Exercise'), 'icon' => '🚑', 'color' => '#e74c3c'],
+        ];
+    }
 }

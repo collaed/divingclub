@@ -25,6 +25,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $end_time
  * @property Carbon|null $end_date
  * @property string|null $location
+ * @property string|null $weather
+ * @property string|null $boat_name
+ * @property string|null $boat_registration
  * @property string|null $description
  * @property int|null $responsible_id
  * @property string|null $max_participants
@@ -72,7 +75,7 @@ class Event extends Model
     /** Registration modes for `registration_mode`. */
     public const REGISTRATION_MODES = ['open', 'required', 'not_needed'];
 
-    protected $fillable = ['joomla_sortie_id', 'title', 'color_hex', 'event_type', 'focus_group', 'event_date', 'event_time', 'end_time', 'end_date', 'location', 'description', 'responsible_id', 'max_participants', 'waiting_list_enabled', 'inscription_open_at', 'inscription_close_at', 'registration_mode', 'inscriptions_closed', 'levels_display', 'confirmation_required', 'estimated_cost', 'trip_settlement_enabled', 'driver_bounty_total', 'local_daily_charge', 'dive_unit_price', 'nitrox_supplement', 'instructor_daily_subsidy', 'dive_days', 'van_count', 'settlement_status', 'deposit_1_date', 'deposit_1_amount', 'deposit_2_date', 'deposit_2_amount', 'deposit_3_date', 'deposit_3_amount', 'instructor_id', 'assistant_ids', 'created_by', 'permissions_expire_date', 'status', 'is_federated', 'external_slots', 'season_id', 'season_pattern_id', 'participant_email', 'whatsapp_group_url', 'dive_site_id', 'required_federation_id'];
+    protected $fillable = ['joomla_sortie_id', 'title', 'color_hex', 'event_type', 'focus_group', 'event_date', 'event_time', 'end_time', 'end_date', 'location', 'weather', 'boat_name', 'boat_registration', 'description', 'responsible_id', 'max_participants', 'waiting_list_enabled', 'inscription_open_at', 'inscription_close_at', 'registration_mode', 'inscriptions_closed', 'levels_display', 'confirmation_required', 'estimated_cost', 'trip_settlement_enabled', 'driver_bounty_total', 'local_daily_charge', 'dive_unit_price', 'nitrox_supplement', 'instructor_daily_subsidy', 'dive_days', 'van_count', 'settlement_status', 'deposit_1_date', 'deposit_1_amount', 'deposit_2_date', 'deposit_2_amount', 'deposit_3_date', 'deposit_3_amount', 'instructor_id', 'assistant_ids', 'created_by', 'permissions_expire_date', 'status', 'is_federated', 'external_slots', 'season_id', 'season_pattern_id', 'participant_email', 'whatsapp_group_url', 'dive_site_id', 'required_federation_id'];
 
     protected function casts(): array
     {

@@ -1,7 +1,7 @@
-{{-- Fiche de Sécurité PDF — FFESSM 2024-2025 format | ClubCEP.eu
-     Printable dive safety sheet: 6 palanquée rows max,
-     full emergency info block with hospital, hyperbaric chamber, required
-     equipment, and VHF/phone contacts from the dive site record.
+{{-- Fiche de Sécurité PDF (scuba) — FFESSM paper-form layout | ClubCEP.eu
+     Printable dive safety sheet, paginated 6 palanquées per sheet, with the
+     club logo/identity, emergency info block (hospital, hyperbaric chamber,
+     VHF/phone from the dive site record) and required equipment.
      Watermarked when installation is unlicensed. --}}
 <!DOCTYPE html>
 <html>
@@ -19,10 +19,15 @@
         /* Header layout */
         .header-table td { border: none; vertical-align: top; }
         .site-info { font-size: 8px; color: #444; }
+        .apnea-badge { display: inline-block; margin-left: 8px; padding: 1px 6px; color: #fff; background: #dc3545; font-size: 11px; border-radius: 3px; vertical-align: middle; }
+        .info-table { font-size: 9px; }
+        .info-table td { border: 1px solid #999; padding: 2px 4px; }
+        .info-table .label { font-weight: bold; color: #555; background: #f5f5f5; width: 10%; }
 
         /* Palanquée table */
         .pal-num { text-align: center; font-weight: bold; font-size: 13px; vertical-align: middle; }
         .pal-mode { text-align: center; font-size: 8px; vertical-align: middle; }
+        .pal-type { text-align: center; font-size: 8px; vertical-align: middle; }
         .pal-depth { text-align: center; font-weight: bold; vertical-align: middle; }
         .leader { font-weight: bold; }
         .center { text-align: center; }
@@ -56,6 +61,9 @@
 
         /* License watermark */
         .watermark { position: fixed; top: 40%; left: 10%; font-size: 50px; color: rgba(220,53,69,0.12); transform: rotate(-30deg); z-index: -1; white-space: nowrap; font-weight: bold; }
+
+        .sheet { page-break-before: always; }
+        .sheet:first-child { page-break-before: auto; }
     </style>
 </head>
 <body>
@@ -65,187 +73,128 @@
     @endif
 
     @php
-        $site = $event->diveSite;
-        $clubName = \App\Models\ThemeSetting::get('club_full_name', config('app.name'));
-        $groups = $event->diveGroups->take(6); // Max 6 palanquées per fiche
+        $pages = $event->diveGroups->isEmpty() ? collect([collect()]) : $event->diveGroups->chunk(6);
+        $totalSheets = $pages->count();
     @endphp
 
-    {{-- ═══════════ HEADER ═══════════ --}}
-    <table class="header-table" style="margin-bottom:8px;">
-        <tr>
-            <td style="width:55%;">
-                <h1>FICHE DE SÉCURITÉ</h1>
-                <strong>{{ $clubName }}</strong><br>
-                <span style="font-size:10px;">{{ $event->title }}</span><br>
-                {{ $event->event_date->translatedFormat('l d F Y') }}
-                @if($event->start_time) — {{ \Carbon\Carbon::parse($event->start_time)->format('H:i') }}@endif
-            </td>
-            <td style="width:45%; text-align:right;" class="site-info">
-                @if($site)
-                    <strong>@icon('📍') {{ $site->name }}</strong><br>
-                    @if($site->region) {{ $site->region }}, @endif{{ $site->country }}<br>
-                    @if($site->water_type) Type: {{ ucfirst($site->water_type) }} @endif
-                    @if($site->max_depth) · Prof. max site: {{ $site->max_depth }}m @endif<br>
-                    @if($site->latitude && $site->longitude)
-                        GPS: {{ number_format($site->latitude, 5) }}, {{ number_format($site->longitude, 5) }}<br>
-                    @endif
-                @endif
-                Directeur de plongée: ____________________<br>
-                Généré le {{ now()->format('d/m/Y H:i') }}
-            </td>
-        </tr>
-    </table>
+    @foreach($pages as $pageIndex => $groups)
+        <div class="sheet">
+            @include('events._fiche-securite-header', ['apnea' => false, 'sheetNumber' => $pageIndex + 1, 'totalSheets' => $totalSheets])
 
-    {{-- ═══════════ PALANQUÉES (max 4 rows = 12-16 divers) ═══════════ --}}
-    <table>
-        <thead>
-            <tr>
-                <th style="width:4%">Pal</th>
-                <th style="width:7%">Mode</th>
-                <th style="width:5%">Prof.</th>
-                <th style="width:4%">Rôle</th>
-                <th style="width:18%">Nom Prénom</th>
-                <th style="width:8%">Brevet</th>
-                <th style="width:7%">Féd.</th>
-                <th style="width:9%">N° Licence</th>
-                <th style="width:7%">Aptitude</th>
-                <th style="width:4%">Méd.</th>
-                <th style="width:6%">H. Imm.</th>
-                <th style="width:6%">H. Sort.</th>
-                <th style="width:6%">DTR</th>
-                <th style="width:9%">Obs.</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($groups as $group)
-                @php
-                    $members = $group->members->sortByDesc('role');
-                    $memberCount = $members->count();
-                    $spanRows = $memberCount + 1; // +1 for dive params row
-                @endphp
-                @foreach($members as $i => $m)
-                    @php
-                        $cert = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->first();
-                        $licence = $m->user->licences->first();
-                        $medStatus = app(\App\Services\MedicalComplianceService::class)->getStatus($m->user);
-                    @endphp
+            {{-- ═══════════ PALANQUÉES (6 per sheet) ═══════════ --}}
+            <table>
+                <thead>
                     <tr>
-                        @if($i === 0)
-                            <td rowspan="{{ $spanRows }}" class="pal-num">{{ $loop->parent->iteration }}</td>
-                            <td rowspan="{{ $spanRows }}" class="pal-mode mode-{{ $group->dive_mode }}">{{ ucfirst($group->dive_mode) }}</td>
-                            <td rowspan="{{ $memberCount }}" class="pal-depth">{{ $group->planned_depth ? $group->planned_depth . 'm' : '—' }}</td>
-                        @endif
-                        <td class="center">{{ $m->role === 'leader' ? 'GP' : '' }}</td>
-                        <td class="{{ $m->role === 'leader' ? 'leader' : '' }}">{{ $m->user->detail?->last_name }} {{ $m->user->detail?->first_name }}</td>
-                        <td class="center">{{ $cert?->code ?? '—' }}</td>
-                        <td class="center">{{ $cert?->federation?->acronym ?? '—' }}</td>
-                        <td class="center">{{ $licence?->licence_number ?? '—' }}</td>
-                        <td class="center">{{ $cert?->code ?? '—' }}</td>
-                        <td class="center">
-                            @if($medStatus['status'] === 'compliant') @icon('✓')                             @elseif($medStatus['status'] === 'expiring') @icon('⚠')                             @else @icon('✗')                             @endif
-                        </td>
-                        <td></td>{{-- H. Immersion --}}
-                        <td></td>{{-- H. Sortie --}}
-                        <td></td>{{-- DTR (durée totale remontée) --}}
-                        <td></td>{{-- Observations --}}
+                        <th style="width:4%">Pal</th>
+                        <th style="width:7%">Mode</th>
+                        <th style="width:6%">Type</th>
+                        <th style="width:5%">Prof.</th>
+                        <th style="width:4%">Rôle</th>
+                        <th style="width:12%">Nom Prénom</th>
+                        <th style="width:8%">Brevet</th>
+                        <th style="width:7%">Féd.</th>
+                        <th style="width:9%">N° Licence</th>
+                        <th style="width:7%">Aptitude</th>
+                        <th style="width:4%">Méd.</th>
+                        <th style="width:6%">H. Imm.</th>
+                        <th style="width:6%">H. Sort.</th>
+                        <th style="width:6%">DTR</th>
+                        <th style="width:9%">Obs.</th>
                     </tr>
-                @endforeach
-                {{-- Dive parameters sub-row: actual depth, deco stops, safety stop --}}
-                <tr class="dive-params">
-                    <td colspan="12" style="font-size:8px; background:#f0f7ff;">
-                        <strong>Prof. réelle:</strong> ____m &nbsp;
-                        <strong>Paliers:</strong>
-                        3m: ____min &nbsp; 6m: ____min &nbsp; 9m: ____min &nbsp;
-                        <strong>Arrêt sécu. 3m/3min:</strong> @icon('☐') &nbsp;
-                        <strong>GPS:</strong> ____/____
-                    </td>
-                </tr>
-            @endforeach
-
-            {{-- One empty group for hand-filling --}}
-            @if($groups->count() < 6)
-                @for($r = 0; $r < 3; $r++)
-                    <tr>
-                        @if($r === 0)
-                            <td rowspan="3" class="pal-num" style="color:#ccc;">{{ $groups->count() + 1 }}</td>
-                            <td rowspan="3"></td>
-                            <td rowspan="2" class="pal-depth"></td>
-                        @endif
-                        @if($r < 2)
-                            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
-                        @else
-                            <td colspan="12" style="font-size:8px; background:#f0f7ff;">
+                </thead>
+                <tbody>
+                    @foreach($groups as $group)
+                        @php
+                            $members = $group->members->sortByDesc('role');
+                            $memberCount = $members->count();
+                            $spanRows = $memberCount + 1; // +1 for dive params row
+                            $diveType = in_array($group->dive_mode, ['training', 'certification']) || $group->purpose === 'certify' ? 'Enseignement' : 'Exploration';
+                        @endphp
+                        @foreach($members as $i => $m)
+                            @php
+                                $cert = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->first();
+                                $licence = $m->user->licences->first();
+                                $medStatus = app(\App\Services\MedicalComplianceService::class)->getStatus($m->user);
+                            @endphp
+                            <tr>
+                                @if($i === 0)
+                                    <td rowspan="{{ $spanRows }}" class="pal-num">{{ $loop->parent->iteration }}</td>
+                                    <td rowspan="{{ $spanRows }}" class="pal-mode mode-{{ $group->dive_mode }}">{{ ucfirst($group->dive_mode) }}</td>
+                                    <td rowspan="{{ $spanRows }}" class="pal-type">{{ $diveType }}</td>
+                                    <td rowspan="{{ $memberCount }}" class="pal-depth">{{ $group->planned_depth ? $group->planned_depth . 'm' : '—' }}</td>
+                                @endif
+                                <td class="center">{{ $m->role === 'leader' ? 'GP' : '' }}</td>
+                                <td class="{{ $m->role === 'leader' ? 'leader' : '' }}">{{ $m->user->detail?->last_name }} {{ $m->user->detail?->first_name }}</td>
+                                <td class="center">{{ $cert?->code ?? '—' }}</td>
+                                <td class="center">{{ $cert?->federation?->acronym ?? '—' }}</td>
+                                <td class="center">{{ $licence?->licence_number ?? '—' }}</td>
+                                <td class="center">{{ $cert?->code ?? '—' }}</td>
+                                <td class="center">
+                                    @if($medStatus['status'] === 'compliant') @icon('✓')                                     @elseif($medStatus['status'] === 'expiring') @icon('⚠')                                     @else @icon('✗')                                     @endif
+                                </td>
+                                <td></td>{{-- H. Immersion --}}
+                                <td></td>{{-- H. Sortie --}}
+                                <td></td>{{-- DTR (durée totale remontée) --}}
+                                <td></td>{{-- Observations --}}
+                            </tr>
+                        @endforeach
+                        {{-- Dive parameters sub-row: actual depth, deco stops, safety stop --}}
+                        <tr class="dive-params">
+                            <td colspan="13" style="font-size:8px; background:#f0f7ff;">
                                 <strong>Prof. réelle:</strong> ____m &nbsp;
+                                <strong>Durée réalisée:</strong> ____min &nbsp;
                                 <strong>Paliers:</strong>
                                 3m: ____min &nbsp; 6m: ____min &nbsp; 9m: ____min &nbsp;
                                 <strong>Arrêt sécu. 3m/3min:</strong> @icon('☐') &nbsp;
                                 <strong>GPS:</strong> ____/____
                             </td>
-                        @endif
-                    </tr>
-                @endfor
+                        </tr>
+                    @endforeach
+
+                    {{-- One empty group for hand-filling, on the last sheet only --}}
+                    @if($pageIndex === $totalSheets - 1 && $groups->count() < 6)
+                        @for($r = 0; $r < 3; $r++)
+                            <tr>
+                                @if($r === 0)
+                                    <td rowspan="3" class="pal-num" style="color:#ccc;">{{ $groups->count() + 1 }}</td>
+                                    <td rowspan="3"></td>
+                                    <td rowspan="3"></td>
+                                    <td rowspan="2" class="pal-depth"></td>
+                                @endif
+                                @if($r < 2)
+                                    <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                                @else
+                                    <td colspan="13" style="font-size:8px; background:#f0f7ff;">
+                                        <strong>Prof. réelle:</strong> ____m &nbsp;
+                                        <strong>Durée réalisée:</strong> ____min &nbsp;
+                                        <strong>Paliers:</strong>
+                                        3m: ____min &nbsp; 6m: ____min &nbsp; 9m: ____min &nbsp;
+                                        <strong>Arrêt sécu. 3m/3min:</strong> @icon('☐') &nbsp;
+                                        <strong>GPS:</strong> ____/____
+                                    </td>
+                                @endif
+                            </tr>
+                        @endfor
+                    @endif
+                </tbody>
+            </table>
+
+            @if($pageIndex === $totalSheets - 1)
+                {{-- ═══════════ UNASSIGNED PARTICIPANTS ═══════════ --}}
+                @php
+                    $assignedIds = $event->diveGroups->flatMap(fn($g) => $g->members->pluck('user_id'))->toArray();
+                    $unassigned = $event->registrations->where('status', 'confirmed')->filter(fn($r) => !in_array($r->user_id, $assignedIds));
+                @endphp
+                @if($unassigned->count())
+                    <div class="unassigned">
+                        <strong>@icon('⚠️') Plongeurs non affectés ({{ $unassigned->count() }}):</strong>
+                        {{ $unassigned->map(fn($r) => $r->user->detail?->first_name . ' ' . $r->user->detail?->last_name)->join(', ') }}
+                    </div>
+                @endif
+
+                @include('events._fiche-securite-footer')
             @endif
-        </tbody>
-    </table>
-
-    {{-- ═══════════ UNASSIGNED PARTICIPANTS ═══════════ --}}
-    @php
-        $assignedIds = $event->diveGroups->flatMap(fn($g) => $g->members->pluck('user_id'))->toArray();
-        $unassigned = $event->registrations->where('status', 'confirmed')->filter(fn($r) => !in_array($r->user_id, $assignedIds));
-    @endphp
-    @if($unassigned->count())
-        <div class="unassigned">
-            <strong>@icon('⚠️') Plongeurs non affectés ({{ $unassigned->count() }}):</strong>
-            {{ $unassigned->map(fn($r) => $r->user->detail?->first_name . ' ' . $r->user->detail?->last_name)->join(', ') }}
         </div>
-    @endif
-
-    {{-- ═══════════ EMERGENCY INFO ═══════════ --}}
-    <div class="emergency-block">
-        <h2>@icon('🚨') INFORMATIONS D'URGENCE</h2>
-        <table>
-            <tr>
-                <td class="label">@icon('📞') Secours / SAMU:</td>
-                <td>{{ $site?->emergency_phone ?? '112' }}</td>
-                <td class="label">@icon('📻') VHF:</td>
-                <td>{{ $site?->vhf_channel ?? 'N/A' }}</td>
-            </tr>
-            <tr>
-                <td class="label">@icon('🏥') Hôpital le plus proche:</td>
-                <td colspan="3">{{ $site?->nearest_hospital ?? '—' }}@if($site?->hospital_distance_km) (≈{{ $site->hospital_distance_km }}km)@endif</td>
-            </tr>
-            <tr>
-                <td class="label">@icon('🫁') Caisson hyperbare:</td>
-                <td colspan="3">
-                    {{ $site?->nearest_hyperbaric_chamber ?? '—' }}
-                    @if($site?->hyperbaric_phone) · @icon('☎') {{ $site->hyperbaric_phone }}@endif
-                    @if($site?->hyperbaric_distance_km) (≈{{ $site->hyperbaric_distance_km }}km)@endif
-                </td>
-            </tr>
-        </table>
-    </div>
-
-    {{-- ═══════════ REQUIRED SAFETY EQUIPMENT ═══════════ --}}
-    @if($site?->required_safety_equipment)
-        <div class="equip-block">
-            <h2>@icon('🧰') MATÉRIEL DE SÉCURITÉ OBLIGATOIRE</h2>
-            {{ $site->required_safety_equipment }}
-        </div>
-    @endif
-
-    {{-- ═══════════ SIGNATURES ═══════════ --}}
-    <table class="sig-table">
-        <tr>
-            <td>Directeur de plongée:</td>
-            <td>Responsable sécurité surface:</td>
-            <td>Date & heure de début:</td>
-        </tr>
-    </table>
-
-    {{-- ═══════════ FOOTER ═══════════ --}}
-    <div class="footer">
-        {{ $clubName }} — Fiche de sécurité générée automatiquement. Vérifiez les aptitudes et certificats médicaux avant immersion.
-        @if($site?->safety_notes) · @icon('⚠') {{ $site->safety_notes }}@endif
-    </div>
+    @endforeach
 </body>
 </html>
