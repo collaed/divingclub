@@ -93,7 +93,7 @@
     </div>
     @endif
 
-    <div class="dg-board">
+    <div class="dg-board" id="mainBoard">
         {{-- Unassigned pool --}}
         <div class="dg-unassigned">
             <div class="card dc-card">
@@ -280,7 +280,7 @@
     <script>
     // Drag & drop between columns — use event delegation on the board
     // so dynamically added cards also work
-    const board = document.querySelector('.dg-board');
+    const board = document.getElementById('mainBoard');
 
     board.addEventListener('dragstart', e => {
         const card = e.target.closest('.dg-card[draggable="true"]');
