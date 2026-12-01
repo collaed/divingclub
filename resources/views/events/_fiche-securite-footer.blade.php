@@ -4,6 +4,8 @@
 @php
     $site = $event->diveSite;
     $clubName = \App\Models\ThemeSetting::get('club_full_name', config('app.name'));
+    $dp = $event->instructor;
+    $surfaceResponsible = $event->responsible;
 @endphp
 <div class="emergency-block">
     <h2>@icon('🚨') INFORMATIONS D'URGENCE</h2>
@@ -38,9 +40,9 @@
 
 <table class="sig-table">
     <tr>
-        <td>Directeur de plongée:</td>
-        <td>Responsable sécurité surface:</td>
-        <td>Date & heure de début:</td>
+        <td>Directeur de plongée: {{ $dp?->name }}</td>
+        <td>Responsable sécurité surface: {{ $surfaceResponsible?->name }}</td>
+        <td>Date & heure de début: {{ $event->event_date->format('d/m/Y') }}@if($event->event_time) — {{ substr($event->event_time, 0, 5) }}@endif</td>
     </tr>
 </table>
 

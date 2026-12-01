@@ -222,4 +222,23 @@ class DiveGroupFichePdfTest extends TestCase
             );
         }
     }
+
+    public function test_the_signature_line_is_prefilled_from_the_events_instructor_and_responsible(): void
+    {
+        $bureau = $this->bureauMaster();
+        $instructor = $this->diver('Keran', 'Chaussard');
+        $surfaceResponsible = $this->diver('Ana', 'Surface');
+        $event = Event::create([
+            'title' => 'Sortie test', 'event_type' => 'dive', 'event_date' => now()->addWeek(), 'event_time' => '19:30:00',
+            'status' => 'scheduled', 'created_by' => $bureau->id, 'instructor_id' => $instructor->id, 'responsible_id' => $surfaceResponsible->id,
+        ]);
+        $this->group($event, 'Palanquée 1', ['Dupont']);
+        $event->refresh();
+
+        $html = View::make('events.fiche-securite-pdf', ['event' => $event])->render();
+
+        $this->assertStringContainsString('Directeur de plongée: Keran Chaussard', $html);
+        $this->assertStringContainsString('Responsable sécurité surface: Ana Surface', $html);
+        $this->assertStringContainsString('Date & heure de début: '.$event->event_date->format('d/m/Y').' — 19:30', $html);
+    }
 }
