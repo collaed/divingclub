@@ -221,7 +221,13 @@ class EventController extends Controller
 
         $event->update($data);
 
-        return redirect()->route('events.show', $event)->with('success', __('Event updated.'));
+        $promoted = app(EventRegistrationService::class)->promoteFromWaitingList($event);
+
+        $message = $promoted > 0
+            ? __('Event updated. :count waitlisted participant(s) were confirmed.', ['count' => $promoted])
+            : __('Event updated.');
+
+        return redirect()->route('events.show', $event)->with('success', $message);
     }
 
     // ─── Registration & Cancellation ──────────────────────────
