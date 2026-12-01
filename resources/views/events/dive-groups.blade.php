@@ -459,7 +459,8 @@
                     }
                     result.innerHTML = html + '</div>';
                 }
-            });
+            })
+            .catch(() => { result.innerHTML = '<span class="text-danger small">{{ __("Error") }}</span>'; });
     }
 
     // ── Auto-propose (fiche de sécurité) ──────────────────────

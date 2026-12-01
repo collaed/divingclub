@@ -140,7 +140,7 @@
                         @endforeach
                         {{-- Dive parameters sub-row: actual depth, deco stops, safety stop --}}
                         <tr class="dive-params">
-                            <td colspan="13" style="font-size:8px; background:#f0f7ff;">
+                            <td colspan="12" style="font-size:8px; background:#f0f7ff;">
                                 <strong>Prof. réelle:</strong> ____m &nbsp;
                                 <strong>Durée réalisée:</strong> ____min &nbsp;
                                 <strong>Paliers:</strong>
@@ -164,7 +164,7 @@
                                 @if($r < 2)
                                     <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
                                 @else
-                                    <td colspan="13" style="font-size:8px; background:#f0f7ff;">
+                                    <td colspan="12" style="font-size:8px; background:#f0f7ff;">
                                         <strong>Prof. réelle:</strong> ____m &nbsp;
                                         <strong>Durée réalisée:</strong> ____min &nbsp;
                                         <strong>Paliers:</strong>
