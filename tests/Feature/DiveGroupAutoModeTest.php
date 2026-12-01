@@ -141,6 +141,23 @@ class DiveGroupAutoModeTest extends TestCase
         $this->assertSame('supervised', $group->fresh()->dive_mode);
     }
 
+    public function test_promoting_a_second_member_demotes_the_existing_leader(): void
+    {
+        $bureau = $this->bureauMaster();
+        $event = $this->event();
+        $group = DiveGroup::create(['event_id' => $event->id, 'name' => 'G1', 'dive_mode' => 'autonomous', 'created_by' => $bureau->id]);
+        $firstInstructor = $this->diver('Premier', category: 'instructor', rank: 150);
+        $secondInstructor = $this->diver('Second', category: 'instructor', rank: 151);
+        $firstMember = DiveGroupMember::create(['dive_group_id' => $group->id, 'user_id' => $firstInstructor->id, 'role' => 'leader']);
+        $secondMember = DiveGroupMember::create(['dive_group_id' => $group->id, 'user_id' => $secondInstructor->id, 'role' => 'diver']);
+
+        $this->actingAs($bureau)->post("/dive-group-members/{$secondMember->id}/toggle-leader")->assertRedirect();
+
+        $this->assertSame('diver', $firstMember->fresh()->role);
+        $this->assertSame('leader', $secondMember->fresh()->role);
+        $this->assertSame(1, $group->members()->where('role', 'leader')->count());
+    }
+
     public function test_training_mode_is_not_overridden_by_membership_changes(): void
     {
         $bureau = $this->bureauMaster();

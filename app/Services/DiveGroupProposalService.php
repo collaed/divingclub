@@ -60,45 +60,64 @@ class DiveGroupProposalService
         $warnings = [];
         $groupNum = 1;
 
-        // Phase 1: Supervised groups — assign weakest divers first to strongest
-        // leaders, so the most qualified instructors supervise beginners
+        // Phase 1: Supervised groups — assign weakest divers first, one at a
+        // time, to whichever eligible leader currently has the fewest divers
+        // (ties go to the higher-ranked leader). A diver-by-diver round-robin
+        // instead of filling the strongest leader's group to capacity before
+        // moving on keeps instructors sharing the load instead of one
+        // instructor absorbing every beginner while others get none.
+        $leaderGroups = [];
         foreach ($leaders as $leaderId => $leader) {
-            if (isset($assigned[$leaderId])) {
+            $leaderGroups[$leaderId] = ['leader' => $leader, 'divers' => []];
+        }
+
+        foreach ($divers as $diverId => $diver) {
+            if (isset($assigned[$diverId])) {
                 continue;
             }
 
-            $groupDivers = [];
-
-            foreach ($divers as $diverId => $diver) {
-                if (isset($assigned[$diverId])) {
+            $bestLeaderId = null;
+            $bestCount = null;
+            foreach ($leaderGroups as $leaderId => $bucket) {
+                if (count($bucket['divers']) >= self::MAX_DIVERS_PER_GROUP) {
                     continue;
                 }
-                if (count($groupDivers) >= self::MAX_DIVERS_PER_GROUP) {
-                    break;
+                if (! $this->findRule($rules, $diver, $bucket['leader'], $maxDepth)) {
+                    continue;
                 }
 
-                // Check if this leader can supervise this diver at the planned depth
-                $rule = $this->findRule($rules, $diver, $leader, $maxDepth);
-                if ($rule) {
-                    $groupDivers[$diverId] = $diver;
-                    $assigned[$diverId] = true;
+                $count = count($bucket['divers']);
+                if ($bestCount === null || $count < $bestCount) {
+                    $bestCount = $count;
+                    $bestLeaderId = $leaderId;
                 }
             }
 
-            if ($groupDivers !== []) {
-                $assigned[$leaderId] = true;
-                // Instructor-led = supervised; strong diver-led (GP/N4) = autonomous
-                $mode = $leader['category'] === 'instructor' ? 'supervised' : 'autonomous';
-                $effectiveDepth = $this->effectiveDepth($rules, $groupDivers, $leader, $maxDepth);
-
-                $groups[] = [
-                    'name' => __('Group').' '.$groupNum++,
-                    'dive_mode' => $mode,
-                    'planned_depth' => $effectiveDepth,
-                    'leader' => $leader,
-                    'members' => array_values($groupDivers),
-                ];
+            if ($bestLeaderId !== null) {
+                $leaderGroups[$bestLeaderId]['divers'][$diverId] = $diver;
+                $assigned[$diverId] = true;
             }
+        }
+
+        foreach ($leaderGroups as $leaderId => $bucket) {
+            if ($bucket['divers'] === []) {
+                continue;
+            }
+
+            $leader = $bucket['leader'];
+            $groupDivers = $bucket['divers'];
+            $assigned[$leaderId] = true;
+            // Instructor-led = supervised; strong diver-led (GP/N4) = autonomous
+            $mode = $leader['category'] === 'instructor' ? 'supervised' : 'autonomous';
+            $effectiveDepth = $this->effectiveDepth($rules, $groupDivers, $leader, $maxDepth);
+
+            $groups[] = [
+                'name' => __('Group').' '.$groupNum++,
+                'dive_mode' => $mode,
+                'planned_depth' => $effectiveDepth,
+                'leader' => $leader,
+                'members' => array_values($groupDivers),
+            ];
         }
 
         // Phase 2: Autonomous groups — remaining N2+/PA20+ divers (rank >= 30)
