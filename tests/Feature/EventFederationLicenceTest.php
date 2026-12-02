@@ -154,6 +154,26 @@ class EventFederationLicenceTest extends TestCase
         $this->assertDatabaseHas('event_registrations', ['id' => $reg->id, 'status' => 'pending_licence']);
     }
 
+    public function test_recheck_licence_confirms_once_the_event_no_longer_requires_one(): void
+    {
+        // Covers the case where the event's required_federation_id was
+        // cleared directly (e.g. by a prior save) without going through
+        // EventController::update()'s own finalize-on-clear path — the
+        // "Recheck licence" button is the other way to unstick these.
+        $fed = $this->federation();
+        $event = $this->event(['required_federation_id' => $fed->id, 'event_date' => Carbon::parse('2026-06-15')]);
+        $u = $this->member();
+        $this->actingAs($u)->post("/events/{$event->id}/register");
+        $reg = EventRegistration::where('event_id', $event->id)->where('user_id', $u->id)->first();
+
+        $event->update(['required_federation_id' => null]);
+
+        $this->actingAs($this->bureau())->post("/events/{$event->id}/recheck-licence", ['registration_id' => $reg->id])
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('event_registrations', ['event_id' => $event->id, 'user_id' => $u->id, 'status' => 'confirmed']);
+    }
+
     public function test_recheck_licence_confirms_once_active_licence_is_on_file(): void
     {
         $fed = $this->federation();
