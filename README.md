@@ -82,6 +82,11 @@ php artisan serve --port=8080
 
 Plus 20 sample personas from `SampleDataSeeder`.
 
+Prefer a guided form over the CLI? See
+[`docs/install/INSTALLATION.md`](docs/install/INSTALLATION.md) for the web
+install wizard (`/install`) — screenshots, what it does for you, and the
+container/Docker gotchas if you're deploying that way.
+
 ---
 
 ## Deployment
