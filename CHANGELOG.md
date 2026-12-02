@@ -5,6 +5,13 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-02 — prod at a7e5fd6
+
+### Fixed
+- Confirming a registration via "Recheck licence" reset its registration
+  timestamp (and audit-trail "registered by") to the moment of the
+  recheck instead of keeping when the member actually registered.
+
 ## 2026-12-02 — prod at 6194975
 
 ### Changed
