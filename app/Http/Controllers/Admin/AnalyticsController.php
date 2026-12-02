@@ -6,18 +6,35 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\TrafficDailyStat;
+use App\Models\TrafficHourlyStat;
 use App\Models\TrafficIpVisit;
+use App\Models\TrafficReferrerStat;
 use App\Models\TrafficUriStat;
+use App\Models\TrafficUserAgentStat;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 
 class AnalyticsController extends Controller
 {
     public function index(): View
     {
+        $since = now()->subDays(29);
+
         return view('admin.analytics.index', [
             'history' => TrafficDailyStat::history(30),
             'topUris' => TrafficUriStat::top(30),
             'ipVisits' => TrafficIpVisit::recent(30),
+            'referrers' => TrafficReferrerStat::top(30),
+            'browsers' => TrafficUserAgentStat::byBrowser(30),
+            'devices' => TrafficUserAgentStat::byDevice(30),
+            'heatmap' => TrafficHourlyStat::heatmap(30),
+            'failedLogins' => DB::table('failed_login_attempts')
+                ->where('attempted_at', '>=', $since)
+                ->selectRaw('DATE(attempted_at) as date, COUNT(*) as hits')
+                ->groupBy('date')
+                ->orderBy('date')
+                ->get()
+                ->keyBy(fn ($row) => (string) $row->date),
         ]);
     }
 }

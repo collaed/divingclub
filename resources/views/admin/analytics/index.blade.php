@@ -16,7 +16,85 @@
     </div>
 
     <div class="row">
-        <div class="col-lg-7 mb-4">
+        <div class="col-lg-6 mb-4">
+            <div class="card dc-card h-100">
+                <div class="card-header py-2">{{ __('Response codes per day') }}</div>
+                <div class="card-body">
+                    <canvas id="statusChart" height="110"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card dc-card h-100">
+                <div class="card-header py-2">{{ __('Data transferred & avg. response time') }}</div>
+                <div class="card-body">
+                    <canvas id="volumeChart" height="110"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-4 mb-4">
+            <div class="card dc-card h-100">
+                <div class="card-header py-2">{{ __('Browser') }}</div>
+                <div class="card-body">
+                    <canvas id="browserChart" height="140"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <div class="card dc-card h-100">
+                <div class="card-header py-2">{{ __('Device') }}</div>
+                <div class="card-body">
+                    <canvas id="deviceChart" height="140"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <div class="card dc-card h-100">
+                <div class="card-header py-2">@icon('🔒') {{ __('Failed logins per day') }}</div>
+                <div class="card-body">
+                    <canvas id="failedLoginsChart" height="140"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card dc-card mb-4">
+        <div class="card-header py-2">{{ __('Usage by hour & day of week') }}</div>
+        <div class="card-body">
+            <p class="text-muted small mb-2">{{ __('Bot/scanner traffic excluded — this shows when members actually use the site.') }}</p>
+            @php
+                $dowLabels = [1 => __('Mon'), 2 => __('Tue'), 3 => __('Wed'), 4 => __('Thu'), 5 => __('Fri'), 6 => __('Sat'), 7 => __('Sun')];
+                $peak = max(array_merge(...array_map('array_values', $heatmap)) ?: [0]) ?: 1;
+            @endphp
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 text-center" style="font-size:0.7rem">
+                    <thead>
+                        <tr>
+                            <th></th>
+                            @for($h = 0; $h < 24; $h++)<th>{{ $h }}</th>@endfor
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($dowLabels as $dow => $label)
+                            <tr>
+                                <th class="text-start">{{ $label }}</th>
+                                @for($h = 0; $h < 24; $h++)
+                                    @php $v = $heatmap[$dow][$h] ?? 0; $alpha = $v > 0 ? 0.15 + 0.85 * ($v / $peak) : 0; @endphp
+                                    <td style="background: rgba(13,110,253,{{ $alpha }});" title="{{ $label }} {{ $h }}:00 — {{ $v }}">{{ $v > 0 ? number_format($v) : '' }}</td>
+                                @endfor
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-5 mb-4">
             <div class="card dc-card h-100">
                 <div class="card-header py-2">{{ __('Most attempted URIs') }}</div>
                 <div class="table-responsive">
@@ -44,7 +122,7 @@
             </div>
         </div>
 
-        <div class="col-lg-5 mb-4">
+        <div class="col-lg-4 mb-4">
             <div class="card dc-card h-100">
                 <div class="card-header py-2">{{ __('IP addresses — real page access') }}</div>
                 <div class="table-responsive">
@@ -65,8 +143,32 @@
                 </div>
             </div>
         </div>
+
+        <div class="col-lg-3 mb-4">
+            <div class="card dc-card h-100">
+                <div class="card-header py-2">{{ __('Top referrers') }}</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>{{ __('Host') }}</th><th class="text-end">{{ __('Hits') }}</th></tr></thead>
+                        <tbody>
+                        @forelse($referrers as $row)
+                            <tr>
+                                <td class="text-break small">{{ $row->host }}</td>
+                                <td class="text-end">{{ number_format($row->hits) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="2" class="text-muted text-center py-3">{{ __('No external referrers yet.') }}</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </div>
 
+    @php
+        $failedLoginSeries = collect($history['dates'])->map(fn ($d) => (int) ($failedLogins[$d]->hits ?? 0))->values();
+    @endphp
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             var isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
@@ -86,6 +188,64 @@
                     ]
                 },
                 options: {scales: {y: {beginAtZero: true}}, elements: {point: {radius: 0}}}
+            });
+
+            new Chart(document.getElementById('statusChart'), {
+                type: 'bar',
+                data: {
+                    labels: {!! json_encode($history['dates']) !!},
+                    datasets: [
+                        {label: @json(__('2xx')), data: {!! json_encode($history['status_2xx']) !!}, backgroundColor: '#198754'},
+                        {label: @json(__('3xx')), data: {!! json_encode($history['status_3xx']) !!}, backgroundColor: '#0dcaf0'},
+                        {label: @json(__('4xx')), data: {!! json_encode($history['status_4xx']) !!}, backgroundColor: '#ffc107'},
+                        {label: @json(__('5xx')), data: {!! json_encode($history['status_5xx']) !!}, backgroundColor: '#dc3545'}
+                    ]
+                },
+                options: {scales: {x: {stacked: true}, y: {stacked: true, beginAtZero: true}}}
+            });
+
+            new Chart(document.getElementById('volumeChart'), {
+                type: 'bar',
+                data: {
+                    labels: {!! json_encode($history['dates']) !!},
+                    datasets: [
+                        {label: @json(__('MB transferred')), data: {!! json_encode($history['mb']) !!}, backgroundColor: 'rgba(0,119,190,.5)', yAxisID: 'y'},
+                        {label: @json(__('Avg. response (ms)')), data: {!! json_encode($history['avg_ms']) !!}, type: 'line', borderColor: '#dc3545', backgroundColor: 'transparent', tension: 0.2, yAxisID: 'y1', elements: {point: {radius: 0}}}
+                    ]
+                },
+                options: {
+                    scales: {
+                        y: {beginAtZero: true, position: 'left', title: {display: true, text: 'MB'}},
+                        y1: {beginAtZero: true, position: 'right', grid: {drawOnChartArea: false}, title: {display: true, text: 'ms'}}
+                    }
+                }
+            });
+
+            var donutPalette = ['#0077be', '#6f42c1', '#198754', '#ffc107', '#dc3545', '#6c757d', '#0dcaf0'];
+
+            new Chart(document.getElementById('browserChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: {!! json_encode($browsers->pluck('browser')) !!},
+                    datasets: [{data: {!! json_encode($browsers->pluck('hits')) !!}, backgroundColor: donutPalette}]
+                }
+            });
+
+            new Chart(document.getElementById('deviceChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: {!! json_encode($devices->pluck('device')) !!},
+                    datasets: [{data: {!! json_encode($devices->pluck('hits')) !!}, backgroundColor: donutPalette}]
+                }
+            });
+
+            new Chart(document.getElementById('failedLoginsChart'), {
+                type: 'bar',
+                data: {
+                    labels: {!! json_encode($history['dates']) !!},
+                    datasets: [{label: @json(__('Failed logins')), data: {!! json_encode($failedLoginSeries) !!}, backgroundColor: 'rgba(220,53,69,.6)'}]
+                },
+                options: {scales: {y: {beginAtZero: true, ticks: {precision: 0}}}}
             });
         });
     </script>
