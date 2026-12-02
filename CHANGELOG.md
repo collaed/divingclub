@@ -5,6 +5,15 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-02 — prod at 6194975
+
+### Changed
+- The FFESSM "Federation key" QR scanner now shows a viewfinder guide,
+  status text while scanning, and a visible confirmation before closing,
+  instead of a bare camera feed that matched and closed itself silently
+  within a fraction of a second. Also now works on Safari/iOS and Firefox
+  (a JS fallback decoder), not just Chrome/Android.
+
 ## 2026-12-02 — prod at 351ec3d
 
 ### Fixed
