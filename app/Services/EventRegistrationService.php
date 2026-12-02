@@ -176,17 +176,26 @@ class EventRegistrationService
         return $pending->count();
     }
 
-    /** Replace a pending_licence row with its finalized (confirmed/waiting) registration. */
+    /**
+     * Finalize a pending_licence row in place (confirmed/waiting) — updates
+     * its status rather than deleting and recreating it, so the row keeps
+     * its original id and created_at (when the member actually registered,
+     * not when the licence check happened to pass).
+     */
     private function finalizeFromPending(EventRegistration $reg, Event $event): void
     {
         DB::transaction(function () use ($reg, $event): void {
-            $target = $reg->user;
-            $registeredBy = $reg->registered_by !== null ? (int) $reg->registered_by : null;
-            $comment = $reg->comment;
-            $transitMode = $reg->transit_mode;
+            if ($event->isFull()) {
+                $pos = ($event->waitingRegistrations()->max('waiting_list_position') ?? 0) + 1;
+                $reg->update(['status' => 'waiting', 'waiting_list_position' => $pos]);
+            } else {
+                $reg->update(['status' => 'confirmed', 'waiting_list_position' => null]);
+                $this->generateDepositPayment($event, $reg->user);
+            }
 
-            $reg->delete();
-            $this->finalizeRegistration($event, $target, $registeredBy, $comment, $transitMode);
+            if ($event->hasTripSettlement()) {
+                TripParticipant::firstOrCreate(['event_id' => $event->id, 'user_id' => $reg->user_id]);
+            }
         });
     }
 
