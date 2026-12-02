@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Resend\Laravel\Transport\ResendTransportFactory;
@@ -37,16 +38,38 @@ class AppServiceProvider extends ServiceProvider
         // Before the app is installed, the database-backed session/cache/
         // queue drivers this app otherwise runs on (see .env.example)
         // can't work yet — their tables don't exist until the install
-        // wizard's own migrate step runs. Checked by file existence, not a
-        // query, to avoid the same chicken-and-egg problem. Must happen
-        // during provider registration, before the HTTP kernel's
-        // StartSession middleware (which resolves session.driver) runs.
-        if (! file_exists(storage_path('installed.lock'))) {
+        // wizard's own migrate step runs. Must happen during provider
+        // registration, before the HTTP kernel's StartSession middleware
+        // (which resolves session.driver) runs.
+        //
+        // Gated on the users table too, not just installed.lock's absence:
+        // a dev/CI checkout that was migrated directly (never through the
+        // web installer, so it has no installed.lock) must NOT have this
+        // kick in — `php artisan test` boots the app once for the whole
+        // run, so an overly broad guard here would silently degrade every
+        // test's session/cache/queue driver, not just a genuinely
+        // pre-migration one.
+        if (! file_exists(storage_path('installed.lock')) && ! $this->hasRunMigrations()) {
             config([
-                'session.driver' => 'array',
+                // 'array' would silently break CSRF across the install
+                // wizard's own GET-then-POST form flow — it's pure
+                // per-request memory, never persisted, so the token the
+                // GET response set could never be read back on the POST.
+                // 'file' needs no database table and genuinely persists.
+                'session.driver' => 'file',
                 'cache.default' => 'array',
                 'queue.default' => 'sync',
             ]);
+        }
+    }
+
+    /** Checked by query, guarded by try/catch — the DB connection itself may not even be configured yet. */
+    private function hasRunMigrations(): bool
+    {
+        try {
+            return Schema::hasTable('users');
+        } catch (\Throwable) {
+            return false;
         }
     }
 

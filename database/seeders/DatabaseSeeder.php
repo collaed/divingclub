@@ -34,6 +34,7 @@ class DatabaseSeeder extends Seeder
             CertificationLevelSeeder::class, // All federation cert levels + extended federations
             DiveGroupRuleSeeder::class,     // FFESSM palanquée composition rules
             SystemContentSeeder::class,     // stable-slug editable content (dues footer, home landing)
+            PermissionSeeder::class,        // Spatie roles/permissions matrix (role:/can: route middleware)
         ]);
 
         $this->seedAdminUser();
@@ -59,5 +60,10 @@ class DatabaseSeeder extends Seeder
             'first_name' => 'Admin',
             'last_name' => 'User',
         ]);
+
+        // role_id (above) is this app's own display/identity field — admin
+        // routes are gated by Spatie's separate roles/permissions (role:/
+        // can: route middleware), which needs its own assignment.
+        $admin->assignRole('bureau_master');
     }
 }
