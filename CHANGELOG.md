@@ -5,6 +5,14 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-02 — prod at 351ec3d
+
+### Fixed
+- "Recheck licence" refused to act ("Nothing to recheck") once an event's
+  federation-licence requirement had already been removed, leaving an
+  older pending registration with no way to be confirmed. The licence
+  check is now skipped when the event no longer requires one.
+
 ## 2026-12-02 — prod at c98b167
 
 ### Fixed
