@@ -6,8 +6,11 @@ namespace Tests\Feature\Admin;
 
 use App\Models\ThemeSetting;
 use App\Models\TrafficDailyStat;
+use App\Models\TrafficHourlyStat;
 use App\Models\TrafficIpVisit;
+use App\Models\TrafficReferrerStat;
 use App\Models\TrafficUriStat;
+use App\Models\TrafficUserAgentStat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -29,17 +32,24 @@ class SyncTrafficStatsTest extends TestCase
         parent::tearDown();
     }
 
-    private function line(float $ts, string $uri, string $ua, string $ip, ?string $cookie = null): string
+    /** @param array{cookie?: string, referer?: string, host?: string, status?: int, bytes?: int, duration?: float} $extra */
+    private function line(float $ts, string $uri, string $ua, string $ip, array $extra = []): string
     {
         $headers = ['User-Agent' => [$ua]];
-        if ($cookie) {
-            $headers['Cookie'] = [$cookie];
+        if (isset($extra['cookie'])) {
+            $headers['Cookie'] = [$extra['cookie']];
+        }
+        if (isset($extra['referer'])) {
+            $headers['Referer'] = [$extra['referer']];
         }
 
         return json_encode([
             'logger' => 'http.log.access.log1',
             'ts' => $ts,
-            'request' => ['uri' => $uri, 'headers' => $headers, 'remote_ip' => $ip],
+            'request' => ['uri' => $uri, 'headers' => $headers, 'remote_ip' => $ip, 'host' => $extra['host'] ?? 'www.clubcep.eu'],
+            'status' => $extra['status'] ?? 200,
+            'size' => $extra['bytes'] ?? 10_000,
+            'duration' => $extra['duration'] ?? 0.1,
         ]).PHP_EOL;
     }
 
@@ -49,8 +59,8 @@ class SyncTrafficStatsTest extends TestCase
         $cookieName = config('session.cookie');
 
         file_put_contents($this->logPath, implode('', [
-            $this->line($ts, '/events', 'Mozilla/5.0 (iPhone)', '203.0.113.5', $cookieName.'=abc'),
-            $this->line($ts + 1, '/events', 'Mozilla/5.0 (iPhone)', '203.0.113.5', $cookieName.'=abc'),
+            $this->line($ts, '/events', 'Mozilla/5.0 (iPhone)', '203.0.113.5', ['cookie' => $cookieName.'=abc']),
+            $this->line($ts + 1, '/events', 'Mozilla/5.0 (iPhone)', '203.0.113.5', ['cookie' => $cookieName.'=abc']),
             $this->line($ts + 2, '/.env', 'Go-http-client/1.1', '198.51.100.9'),
         ]));
         config(['tracking.access_log_path' => $this->logPath]);
@@ -114,5 +124,53 @@ class SyncTrafficStatsTest extends TestCase
         $this->artisan('traffic:sync-stats')->assertExitCode(0);
 
         $this->assertSame(0, TrafficDailyStat::count());
+    }
+
+    public function test_it_aggregates_bytes_duration_and_status_buckets(): void
+    {
+        $ts = now()->startOfDay()->addHours(10)->timestamp;
+        file_put_contents($this->logPath, implode('', [
+            $this->line($ts, '/events', 'Mozilla/5.0', '203.0.113.5', ['status' => 200, 'bytes' => 10_000, 'duration' => 0.1]),
+            $this->line($ts + 1, '/events', 'Mozilla/5.0', '203.0.113.5', ['status' => 301, 'bytes' => 500, 'duration' => 0.01]),
+            $this->line($ts + 2, '/events', 'Mozilla/5.0', '203.0.113.5', ['status' => 404, 'bytes' => 300, 'duration' => 0.02]),
+            $this->line($ts + 3, '/events', 'Mozilla/5.0', '203.0.113.5', ['status' => 500, 'bytes' => 200, 'duration' => 0.5]),
+        ]));
+        config(['tracking.access_log_path' => $this->logPath]);
+
+        $this->artisan('traffic:sync-stats')->assertExitCode(0);
+
+        $daily = TrafficDailyStat::where('date', today())->sole();
+        $this->assertSame(10_000 + 500 + 300 + 200, $daily->total_bytes);
+        $this->assertEqualsWithDelta(0.63, $daily->duration_sum, 0.0001);
+        $this->assertSame(1, $daily->status_2xx);
+        $this->assertSame(1, $daily->status_3xx);
+        $this->assertSame(1, $daily->status_4xx);
+        $this->assertSame(1, $daily->status_5xx);
+    }
+
+    public function test_it_records_non_bot_hourly_referrer_and_user_agent_breakdowns(): void
+    {
+        $morning = now()->startOfDay()->addHours(9);
+        file_put_contents($this->logPath, implode('', [
+            $this->line($morning->timestamp, '/events', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36', '203.0.113.5', ['referer' => 'https://www.google.com/search?q=plongee']),
+            $this->line($morning->copy()->addMinutes(30)->timestamp, '/events', 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1', '203.0.113.6'),
+            // Same-site referrer must not count as an external referrer.
+            $this->line($morning->copy()->addMinutes(35)->timestamp, '/events', 'Mozilla/5.0 Chrome/120.0 Safari/537.36', '203.0.113.5', ['referer' => 'https://www.clubcep.eu/events']),
+            // A bot/scanner hit must not pollute the hourly/referrer/UA breakdowns.
+            $this->line($morning->copy()->addMinutes(40)->timestamp, '/events', 'python-requests/2.31', '198.51.100.9', ['referer' => 'https://evil-scanner.example']),
+        ]));
+        config(['tracking.access_log_path' => $this->logPath]);
+
+        $this->artisan('traffic:sync-stats')->assertExitCode(0);
+
+        $hourly = TrafficHourlyStat::where('date', today())->where('hour', 9)->sole();
+        $this->assertSame(3, $hourly->total_requests); // the bot hit excluded
+
+        $this->assertSame(1, TrafficReferrerStat::where('date', today())->where('host', 'www.google.com')->sole()->hits);
+        $this->assertSame(0, TrafficReferrerStat::where('host', 'www.clubcep.eu')->count());
+        $this->assertSame(0, TrafficReferrerStat::where('host', 'evil-scanner.example')->count());
+
+        $this->assertSame(2, TrafficUserAgentStat::where('date', today())->where('browser', 'Chrome')->where('device', 'Desktop')->sole()->hits);
+        $this->assertSame(1, TrafficUserAgentStat::where('date', today())->where('browser', 'Safari')->where('device', 'Mobile')->sole()->hits);
     }
 }

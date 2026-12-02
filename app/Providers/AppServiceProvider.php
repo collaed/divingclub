@@ -34,7 +34,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Before the app is installed, the database-backed session/cache/
+        // queue drivers this app otherwise runs on (see .env.example)
+        // can't work yet — their tables don't exist until the install
+        // wizard's own migrate step runs. Checked by file existence, not a
+        // query, to avoid the same chicken-and-egg problem. Must happen
+        // during provider registration, before the HTTP kernel's
+        // StartSession middleware (which resolves session.driver) runs.
+        if (! file_exists(storage_path('installed.lock'))) {
+            config([
+                'session.driver' => 'array',
+                'cache.default' => 'array',
+                'queue.default' => 'sync',
+            ]);
+        }
     }
 
     /**

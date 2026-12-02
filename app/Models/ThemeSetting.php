@@ -21,9 +21,19 @@ class ThemeSetting extends Model
 
     protected $fillable = ['key', 'value'];
 
+    /**
+     * Read unconditionally by several request-global concerns (SetLocale
+     * middleware, the theme view composer, the license watermark) on every
+     * request regardless of route — including, pre-install, the install
+     * wizard's own page, before migrations have created this table.
+     */
     public static function get(string $key, mixed $default = null): mixed
     {
-        return static::where('key', $key)->value('value') ?? $default;
+        try {
+            return static::where('key', $key)->value('value') ?? $default;
+        } catch (\Throwable) {
+            return $default;
+        }
     }
 
     public static function set(string $key, mixed $value): void
