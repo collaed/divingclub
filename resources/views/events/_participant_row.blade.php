@@ -49,10 +49,14 @@
                 <span class="text-danger" style="font-size:0.7rem">⚠ {{ __('Medical cert invalid at event date') }}</span>
             @endif
             @if($pendingLicence)
-                <span class="{{ $isPrivileged ? 'badge bg-danger' : 'text-danger' }}" style="font-size:0.7rem">⚠ {{ __('Needs an active :federation licence', ['federation' => $event->requiredFederation->acronym]) }}</span>
+                <span class="{{ $isPrivileged ? 'badge bg-danger' : 'text-danger' }}" style="font-size:0.7rem">⚠
+                    @if($event->requiredFederation) {{ __('Needs an active :federation licence', ['federation' => $event->requiredFederation->acronym]) }} @else {{ __('Needs an active federation licence') }} @endif
+                </span>
             @endif
             @if($licenceNowInvalid)
-                <span class="{{ $isPrivileged ? 'badge bg-danger' : 'text-danger' }}" style="font-size:0.7rem">⚠ {{ __('No longer has an active :federation licence', ['federation' => $event->requiredFederation->acronym]) }}</span>
+                <span class="{{ $isPrivileged ? 'badge bg-danger' : 'text-danger' }}" style="font-size:0.7rem">⚠
+                    @if($event->requiredFederation) {{ __('No longer has an active :federation licence', ['federation' => $event->requiredFederation->acronym]) }} @else {{ __('No longer has an active federation licence') }} @endif
+                </span>
             @endif
             @if(isset($showPosition) && $reg->waiting_list_position)
                 <span class="badge bg-warning text-dark">#{{ $reg->waiting_list_position }}</span>

@@ -154,6 +154,30 @@ class EventRegistrationService
             return ['success' => false, 'message' => __('Event is full.')];
         }
 
+        $this->finalizeFromPending($reg, $event);
+
+        return ['success' => true, 'message' => __('Registration confirmed.')];
+    }
+
+    /**
+     * Finalize every still-pending_licence registration for an event whose
+     * federation-licence requirement was just removed — the gate they were
+     * held behind no longer exists, so they shouldn't stay stuck forever.
+     */
+    public function finalizePendingLicenceRegistrations(Event $event): int
+    {
+        $pending = $event->registrations()->where('status', 'pending_licence')->orderBy('created_at')->get();
+
+        foreach ($pending as $reg) {
+            $this->finalizeFromPending($reg, $event);
+        }
+
+        return $pending->count();
+    }
+
+    /** Replace a pending_licence row with its finalized (confirmed/waiting) registration. */
+    private function finalizeFromPending(EventRegistration $reg, Event $event): void
+    {
         DB::transaction(function () use ($reg, $event): void {
             $target = $reg->user;
             $registeredBy = $reg->registered_by !== null ? (int) $reg->registered_by : null;
@@ -163,8 +187,6 @@ class EventRegistrationService
             $reg->delete();
             $this->finalizeRegistration($event, $target, $registeredBy, $comment, $transitMode);
         });
-
-        return ['success' => true, 'message' => __('Registration confirmed.')];
     }
 
     /** Create the confirmed/waiting registration row, deposit payment, and trip participant link. */

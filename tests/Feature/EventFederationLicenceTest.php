@@ -283,6 +283,33 @@ class EventFederationLicenceTest extends TestCase
             ->assertDontSee('No registrations yet.');
     }
 
+    public function test_removing_the_federation_requirement_confirms_pending_registrations(): void
+    {
+        $fed = $this->federation();
+        $event = $this->event(['required_federation_id' => $fed->id, 'event_date' => Carbon::parse('2026-06-15')]);
+        $u = $this->member();
+        $this->actingAs($u)->post("/events/{$event->id}/register")->assertSessionHas('success');
+        $this->assertDatabaseHas('event_registrations', ['event_id' => $event->id, 'user_id' => $u->id, 'status' => 'pending_licence']);
+
+        $bureau = $this->bureau();
+        Permission::findOrCreate('manage events', 'web');
+        $bureau->givePermissionTo('manage events');
+
+        $this->actingAs($bureau)->put(route('events.update', $event), [
+            'title' => $event->title,
+            'event_type' => $event->event_type,
+            'event_date' => $event->event_date->format('Y-m-d'),
+            'required_federation_id' => '',
+        ])->assertSessionHas('success', __('Event updated. :count participant(s) held pending a licence were confirmed.', ['count' => 1]));
+
+        $this->assertDatabaseHas('event_registrations', ['event_id' => $event->id, 'user_id' => $u->id, 'status' => 'confirmed']);
+
+        // Previously the event page crashed right after this save: the
+        // stale pending_licence row's partial unconditionally read
+        // $event->requiredFederation->acronym, which is now null.
+        $this->actingAs($bureau)->get("/events/{$event->id}")->assertOk();
+    }
+
     public function test_bureau_can_flag_a_member_as_handling_ffessm_externally_from_the_licence_row(): void
     {
         $fed = $this->federation('FFESSM');
