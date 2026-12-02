@@ -198,6 +198,34 @@ class MembersDirectoryTest extends TestCase
         $this->assertTrue($response->viewData('members')->contains('id', $member->id));
     }
 
+    public function test_the_pursuing_filter_matches_a_members_training_enrollments(): void
+    {
+        $viewer = $this->createMemberUser();
+        $workingTowardN2 = $this->createMemberUser();
+        $workingTowardN2->detail->update(['training_enrollments' => ['N2', 'Initiateur']]);
+        $other = $this->createMemberUser();
+        $other->detail->update(['training_enrollments' => ['NITROX']]);
+
+        $response = $this->actingAs($viewer)->get(route('members.directory', ['pursuing' => 'Initiateur']));
+
+        $response->assertOk();
+        $members = $response->viewData('members');
+        $this->assertTrue($members->contains('id', $workingTowardN2->id));
+        $this->assertFalse($members->contains('id', $other->id));
+    }
+
+    public function test_the_pursuing_options_only_include_tags_actually_in_use(): void
+    {
+        $viewer = $this->createMemberUser();
+        $member = $this->createMemberUser();
+        $member->detail->update(['training_enrollments' => ['Dry suit']]);
+
+        $response = $this->actingAs($viewer)->get(route('members.directory'));
+
+        $this->assertContains('Dry suit', $response->viewData('pursuingTags'));
+        $this->assertNotContains('Initiateur', $response->viewData('pursuingTags'));
+    }
+
     public function test_the_level_options_are_grouped_by_federation(): void
     {
         $viewer = $this->createMemberUser();
