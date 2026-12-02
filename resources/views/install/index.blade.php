@@ -9,7 +9,7 @@
     <style>
         body { background: linear-gradient(135deg, #0d6efd 0%, #0a4a8a 100%); min-height: 100vh; }
         .install-card { max-width: 600px; margin: 3rem auto; }
-        .mysql-fields { display: none; }
+        .sql-fields { display: none; }
     </style>
 </head>
 <body class="d-flex align-items-center">
@@ -51,15 +51,21 @@
                                 <strong>MySQL / MariaDB</strong> <span class="text-muted">— for larger deployments</span>
                             </label>
                         </div>
+                        <div class="form-check form-check-inline mt-2">
+                            <input class="form-check-input" type="radio" name="db_driver" id="db_pgsql" value="pgsql" {{ old('db_driver') === 'pgsql' ? 'checked' : '' }} onchange="toggleMysql()">
+                            <label class="form-check-label" for="db_pgsql">
+                                <strong>PostgreSQL</strong> <span class="text-muted">— recommended for production</span>
+                            </label>
+                        </div>
                     </div>
 
-                    <div class="mysql-fields" id="mysqlFields">
+                    <div class="sql-fields" id="mysqlFields">
                         <div class="row g-2 mb-2">
                             <div class="col-8">
                                 <input type="text" name="db_host" class="form-control" placeholder="{{ __('Host (127.0.0.1)') }}" value="{{ old('db_host', '127.0.0.1') }}">
                             </div>
                             <div class="col-4">
-                                <input type="number" name="db_port" class="form-control" placeholder="{{ __('Port (3306)') }}" value="{{ old('db_port', '3306') }}">
+                                <input type="number" name="db_port" id="dbPort" class="form-control" placeholder="{{ __('Port') }}" value="{{ old('db_port') }}">
                             </div>
                         </div>
                         <div class="mb-2">
@@ -112,8 +118,14 @@
 </div>
 <script>
 function toggleMysql() {
-    document.getElementById('mysqlFields').style.display =
-        document.getElementById('db_mysql').checked ? 'block' : 'none';
+    var mysql = document.getElementById('db_mysql').checked;
+    var pgsql = document.getElementById('db_pgsql').checked;
+    document.getElementById('mysqlFields').style.display = (mysql || pgsql) ? 'block' : 'none';
+
+    var port = document.getElementById('dbPort');
+    if (!port.value) {
+        port.placeholder = pgsql ? 'Port (5432)' : 'Port (3306)';
+    }
 }
 toggleMysql();
 </script>

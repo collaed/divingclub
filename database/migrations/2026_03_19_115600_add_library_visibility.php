@@ -24,6 +24,10 @@ return new class extends Migration
         DB::table('library_files')->where('is_public', false)->update(['visibility' => 'bureau']);
 
         Schema::table('library_files', function (Blueprint $table) {
+            // SQLite rebuilds the table to drop a column — it needs the
+            // dependent index gone first, or it fails trying to recreate
+            // an index on a column that's about to not exist.
+            $table->dropIndex(['is_public']);
             $table->dropColumn('is_public');
         });
     }
@@ -32,6 +36,7 @@ return new class extends Migration
     {
         Schema::table('library_files', function (Blueprint $table) {
             $table->boolean('is_public')->default(false)->after('folder');
+            $table->index('is_public');
         });
 
         DB::table('library_files')->where('visibility', 'public')->update(['is_public' => true]);

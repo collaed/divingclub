@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Models\Role;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class RoleSeeder extends Seeder
 {
@@ -19,9 +19,11 @@ class RoleSeeder extends Seeder
         ];
 
         foreach ($roles as $role) {
-            DB::table('roles')->updateOrInsert(['slug' => $role['slug']], array_merge($role, [
-                'created_at' => now(), 'updated_at' => now(),
-            ]));
+            // Role::$table is 'legacy_roles' — spatie/laravel-permission's
+            // own migration also creates a (differently shaped) table
+            // literally named 'roles', so this app's roles were renamed
+            // out of the way rather than sharing that name.
+            Role::updateOrCreate(['slug' => $role['slug']], $role);
         }
     }
 }

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class InstallController extends Controller
 {
@@ -40,17 +41,17 @@ class InstallController extends Controller
     public function run(Request $request): RedirectResponse
     {
         $request->validate([
-            'db_driver' => 'required|in:sqlite,mysql',
+            'db_driver' => 'required|in:sqlite,mysql,pgsql',
             'app_name' => 'required|string|max:100',
             'admin_email' => 'required|email',
             'admin_password' => 'required|min:8',
             'locales' => 'required|array|min:1',
             'locales.*' => 'string|in:'.implode(',', array_keys(config('languages', []))),
-            // MySQL fields (conditional)
-            'db_host' => 'required_if:db_driver,mysql',
-            'db_port' => 'required_if:db_driver,mysql|nullable|integer',
-            'db_database' => 'required_if:db_driver,mysql',
-            'db_username' => 'required_if:db_driver,mysql',
+            // MySQL/PostgreSQL fields (conditional)
+            'db_host' => 'required_unless:db_driver,sqlite',
+            'db_port' => 'required_unless:db_driver,sqlite|nullable|integer',
+            'db_database' => 'required_unless:db_driver,sqlite',
+            'db_username' => 'required_unless:db_driver,sqlite',
             'db_password' => 'nullable|string',
         ]);
 
@@ -79,7 +80,7 @@ class InstallController extends Controller
             $replacements['DB_PASSWORD'] = '';
         } else {
             $replacements['DB_HOST'] = $request->input('db_host', '127.0.0.1');
-            $replacements['DB_PORT'] = $request->input('db_port', '3306');
+            $replacements['DB_PORT'] = $request->input('db_port', $driver === 'pgsql' ? '5432' : '3306');
             $replacements['DB_DATABASE'] = $request->input('db_database');
             $replacements['DB_USERNAME'] = $request->input('db_username');
             $replacements['DB_PASSWORD'] = $request->input('db_password', '');
@@ -92,12 +93,12 @@ class InstallController extends Controller
             config(['database.default' => 'sqlite']);
             config(['database.connections.sqlite.database' => database_path('database.sqlite')]);
         } else {
-            config(['database.default' => 'mysql']);
-            config(['database.connections.mysql.host' => $replacements['DB_HOST']]);
-            config(['database.connections.mysql.port' => $replacements['DB_PORT']]);
-            config(['database.connections.mysql.database' => $replacements['DB_DATABASE']]);
-            config(['database.connections.mysql.username' => $replacements['DB_USERNAME']]);
-            config(['database.connections.mysql.password' => $replacements['DB_PASSWORD']]);
+            config(['database.default' => $driver]);
+            config(["database.connections.{$driver}.host" => $replacements['DB_HOST']]);
+            config(["database.connections.{$driver}.port" => $replacements['DB_PORT']]);
+            config(["database.connections.{$driver}.database" => $replacements['DB_DATABASE']]);
+            config(["database.connections.{$driver}.username" => $replacements['DB_USERNAME']]);
+            config(["database.connections.{$driver}.password" => $replacements['DB_PASSWORD']]);
         }
 
         DB::purge();
@@ -120,20 +121,19 @@ class InstallController extends Controller
         ThemeSetting::set('enabled_locales', json_encode($request->input('locales')));
         ThemeSetting::set('club_full_name', $request->input('app_name'));
 
-        // Create admin user
-        $admin = User::create([
-            'name' => 'Administrator',
-            'email' => $request->input('admin_email'),
+        // db:seed already created a placeholder bureau_master admin
+        // (admin@divingclub.eu / password, via DatabaseSeeder::seedAdminUser())
+        // — repurpose that row with the operator's own credentials instead
+        // of leaving a predictable default account active on every install.
+        $admin = User::where('primary_email', 'admin@divingclub.eu')->first()
+            ?? new User(['role_id' => Role::where('slug', 'bureau_master')->value('id')]);
+
+        $admin->fill([
+            'username' => Str::before($request->input('admin_email'), '@'),
+            'primary_email' => $request->input('admin_email'),
             'password' => Hash::make($request->input('admin_password')),
             'email_verified_at' => now(),
-        ]);
-
-        // Assign bureau_master role if roles table exists
-        $masterRole = Role::where('slug', 'bureau_master')->first();
-        if ($masterRole) {
-            $admin->role_id = $masterRole->id;
-            $admin->save();
-        }
+        ])->save();
 
         Artisan::call('key:generate', ['--force' => true]);
 

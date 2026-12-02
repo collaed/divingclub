@@ -25,6 +25,10 @@ return new class extends Migration
         });
 
         Schema::table('mail_alias_definitions', function (Blueprint $table) {
+            // SQLite rebuilds the table to drop a column — the dependent
+            // unique index must go first, or it fails recreating an index
+            // on a column that's about to not exist.
+            $table->dropUnique(['tag']);
             $table->dropColumn('tag');
         });
     }
