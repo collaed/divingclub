@@ -218,14 +218,23 @@ class EventController extends Controller
         $data['assistant_ids'] = array_map('intval', array_filter((array) $request->assistant_ids));
         $data['inscription_open_at'] = Event::parseClubLocalToUtc($data['inscription_open_at'] ?? null);
         $data['inscription_close_at'] = Event::parseClubLocalToUtc($data['inscription_close_at'] ?? null);
+        $hadFederationRequirement = (bool) $event->required_federation_id;
+        $stillRequiresFederation = array_key_exists('required_federation_id', $data) ? (bool) $data['required_federation_id'] : $hadFederationRequirement;
 
         $event->update($data);
 
-        $promoted = app(EventRegistrationService::class)->promoteFromWaitingList($event);
+        $registrationService = app(EventRegistrationService::class);
+        $promoted = $registrationService->promoteFromWaitingList($event);
+        $unblocked = ($hadFederationRequirement && ! $stillRequiresFederation)
+            ? $registrationService->finalizePendingLicenceRegistrations($event)
+            : 0;
 
-        $message = $promoted > 0
-            ? __('Event updated. :count waitlisted participant(s) were confirmed.', ['count' => $promoted])
-            : __('Event updated.');
+        $message = match (true) {
+            $promoted > 0 && $unblocked > 0 => __('Event updated. :promoted waitlisted and :unblocked licence-pending participant(s) were confirmed.', ['promoted' => $promoted, 'unblocked' => $unblocked]),
+            $promoted > 0 => __('Event updated. :count waitlisted participant(s) were confirmed.', ['count' => $promoted]),
+            $unblocked > 0 => __('Event updated. :count participant(s) held pending a licence were confirmed.', ['count' => $unblocked]),
+            default => __('Event updated.'),
+        };
 
         return redirect()->route('events.show', $event)->with('success', $message);
     }
