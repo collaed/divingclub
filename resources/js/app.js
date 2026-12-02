@@ -54,3 +54,4 @@ import './dues-live';
 import './phone-input';
 import './renewals';
 import './nav-tabs-scroll';
+import './qr-scanner';
