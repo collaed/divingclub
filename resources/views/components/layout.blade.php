@@ -55,6 +55,28 @@
     };
     </script>
 
+    @php
+        $winterMode = match($theme['winter_mode'] ?? 'auto') {
+            'on' => true,
+            'off' => false,
+            default => now()->month === 12,
+        };
+    @endphp
+    @if($winterMode)
+        <div class="dc-snow" aria-hidden="true">
+            @for($i = 0; $i < 25; $i++)
+                @php
+                    $left = $i * 4 + random_int(-1, 1);
+                    $duration = random_int(8, 16);
+                    $delay = -random_int(0, 16);
+                    $size = random_int(10, 20);
+                    $flake = ['❄', '❅', '❆'][$i % 3];
+                @endphp
+                <span class="snowflake" style="left:{{ $left }}%; font-size:{{ $size }}px; animation-duration:{{ $duration }}s; animation-delay:{{ $delay }}s;">{{ $flake }}</span>
+            @endfor
+        </div>
+    @endif
+
     {{-- Impersonation banner --}}
     @if(session('impersonating'))
         <div class="dc-impersonation-banner">
@@ -75,6 +97,9 @@
             <div class="dc-header-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <a href="/" class="dc-brand text-decoration-none d-flex align-items-center gap-2 flex-grow-1">
                     <img src="/images/club-logo.png" alt="{{ config('app.name', 'DivingClub') }}" height="36" class="d-inline-block flex-shrink-0">
+                    @if($winterMode)
+                        <span class="dc-winter-mascot d-none d-sm-inline" aria-hidden="true">⛄</span>
+                    @endif
                     <span class="text-nowrap">
                         <span class="d-none d-sm-inline">{{ $theme['club_full_name'] ?? 'DivingClub' }}</span>
                         <span class="d-sm-none">CEP</span>

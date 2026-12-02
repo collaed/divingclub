@@ -1,0 +1,37 @@
+// ============================================================================
+// Winter mode: falling snow (whole page) + a snowman by the header logo
+// ============================================================================
+
+.dc-snow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1080; // above page content, below modals (1090+)
+
+  .snowflake {
+    position: absolute;
+    top: -10%;
+    color: rgba(255, 255, 255, 0.85);
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.25);
+    animation-name: snow-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+}
+
+@keyframes snow-fall {
+  to { transform: translateY(115vh); }
+}
+
+.dc-winter-mascot {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+// Decorative only — respect reduced-motion preference by not animating.
+@media (prefers-reduced-motion: reduce) {
+  .dc-snow {
+    display: none;
+  }
+}
