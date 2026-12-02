@@ -70,6 +70,14 @@ class MembersDirectoryController extends Controller
             $this->applyLevelFilter($query, (int) $request->freediving_level_id, 'freediving', 'is_primary_freediving');
         }
 
+        // What a member is currently working toward/enrolled in (training_level
+        // + training_flags on the profile's Diving tab, plus any free-text
+        // note) — all land in the same training_enrollments array, see
+        // ProfileController::updateDiving().
+        if ($request->filled('pursuing')) {
+            $query->whereHas('detail', fn ($q) => $q->whereJsonContains('training_enrollments', $request->string('pursuing')->toString()));
+        }
+
         $sortable = ['last_name', 'adhesion_year'];
         $sort = in_array($request->sort, $sortable) ? $request->sort : 'last_name';
         $dir = $request->dir === 'desc' ? 'desc' : 'asc';
@@ -89,6 +97,7 @@ class MembersDirectoryController extends Controller
         return view('members.directory', compact('members') + [
             'scubaLevels' => $this->levelOptionsFor('scuba', $representedIds['scuba']),
             'freedivingLevels' => $this->levelOptionsFor('freediving', $representedIds['freediving']),
+            'pursuingTags' => $this->representedTrainingTags(),
         ]);
     }
 
@@ -149,6 +158,26 @@ class MembersDirectoryController extends Controller
                     });
             });
         });
+    }
+
+    /**
+     * Distinct training_enrollments values currently in use by an active
+     * member — same "don't offer an option nobody shows under" philosophy
+     * as levelOptionsFor(). Mixes the controlled N1-3/RIFAP/NITROX/QUALIFS
+     * vocabulary with whatever free text members/instructors have typed in
+     * (e.g. "Initiateur", "Dry suit") — see ProfileController::updateDiving().
+     *
+     * @return list<string>
+     */
+    private function representedTrainingTags(): array
+    {
+        return $this->activeMembersQuery()->with('detail')->get()
+            ->flatMap(fn (User $u) => $u->detail?->training_enrollments ?? [])
+            ->filter()
+            ->unique()
+            ->sort(fn ($a, $b) => strcasecmp($a, $b))
+            ->values()
+            ->all();
     }
 
     /**

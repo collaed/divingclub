@@ -44,9 +44,17 @@
                 @endforeach
             </select>
         </div>
+        <div class="col-md-2">
+            <select name="pursuing" class="form-select form-select-sm" data-autosubmit>
+                <option value="">{{ __('Working Toward (any)') }}</option>
+                @foreach($pursuingTags as $tag)
+                    <option value="{{ $tag }}" {{ request('pursuing') === $tag ? 'selected' : '' }}>{{ $tag }}</option>
+                @endforeach
+            </select>
+        </div>
         <div class="col-md-3">
             <button class="btn btn-sm btn-outline-primary">{{ __('Search') }}</button>
-            @if(request()->hasAny(['search', 'instructor', 'age', 'scuba_level_id', 'freediving_level_id']))
+            @if(request()->hasAny(['search', 'instructor', 'age', 'scuba_level_id', 'freediving_level_id', 'pursuing']))
                 <a href="{{ route('members.directory') }}" class="btn btn-sm btn-outline-secondary">✕</a>
             @endif
             <span class="text-muted small ms-2">{{ $members->total() }} {{ __('members') }}</span>
