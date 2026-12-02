@@ -134,7 +134,8 @@ class EventRegistrationService
 
     /**
      * Re-run the federation-licence check for a held `pending_licence`
-     * registration and, if it now passes, finalize it as confirmed/waiting.
+     * registration and, if it now passes — including the event no longer
+     * requiring a licence at all — finalize it as confirmed/waiting.
      *
      * @return array{success: bool, message: string}
      */
@@ -142,11 +143,11 @@ class EventRegistrationService
     {
         $event = $reg->event;
 
-        if ($reg->status !== 'pending_licence' || ! $event->required_federation_id) {
+        if ($reg->status !== 'pending_licence') {
             return ['success' => false, 'message' => __('Nothing to recheck.')];
         }
 
-        if (! $reg->user->hasActiveLicence($event->requiredFederation, $event->event_date)) {
+        if ($event->required_federation_id && ! $reg->user->hasActiveLicence($event->requiredFederation, $event->event_date)) {
             return ['success' => false, 'message' => __('Still no active :federation licence on file.', ['federation' => $event->requiredFederation->acronym])];
         }
 
