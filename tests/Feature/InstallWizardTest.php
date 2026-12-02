@@ -109,6 +109,15 @@ class InstallWizardTest extends TestCase
         $this->assertTrue(Hash::check('password123', $admin->password));
         $this->assertSame('bureau_master', Role::find($admin->role_id)?->slug);
 
+        // role_id above is this app's own display/identity field — admin
+        // routes are gated by Spatie's separate roles/permissions, which a
+        // fresh install previously never set up at all (no PermissionSeeder
+        // in the seed chain, no assignRole() on the created admin), locking
+        // every bureau_master out of every admin page after installing.
+        $this->assertTrue($admin->hasRole('bureau_master'));
+        $this->assertTrue($admin->can('manage members'));
+        $this->assertTrue($admin->can('view analytics'));
+
         // The seeded placeholder must not survive as a second, predictable-password account.
         $this->assertSame(0, User::where('primary_email', 'admin@divingclub.eu')->count());
     }
