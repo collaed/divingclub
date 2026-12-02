@@ -657,6 +657,15 @@
                                     <option value="0" {{ ($themeSettings['header_bubbles'] ?? '1') === '0' ? 'selected' : '' }}>{{ __('Off') }}</option>
                                 </select>
                             </div>
+                            <div class="col-md-3">
+                                <label class="form-label small">{{ __('Winter Mode') }}</label>
+                                <select name="winter_mode" class="form-select form-select-sm">
+                                    <option value="auto" {{ ($themeSettings['winter_mode'] ?? 'auto') === 'auto' ? 'selected' : '' }}>{{ __('Auto (December)') }}</option>
+                                    <option value="on" {{ ($themeSettings['winter_mode'] ?? 'auto') === 'on' ? 'selected' : '' }}>{{ __('Always on') }}</option>
+                                    <option value="off" {{ ($themeSettings['winter_mode'] ?? 'auto') === 'off' ? 'selected' : '' }}>{{ __('Off') }}</option>
+                                </select>
+                                <small class="text-muted">{{ __('Falling snow + a snowman by the logo.') }}</small>
+                            </div>
                         </div>
                         <button type="submit" class="btn btn-sm btn-primary">{{ __('Save Theme') }}</button>
                     </form>
