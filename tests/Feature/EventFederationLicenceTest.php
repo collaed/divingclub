@@ -174,6 +174,32 @@ class EventFederationLicenceTest extends TestCase
         $this->assertDatabaseHas('event_registrations', ['event_id' => $event->id, 'user_id' => $u->id, 'status' => 'confirmed']);
     }
 
+    public function test_recheck_licence_keeps_the_original_registration_id_and_timestamp(): void
+    {
+        // finalizeFromPending() used to delete the pending_licence row and
+        // create a brand new one, so the audit trail on the event page
+        // showed the recheck time as if that's when the member registered.
+        $fed = $this->federation();
+        $event = $this->event(['required_federation_id' => $fed->id, 'event_date' => Carbon::parse('2026-06-15')]);
+        $u = $this->member();
+        Carbon::setTestNow(Carbon::parse('2026-01-01 10:00'));
+        $this->actingAs($u)->post("/events/{$event->id}/register");
+        $reg = EventRegistration::where('event_id', $event->id)->where('user_id', $u->id)->first();
+        $originalId = $reg->id;
+        $originalCreatedAt = $reg->created_at;
+
+        $this->licence($u, $fed, ['season' => '2026']);
+        Carbon::setTestNow(Carbon::parse('2026-01-05 12:00'));
+        $this->actingAs($this->bureau())->post("/events/{$event->id}/recheck-licence", ['registration_id' => $reg->id])
+            ->assertSessionHas('success');
+        Carbon::setTestNow();
+
+        $reg->refresh();
+        $this->assertSame($originalId, $reg->id);
+        $this->assertSame($originalCreatedAt->toDateTimeString(), $reg->created_at->toDateTimeString());
+        $this->assertSame('confirmed', $reg->status);
+    }
+
     public function test_recheck_licence_confirms_once_active_licence_is_on_file(): void
     {
         $fed = $this->federation();
