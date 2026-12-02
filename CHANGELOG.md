@@ -5,6 +5,14 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-02 — prod at c98b167
+
+### Fixed
+- Saving an event with "Requires licence from" cleared crashed on redirect
+  if any registration was still held pending that requirement — and even
+  without the crash, that registration would have stayed stuck forever.
+  Removing the requirement now finalizes anyone it was still holding back.
+
 ## 2026-12-01 — prod at 32d0527
 
 ### New
