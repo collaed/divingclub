@@ -35,6 +35,53 @@ class TrafficLogClassifier
         'calendar', 'gallery', 'classifieds', 'votes', 'api/federation', 'health', 'home',
     ];
 
+    /**
+     * Coarse browser family for the /admin/analytics user-agent breakdown.
+     * Order matters: Edge/Opera/Samsung UAs also contain "Chrome", and
+     * Chrome UAs also contain "Safari", so the more specific tokens must be
+     * checked first.
+     */
+    public static function browserFamily(string $userAgent): string
+    {
+        return match (true) {
+            preg_match('/Edg\//', $userAgent) === 1 => 'Edge',
+            preg_match('/OPR\/|Opera/', $userAgent) === 1 => 'Opera',
+            preg_match('/SamsungBrowser/', $userAgent) === 1 => 'Samsung Internet',
+            preg_match('/Firefox\//', $userAgent) === 1 => 'Firefox',
+            preg_match('/Chrome\//', $userAgent) === 1 => 'Chrome',
+            preg_match('/Safari\//', $userAgent) === 1 => 'Safari',
+            default => 'Other',
+        };
+    }
+
+    /** Coarse device type for the /admin/analytics user-agent breakdown. */
+    public static function deviceType(string $userAgent): string
+    {
+        return match (true) {
+            preg_match('/iPad|Android(?!.*Mobile)/', $userAgent) === 1 => 'Tablet',
+            preg_match('/Mobi|iPhone|iPod|Android|Windows Phone/', $userAgent) === 1 => 'Mobile',
+            default => 'Desktop',
+        };
+    }
+
+    /**
+     * The referring host, or null for no referrer / a same-site referrer
+     * (own-site navigation isn't an external "referrer" worth reporting).
+     */
+    public static function referrerHost(?string $referer, string $requestHost): ?string
+    {
+        if (! $referer) {
+            return null;
+        }
+
+        $host = parse_url($referer, PHP_URL_HOST);
+        if (! $host || strcasecmp($host, $requestHost) === 0) {
+            return null;
+        }
+
+        return mb_strtolower($host);
+    }
+
     public static function isBot(string $userAgent, string $uri): bool
     {
         return preg_match(self::BOT_USER_AGENT_PATTERN, $userAgent) === 1
