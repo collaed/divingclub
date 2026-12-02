@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\MemberStatus;
 use App\Services\LicenseService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Concerns\SeedsRoles;
 use Tests\TestCase;
 
@@ -53,5 +54,27 @@ class LicenseServiceMemberCountTest extends TestCase
         $this->createMemberUser();
 
         $this->assertSame(1, LicenseService::memberCount());
+    }
+
+    public function test_returns_zero_instead_of_crashing_when_the_database_is_not_migrated_yet(): void
+    {
+        // AppServiceProvider's global '*' view composer calls this on every
+        // page via LicenseService::watermark() — including the install
+        // wizard's own page, before any migration has run. A connection to
+        // a genuinely empty database (no users table at all) must not
+        // crash it; a sandboxed sqlite connection, swapped in just for
+        // this test, stands in for "freshly installed, not migrated yet".
+        $originalDefault = config('database.default');
+        config(['database.connections.install_probe' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        config(['database.default' => 'install_probe']);
+        DB::purge('install_probe');
+
+        try {
+            $this->assertSame(0, LicenseService::memberCount());
+        } finally {
+            config(['database.default' => $originalDefault]);
+            DB::purge('install_probe');
+            DB::reconnect();
+        }
     }
 }

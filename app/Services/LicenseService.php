@@ -80,7 +80,16 @@ PEM;
      */
     public static function memberCount(): int
     {
-        return User::whereHas('status', fn ($q) => $q->whereNotIn('slug', MemberStatus::inactiveSlugs()))->count();
+        // Runs on every page via the global view composer that injects the
+        // watermark (AppServiceProvider), with no "is the app even
+        // installed yet" guard — on a fresh, unmigrated database this
+        // crashed literally every page, including the install wizard
+        // itself. No members yet is the correct answer either way.
+        try {
+            return User::whereHas('status', fn ($q) => $q->whereNotIn('slug', MemberStatus::inactiveSlugs()))->count();
+        } catch (\Throwable) {
+            return 0;
+        }
     }
 
     /** Decode the free tier limit from the obfuscated seed. */
