@@ -52,9 +52,23 @@
                     <button type="submit" class="btn btn-outline-primary">{{ __('Save') }}</button>
                 </div>
             </form>
-            <div id="qr-scanner-{{ $lic->id }}" class="mb-3" style="display:none;max-width:400px">
-                <video id="qr-video-{{ $lic->id }}" style="width:100%;border-radius:.375rem" playsinline></video>
-                <button type="button" class="btn btn-sm btn-outline-danger mt-1" onclick="stopQrScan({{ $lic->id }})">{{ __('Cancel') }}</button>
+            <div id="qr-scanner-{{ $lic->id }}" class="qr-scanner-panel mb-3" style="display:none;max-width:400px"
+                data-label-starting="{{ __('Starting camera…') }}"
+                data-label-point="{{ __('Point your camera at the QR code…') }}"
+                data-label-found="{{ __('Key found:') }}"
+                data-label-no-match="{{ __("That QR code doesn't look like an FFESSM key.") }}"
+                data-label-denied="{{ __('Camera access denied — allow it in your browser settings, or type the key by hand.') }}"
+                data-label-unsupported="{{ __('QR scanning is not supported in this browser. Type the key by hand.') }}"
+                data-label-scanned="{{ __('QR code scanned.') }}">
+                <div class="qr-video-wrap">
+                    <video id="qr-video-{{ $lic->id }}" playsinline muted></video>
+                    <div class="qr-viewfinder"></div>
+                </div>
+                <div id="qr-status-{{ $lic->id }}" class="small text-muted mt-1" role="status" aria-live="polite"></div>
+                <div class="d-flex gap-2 mt-1">
+                    <button type="button" id="qr-torch-{{ $lic->id }}" class="btn btn-sm btn-outline-secondary" style="display:none" onclick="toggleQrTorch({{ $lic->id }}, this)" title="{{ __('Toggle flashlight') }}">💡</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="stopQrScan({{ $lic->id }})">{{ __('Cancel') }}</button>
+                </div>
             </div>
         @endif
     @endif
@@ -257,27 +271,24 @@
 @endif
 @endif
 
-{{-- QR scanner script --}}
+{{-- QR scanner styling — logic lives in resources/js/qr-scanner.js (bundled via app.js) --}}
 @if($licences->where('federation.acronym', 'FFESSM')->isNotEmpty())
-@push('scripts')
-<script>
-let activeStream = null, activeScanner = null;
-function startQrScan(licId) {
-    const c = document.getElementById('qr-scanner-' + licId);
-    const v = document.getElementById('qr-video-' + licId);
-    c.style.display = 'block';
-    if (!('BarcodeDetector' in window)) { alert('{{ __("QR scanning not supported. Enter key manually.") }}'); c.style.display='none'; return; }
-    navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(s => {
-        activeStream=s; v.srcObject=s; v.play();
-        const d=new BarcodeDetector({formats:['qr_code']});
-        activeScanner=setInterval(async()=>{try{const codes=await d.detect(v);for(const code of codes){const raw=code.rawValue;let key=null;let m=raw.match(/[?&]id=\d+_([A-Z0-9]{4,8})/);if(m)key=m[1];if(!key){m=raw.match(/key=([A-Z0-9]{4,8})/);if(m)key=m[1];}if(!key&&/^[A-Z0-9]{4,8}$/.test(raw))key=raw;if(key){document.getElementById('ffessm-key-'+licId).value=key;stopQrScan(licId);return;}alert('QR: '+raw.substring(0,100));stopQrScan(licId);return;}}catch(e){}},300);
-    }).catch(()=>{alert('{{ __("Camera access denied.") }}');c.style.display='none';});
+@push('styles')
+<style>
+.qr-video-wrap { position: relative; }
+.qr-video-wrap video { width: 100%; border-radius: .375rem; display: block; }
+/* Darkens everything outside the square guide via a giant box-shadow, so the
+   member can see exactly where to aim instead of guessing at a bare feed. */
+.qr-viewfinder {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 60%; aspect-ratio: 1 / 1;
+    transform: translate(-50%, -50%);
+    border: 3px solid rgba(255, 255, 255, .85);
+    border-radius: .5rem;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45);
+    pointer-events: none;
 }
-function stopQrScan(licId) {
-    if(activeScanner){clearInterval(activeScanner);activeScanner=null;}
-    if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null;}
-    document.getElementById('qr-scanner-'+licId).style.display='none';
-}
-</script>
+</style>
 @endpush
 @endif
