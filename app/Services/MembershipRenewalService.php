@@ -215,6 +215,13 @@ class MembershipRenewalService
         if ($user?->detail) {
             $this->addSeasonLabel($user, (string) $payment->season_year);
             $this->flagLicenceRenewal($user, $payment);
+
+            // First dues payment on file formally makes someone a member —
+            // only backfills a blank field, never overwrites a year already
+            // recorded (by hand, or from an earlier season's payment).
+            if ($user->detail->adhesion_year === null) {
+                $user->detail->update(['adhesion_year' => (int) $payment->season_year]);
+            }
         }
     }
 

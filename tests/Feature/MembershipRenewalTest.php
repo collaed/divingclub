@@ -132,6 +132,26 @@ class MembershipRenewalTest extends TestCase
         $this->assertSame(0, app(MembershipRenewalService::class)->outstanding('2027')->where('id', $user->id)->count());
     }
 
+    public function test_a_first_payment_fills_in_the_blank_adhesion_year(): void
+    {
+        $user = $this->member('externe');
+        $this->assertNull($user->detail->adhesion_year);
+
+        $this->received($user)->assertOk();
+
+        $this->assertEquals(2027, $user->detail->fresh()->adhesion_year);
+    }
+
+    public function test_a_payment_does_not_overwrite_an_already_recorded_adhesion_year(): void
+    {
+        $user = $this->member('externe');
+        $user->detail->update(['adhesion_year' => 2019]);
+
+        $this->received($user)->assertOk();
+
+        $this->assertEquals(2019, $user->detail->fresh()->adhesion_year);
+    }
+
     public function test_a_typed_amount_that_adds_one_insurance_tier_is_recognised(): void
     {
         $user = $this->member('externe');
