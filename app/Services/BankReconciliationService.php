@@ -508,6 +508,91 @@ class BankReconciliationService
     }
 
     /**
+     * Undo a confirmed match — the exact inverse of confirmMatch(). Needed
+     * when a transaction was confirmed against the wrong person's due (a
+     * mis-click during reconciliation): the transaction goes back to
+     * 'unmatched' so it can be relinked properly, and the payment it was
+     * wrongly attributed to has this transaction's amount subtracted back
+     * out, reverting to 'pending'/'partial' once it no longer covers the
+     * full amount due. The season label is only stripped from the member's
+     * cotisation_years if no OTHER 'paid' row for that same season still
+     * justifies it — the mis-click can easily leave a genuine, separately
+     * paid due for the same person and season still standing.
+     */
+    public function unlinkMatch(BankTransaction $tx): void
+    {
+        $payment = $tx->matchedPayment;
+
+        if ($payment) {
+            $amountPaid = max(0.0, (float) $payment->amount_paid - (float) $tx->amount);
+            $status = match (true) {
+                $amountPaid <= 0.0 => 'pending',
+                $amountPaid < (float) $payment->amount_due => 'partial',
+                default => 'paid',
+            };
+
+            $payment->update($amountPaid <= 0.0 ? [
+                'amount_paid' => $amountPaid,
+                'status' => $status,
+                'paid_at' => null,
+                'reconciled_by' => null,
+                'reconciled_at' => null,
+                'bank_statement_ref' => null,
+                'bank_statement_date' => null,
+            ] : [
+                'amount_paid' => $amountPaid,
+                'status' => $status,
+            ]);
+
+            $this->removeSeasonLabelIfNoLongerPaid($payment);
+        }
+
+        $tx->update([
+            'matched_payment_id' => null,
+            'status' => 'unmatched',
+            'confirmed_by' => null,
+            'match_score' => null,
+            'match_reason' => null,
+        ]);
+
+        Log::info('Bank reconciliation match unlinked', [
+            'bank_transaction_id' => $tx->id,
+            'payment_expected_id' => $payment?->id,
+            'user_id' => $payment?->user_id,
+            'amount' => $tx->amount,
+        ]);
+    }
+
+    /**
+     * @see unlinkMatch()
+     */
+    private function removeSeasonLabelIfNoLongerPaid(PaymentExpected $payment): void
+    {
+        if ($payment->type !== 'membership' || ! $payment->season_year) {
+            return;
+        }
+
+        $stillPaid = PaymentExpected::where('user_id', $payment->user_id)
+            ->where('type', 'membership')
+            ->where('season_year', $payment->season_year)
+            ->where('status', 'paid')
+            ->exists();
+
+        if ($stillPaid) {
+            return;
+        }
+
+        $user = User::with('detail')->find($payment->user_id);
+        if (! $user?->detail) {
+            return;
+        }
+
+        $years = array_map('strval', $user->detail->cotisation_years ?? []);
+        $years = array_values(array_diff($years, [(string) $payment->season_year]));
+        $user->detail->update(['cotisation_years' => $years]);
+    }
+
+    /**
      * For a transaction that matches no PaymentExpected at all — the member
      * paid without ever clicking "I commit" on the renewal flow. Derives
      * what they should actually owe from the real price list (never just

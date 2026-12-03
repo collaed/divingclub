@@ -107,6 +107,12 @@
                     @if($transaction->status !== 'confirmed' && $transaction->status !== 'ignored')
                         <form method="POST" action="{{ route('admin.payments.ignore', $transaction) }}" class="d-inline">@csrf <button class="btn btn-sm btn-outline-secondary">{{ __('Ignore') }}</button></form>
                     @endif
+                    @if($transaction->status === 'confirmed')
+                        <form method="POST" action="{{ route('admin.payments.transactions.unlink', $transaction) }}" class="d-inline" data-confirm="{{ __('Unlink this match? :name\'s due goes back to unpaid (or partially paid), and this transaction becomes unmatched again — nothing is deleted.', ['name' => $pe->user?->name]) }}" data-confirm-btn="{{ __('Unlink') }}" data-confirm-style="danger">
+                            @csrf
+                            <button class="btn btn-sm btn-outline-danger">{{ __('Unlink this match') }}</button>
+                        </form>
+                    @endif
                 </div>
             @endif
         </div>

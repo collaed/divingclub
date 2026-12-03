@@ -240,6 +240,22 @@ class PaymentController extends Controller
         return back()->with('success', __('Transaction ignored.'));
     }
 
+    /**
+     * Undo a confirmed match — for when reconciliation (manual or auto)
+     * attributed the money to the wrong person's due. The transaction goes
+     * back to unmatched so it can be relinked correctly; see
+     * BankReconciliationService::unlinkMatch() for exactly what gets
+     * reverted on the payment it was wrongly matched to.
+     */
+    public function unlinkMatch(BankTransaction $transaction): RedirectResponse
+    {
+        abort_unless($transaction->status === 'confirmed', 404);
+
+        app(BankReconciliationService::class)->unlinkMatch($transaction);
+
+        return back()->with('success', __('Match unlinked — the transaction is unmatched again.'));
+    }
+
     /** Create the missing PaymentExpected for a member who paid without committing first, and confirm it — only when the derived price cleanly matches what they paid. */
     public function backfillFromTransaction(BankTransaction $transaction): RedirectResponse
     {

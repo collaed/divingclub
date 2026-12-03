@@ -269,6 +269,7 @@ Route::post('/payments/transactions/{transaction}/backfill', [PaymentController:
 Route::post('/payments/transactions/{transaction}/backfill-family', [PaymentController::class, 'backfillFamilyMatch'])->name('payments.backfill-family-match');
 Route::post('/payments/transactions/{transaction}/identify', [PaymentController::class, 'identifyCounterparty'])->name('payments.transactions.identify');
 Route::post('/payments/transactions/{transaction}/split', [PaymentController::class, 'splitPayment'])->name('payments.transactions.split');
+Route::post('/payments/transactions/{transaction}/unlink', [PaymentController::class, 'unlinkMatch'])->name('payments.transactions.unlink');
 Route::get('/payments/checklist', [RenewalController::class, 'checklist'])->name('payments.checklist');
 
 // Ledger (bank movements): import, classify, tag, group — bureau_master only,
