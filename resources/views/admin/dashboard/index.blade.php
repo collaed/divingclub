@@ -27,52 +27,52 @@
         <div class="col-md-3"><div class="card dc-card dc-stat-card"><div class="dc-stat-value">{{ $stats['equipment_by_status']->sum() }}</div><div class="dc-stat-label">{{ __('Equipment Items') }}</div></div></div>
     </div>
 
-    @php $worklistCount = collect($worklist)->reject(fn($v) => $v instanceof \Illuminate\Support\Collection || $v instanceof \Illuminate\Database\Eloquent\Collection)->sum(); @endphp
+    @php
+        $worklistCount = collect($worklist)->reject(fn($v) => $v instanceof \Illuminate\Support\Collection || $v instanceof \Illuminate\Database\Eloquent\Collection)->sum();
+
+        // Same shape the list used to render by hand, one row per item —
+        // now data instead of markup, so every item becomes a tile sized
+        // and weighted like the KPI cards above instead of a plain list row.
+        $worklistItems = [
+            ['count' => $worklist['unverified_certs'], 'icon' => '🩺', 'label' => __('Medical certificates to verify'), 'href' => route('admin.medical-review.index'), 'tone' => 'danger'],
+            ['count' => $worklist['expiring_certs'], 'icon' => '⏳', 'label' => __('Certificates expiring within 30 days'), 'href' => route('admin.members.index', ['filter' => 'expiring_cert']), 'tone' => 'warning'],
+            ['count' => $worklist['missing_medical'], 'icon' => '⚕️', 'label' => __('Active members without medical cert'), 'href' => route('admin.members.index', ['filter' => 'no_medical']), 'tone' => 'danger'],
+            ['count' => $worklist['pending_payments'], 'icon' => '💳', 'label' => __('Pending payments'), 'href' => route('admin.payments.index'), 'tone' => 'warning'],
+            ['count' => $worklist['pending_external_regs'], 'icon' => '🔗', 'label' => __('External registrations to review'), 'href' => route('admin.partnerships.registrations'), 'tone' => 'info', 'can' => 'manage partnerships'],
+            ['count' => $worklist['unverified_emails'], 'icon' => '✉️', 'label' => __('Members with unverified email'), 'href' => null, 'tone' => 'secondary'],
+            ['count' => $worklist['missing_iban'], 'icon' => '🏦', 'label' => __('Active members without IBAN'), 'href' => null, 'tone' => 'secondary'],
+            ['count' => $worklist['new_members_unconfirmed'], 'icon' => '🆕', 'label' => __('New members to confirm (no status)'), 'href' => route('admin.members.index', ['filter' => 'no_status']), 'tone' => 'info'],
+            ['count' => $worklist['unmatched_transactions'], 'icon' => '💰', 'label' => __('Unmatched bank transactions'), 'href' => route('admin.payments.reconciliation'), 'tone' => 'warning'],
+            ['count' => $worklist['minors_no_guardian'], 'icon' => '👨‍👧', 'label' => __('Minors without guardian'), 'href' => route('admin.guardians.index'), 'tone' => 'danger'],
+            ['count' => $worklist['pending_flassa'], 'icon' => '🏊', 'label' => __('Members pending FLASSA enrolment'), 'href' => route('admin.worklist-browse', 'flassa'), 'tone' => 'warning'],
+            ['count' => $worklist['pending_licence_renewals'], 'icon' => '📄', 'label' => __('Members awaiting licence renewal'), 'href' => route('admin.payments.licence-renewals'), 'tone' => 'warning'],
+            ['count' => $worklist['pending_comms'], 'icon' => '📧', 'label' => __('Event communications pending review'), 'href' => route('admin.email.index'), 'tone' => 'warning'],
+        ];
+    @endphp
     @if($worklistCount > 0)
-    <div class="card dc-card mb-4 border-warning">
-        <div class="card-header bg-warning bg-opacity-10">@icon('📋') {{ __('Bureau Worklist') }}</div>
-        <div class="list-group list-group-flush">
-            @if($worklist['unverified_certs'] > 0)
-                <a href="{{ route('admin.medical-review.index') }}" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('🩺') {{ __('Medical certificates to verify') }} <span class="badge bg-danger">{{ $worklist['unverified_certs'] }}</span></a>
-            @endif
-            @if($worklist['expiring_certs'] > 0)
-                <a href="{{ route('admin.members.index') }}?filter=expiring_cert" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('⏳') {{ __('Certificates expiring within 30 days') }} <span class="badge bg-warning text-dark">{{ $worklist['expiring_certs'] }}</span></a>
-            @endif
-            @if($worklist['missing_medical'] > 0)
-                <a href="{{ route('admin.members.index') }}?filter=no_medical" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('⚕️') {{ __('Active members without medical cert') }} <span class="badge bg-danger">{{ $worklist['missing_medical'] }}</span></a>
-            @endif
-            @if($worklist['pending_payments'] > 0)
-                <a href="{{ route('admin.payments.index') }}" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('💳') {{ __('Pending payments') }} <span class="badge bg-warning text-dark">{{ $worklist['pending_payments'] }}</span></a>
-            @endif
-            @can('manage partnerships')
-                @if($worklist['pending_external_regs'] > 0)
-                    <a href="{{ route('admin.partnerships.registrations') }}" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('🔗') {{ __('External registrations to review') }} <span class="badge bg-info">{{ $worklist['pending_external_regs'] }}</span></a>
-                @endif
-            @endcan
-            @if($worklist['unverified_emails'] > 0)
-                <span class="list-group-item d-flex justify-content-between">@icon('✉️') {{ __('Members with unverified email') }} <span class="badge bg-secondary">{{ $worklist['unverified_emails'] }}</span></span>
-            @endif
-            @if($worklist['missing_iban'] > 0)
-                <span class="list-group-item d-flex justify-content-between">@icon('🏦') {{ __('Active members without IBAN') }} <span class="badge bg-secondary">{{ $worklist['missing_iban'] }}</span></span>
-            @endif
-            @if($worklist['new_members_unconfirmed'] > 0)
-                <a href="{{ route('admin.members.index') }}?filter=no_status" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('🆕') {{ __('New members to confirm (no status)') }} <span class="badge bg-info">{{ $worklist['new_members_unconfirmed'] }}</span></a>
-            @endif
-            @if($worklist['unmatched_transactions'] > 0)
-                <a href="{{ route('admin.payments.reconciliation') }}" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('💰') {{ __('Unmatched bank transactions') }} <span class="badge bg-warning text-dark">{{ $worklist['unmatched_transactions'] }}</span></a>
-            @endif
-            @if($worklist['minors_no_guardian'] > 0)
-                <a href="{{ route('admin.guardians.index') }}" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('👨‍👧') {{ __('Minors without guardian') }} <span class="badge bg-danger">{{ $worklist['minors_no_guardian'] }}</span></a>
-            @endif
-            @if($worklist['pending_flassa'] > 0)
-                <a href="{{ route('admin.worklist-browse', 'flassa') }}" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('🏊') {{ __('Members pending FLASSA enrolment') }} <span class="badge bg-warning text-dark">{{ $worklist['pending_flassa'] }}</span></a>
-            @endif
-            @if($worklist['pending_licence_renewals'] > 0)
-                <a href="{{ route('admin.payments.licence-renewals') }}" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('📄') {{ __('Members awaiting licence renewal') }} <span class="badge bg-warning text-dark">{{ $worklist['pending_licence_renewals'] }}</span></a>
-            @endif
-            @if($worklist['pending_comms'] > 0)
-                <a href="{{ route('admin.email.index') }}" class="list-group-item list-group-item-action d-flex justify-content-between">@icon('📧') {{ __('Event communications pending review') }} <span class="badge bg-warning text-dark">{{ $worklist['pending_comms'] }}</span></a>
-            @endif
+    <div class="mb-4">
+        <h6 class="mb-2">@icon('📋') {{ __('Bureau Worklist') }}</h6>
+        <div class="row g-2">
+            @foreach($worklistItems as $item)
+                @continue($item['count'] <= 0 || (isset($item['can']) && ! auth()->user()->can($item['can'])))
+                <div class="col-6 col-md-3 col-lg-2">
+                    @if($item['href'])
+                        <a href="{{ $item['href'] }}" class="card dc-card dc-worklist-tile text-decoration-none d-block h-100">
+                    @else
+                        <div class="card dc-card dc-worklist-tile h-100">
+                    @endif
+                        <div class="card-body text-center">
+                            <div class="dc-worklist-icon">{{ $item['icon'] }}</div>
+                            <div class="badge bg-{{ $item['tone'] }}{{ $item['tone'] === 'warning' ? ' text-dark' : '' }} dc-worklist-count">{{ $item['count'] }}</div>
+                            <div class="dc-worklist-label small text-muted">{{ $item['label'] }}</div>
+                        </div>
+                    @if($item['href'])
+                        </a>
+                    @else
+                        </div>
+                    @endif
+                </div>
+            @endforeach
         </div>
     </div>
     @endif

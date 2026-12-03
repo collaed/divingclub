@@ -47,6 +47,33 @@
   }
 }
 
+// 5b. Dashboard "Bureau Worklist" tiles — same visual weight as the KPI
+// stat cards above them, instead of one undifferentiated list.
+.dc-worklist-tile {
+  transition: box-shadow 0.15s, transform 0.15s;
+
+  .card-body {
+    padding: 0.85rem 0.5rem;
+  }
+  .dc-worklist-icon {
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+  .dc-worklist-count {
+    display: block;
+    width: fit-content;
+    margin: 0.4rem auto 0.3rem;
+    font-size: 0.9rem;
+  }
+  .dc-worklist-label {
+    line-height: 1.2;
+  }
+}
+a.dc-worklist-tile:hover {
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.1);
+  transform: translateY(-1px);
+}
+
 // 6. AJAX loading indicator
 .dc-loading {
   position: relative;
