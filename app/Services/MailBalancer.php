@@ -18,11 +18,19 @@ use Illuminate\Support\Facades\Http;
  */
 class MailBalancer
 {
-    /** Daily limits per provider. */
+    /**
+     * Daily limits per provider, in tie-break order: when two providers
+     * have sent the same count today (e.g. at the start of each day),
+     * whichever is listed first wins. Mailjet goes first — it's a local
+     * Postfix relay needing no API key or domain verification, so it can't
+     * fail the way a misconfigured or rate-limited API provider can (e.g.
+     * Resend rejecting every send on an environment whose sending domain
+     * was never verified on resend.com).
+     */
     private const LIMITS = [
+        'mailjet' => 200,  // 6000/month ≈ 200/day
         'resend_primary' => 98,
         'resend_secondary' => 98,
-        'mailjet' => 200,  // 6000/month ≈ 200/day
         'brevo' => 300,  // Brevo's standard free-tier daily cap
     ];
 
