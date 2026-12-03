@@ -16,7 +16,7 @@
        autocomplete="off"
        placeholder="{{ $placeholder ?? __('Type to search…') }}"
        @if($required) required @endif
-       data-member-select-input="{{ $inputId }}"
+       data-datalist-select-input="{{ $inputId }}"
        {{ $attributes->class(['form-control', 'is-invalid' => $errors->has($name)]) }}>
 <datalist id="{{ $listId }}">
     @foreach($members as $m)
