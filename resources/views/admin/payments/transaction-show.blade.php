@@ -163,5 +163,83 @@
                 </form>
             </div>
         </div>
+
+        <div class="card dc-card mt-3">
+            <div class="card-header">{{ __('Split across multiple people') }}</div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">{{ __('One transfer covering several people\'s dues at once (e.g. a parent paying for themselves and two others in one go) — not limited to a registered family. Each share must add up to the transaction\'s own amount.') }}</p>
+                <form method="POST" action="{{ route('admin.payments.transactions.split', $transaction) }}" data-split-form data-split-total="{{ (float) $transaction->amount }}">
+                    @csrf
+                    <div data-split-rows>
+                        @foreach([0, 1] as $i)
+                            <div class="d-flex gap-2 flex-wrap align-items-start mb-2 split-row">
+                                <div style="min-width:18rem">
+                                    <x-member-select name="user_ids[]" :id="'split_user_'.$i" :members="$allMembers" class="form-control-sm" placeholder="{{ __('Type member name…') }}" required />
+                                </div>
+                                <div class="input-group input-group-sm" style="width:10rem">
+                                    <span class="input-group-text">€</span>
+                                    <input type="number" step="0.01" min="0.01" name="amounts[]" class="form-control" data-split-amount required aria-label="{{ __('Share amount') }}">
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-danger split-row-del">&#x2715;</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <template id="splitRowTpl">
+                        <div class="d-flex gap-2 flex-wrap align-items-start mb-2 split-row">
+                            <div style="min-width:18rem">
+                                <x-member-select name="user_ids[]" id="split_user___I__" :members="$allMembers" class="form-control-sm" placeholder="{{ __('Type member name…') }}" required />
+                            </div>
+                            <div class="input-group input-group-sm" style="width:10rem">
+                                <span class="input-group-text">€</span>
+                                <input type="number" step="0.01" min="0.01" name="amounts[]" class="form-control" data-split-amount required aria-label="{{ __('Share amount') }}">
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-danger split-row-del">&#x2715;</button>
+                        </div>
+                    </template>
+                    <div class="d-flex gap-2 align-items-center">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="splitRowAdd">+ {{ __('Add person') }}</button>
+                        <span class="small text-muted" data-split-running></span>
+                        <button class="btn btn-sm btn-primary ms-auto">{{ __('Split & confirm') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     @endif
+
+    <script>
+    (function(){
+        var rowsWrap = document.querySelector('[data-split-rows]');
+        var tpl = document.getElementById('splitRowTpl');
+        var addBtn = document.getElementById('splitRowAdd');
+        var form = document.querySelector('[data-split-form]');
+        if (!rowsWrap || !tpl || !addBtn || !form) return;
+        var counter = {{ json_encode(count([0, 1])) }};
+
+        addBtn.addEventListener('click', function(){
+            var html = tpl.innerHTML.split('__I__').join(String(counter++));
+            rowsWrap.insertAdjacentHTML('beforeend', html);
+        });
+        rowsWrap.addEventListener('click', function(e){
+            var del = e.target.closest('.split-row-del');
+            if (!del) return;
+            if (rowsWrap.querySelectorAll('.split-row').length <= 2) return;
+            del.closest('.split-row')?.remove();
+            updateRunning();
+        });
+
+        var runningEl = form.querySelector('[data-split-running]');
+        var total = parseFloat(form.dataset.splitTotal || '0');
+        function updateRunning(){
+            var sum = 0;
+            form.querySelectorAll('[data-split-amount]').forEach(function(i){ sum += parseFloat(i.value) || 0; });
+            var diff = Math.round((total - sum) * 100) / 100;
+            runningEl.textContent = diff === 0
+                ? '{{ __('Matches the transaction amount.') }}'
+                : '{{ __('Remaining to assign:') }} €' + diff.toFixed(2);
+            runningEl.className = 'small ' + (diff === 0 ? 'text-success' : 'text-muted');
+        }
+        form.addEventListener('input', function(e){ if (e.target.matches('[data-split-amount]')) updateRunning(); });
+        updateRunning();
+    })();
+    </script>
 </x-admin-layout>

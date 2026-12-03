@@ -756,10 +756,54 @@ class BankReconciliationService
      */
     public function createAndConfirmFamilyBackfill(BankTransaction $tx, array $candidate): void
     {
+        $created = $this->createAndConfirmSplit($tx, $candidate['breakdown'], 'Backfilled as part of a family lump payment');
+
+        Log::info('Bank reconciliation family backfill created', [
+            'bank_transaction_id' => $tx->id,
+            'payment_expected_ids' => array_map(fn (PaymentExpected $p): int => $p->id, $created),
+            'amount' => $tx->amount,
+        ]);
+    }
+
+    /**
+     * The manual counterpart to the family lump-payment flow above — for a
+     * transaction covering several people who aren't a registered family_id
+     * group (or whose combined fees the auto fee-combination search didn't
+     * happen to land on). The caller (controller) must already have checked
+     * the amounts sum to the transaction's own amount; this trusts them.
+     *
+     * @param  list<array{user: User, amount: float}>  $rows
+     * @return list<PaymentExpected>
+     */
+    public function splitAcrossMembers(BankTransaction $tx, array $rows): array
+    {
+        $created = $this->createAndConfirmSplit($tx, $rows, 'Split manually across multiple people');
+
+        Log::info('Bank reconciliation manual split created', [
+            'bank_transaction_id' => $tx->id,
+            'payment_expected_ids' => array_map(fn (PaymentExpected $p): int => $p->id, $created),
+            'amount' => $tx->amount,
+        ]);
+
+        return $created;
+    }
+
+    /**
+     * Creates one confirmed 'paid' PaymentExpected per row, ties the
+     * transaction's single matched_payment_id to the first one (the rest
+     * are only cross-referenced via their own note, same as the family
+     * flow already did), and remembers the counterparty against whoever
+     * the first row belongs to.
+     *
+     * @param  list<array{user: User, amount: float}>  $breakdown
+     * @return list<PaymentExpected>
+     */
+    private function createAndConfirmSplit(BankTransaction $tx, array $breakdown, string $noteContext): array
+    {
         $year = (string) Season::currentDuesYear();
         $created = [];
 
-        foreach ($candidate['breakdown'] as $row) {
+        foreach ($breakdown as $row) {
             $payment = PaymentExpected::create([
                 'user_id' => $row['user']->id,
                 'type' => 'membership',
@@ -772,7 +816,7 @@ class BankReconciliationService
                 'reconciled_at' => now(),
                 'bank_statement_ref' => $tx->statement_ref ?? $tx->transaction_ref,
                 'bank_statement_date' => $tx->transaction_date,
-                'note' => "Backfilled as part of a family lump payment — bank transaction #{$tx->id} (total €{$tx->amount}, this share €{$row['amount']}).",
+                'note' => "{$noteContext} — bank transaction #{$tx->id} (total €{$tx->amount}, this share €{$row['amount']}).",
             ]);
 
             app(MembershipRenewalService::class)->recordSeasonPaid($payment->fresh());
@@ -783,11 +827,7 @@ class BankReconciliationService
 
         $this->learnCounterparty($tx, $created[0]->user);
 
-        Log::info('Bank reconciliation family backfill created', [
-            'bank_transaction_id' => $tx->id,
-            'payment_expected_ids' => array_map(fn (PaymentExpected $p): int => $p->id, $created),
-            'amount' => $tx->amount,
-        ]);
+        return $created;
     }
 
     /**

@@ -279,6 +279,46 @@ class PaymentController extends Controller
     }
 
     /**
+     * Manual version of the above for people who aren't a registered
+     * family_id group — pick whoever this lump sum actually covers and
+     * type each one's share. The shares must add up to the transaction's
+     * own amount; nothing here is auto-matched or auto-computed.
+     */
+    public function splitPayment(Request $request, BankTransaction $transaction): RedirectResponse
+    {
+        abort_if($transaction->status === 'confirmed', 403);
+
+        $validated = $request->validate([
+            'user_ids' => ['required', 'array', 'min:2'],
+            'user_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
+            'amounts' => ['required', 'array', 'min:2'],
+            'amounts.*' => ['required', 'numeric', 'min:0.01'],
+        ]);
+
+        if (count($validated['user_ids']) !== count($validated['amounts'])) {
+            return back()->with('error', __('Something went wrong submitting the form — please try again.'));
+        }
+
+        $total = array_sum($validated['amounts']);
+        if (abs($total - (float) $transaction->amount) > 0.01) {
+            return back()->with('error', __('The shares (€:total) don\'t add up to the transaction amount (€:amount).', [
+                'total' => number_format($total, 2, ',', ' '),
+                'amount' => number_format((float) $transaction->amount, 2, ',', ' '),
+            ]));
+        }
+
+        $users = User::whereIn('id', $validated['user_ids'])->get()->keyBy('id');
+        $rows = [];
+        foreach ($validated['user_ids'] as $i => $userId) {
+            $rows[] = ['user' => $users[$userId], 'amount' => (float) $validated['amounts'][$i]];
+        }
+
+        app(BankReconciliationService::class)->splitAcrossMembers($transaction, $rows);
+
+        return back()->with('success', __('Payment split across :count people and confirmed.', ['count' => count($rows)]));
+    }
+
+    /**
      * Full, untruncated view of one transaction — the list only shows the
      * first 40 characters of its communication — plus a member search to
      * link it to a different pending due than the one it was suggested
