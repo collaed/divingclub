@@ -5,6 +5,37 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-03 — prod at b6f50ef
+
+### New
+- The admin Site Analytics page now shows status codes, bytes transferred,
+  response time, referrers, browser/device, and hourly traffic — plus
+  click-through drill-downs (an IP's full activity, what a referrer sent,
+  who/when hit a given page) and a "Menu usage" report showing how often
+  every menu item (bureau, member, and public) is actually opened,
+  colour-coded by who can see it, to help spot menu options nobody uses.
+- A member's "Année d'adhésion" is now filled in automatically the first
+  time they pay dues, if it was left blank.
+- The members directory can now be filtered by what a member is currently
+  working toward (training/certification in progress).
+- Bureau can export a social event's confirmed-participant list to Excel
+  (name, first name, nationality, date of birth — blank where not on
+  file; companions added by hand are included with just their name).
+- Winter mode: falling snow and a snowman by the logo through December.
+
+### Changed
+- The bureau dashboard's worklist is now a grid of tiles (matching the
+  KPI cards above it) instead of a plain list.
+
+### Fixed
+- A pending/unconfirmed member could see the Directory and Trombinoscope
+  menu entries but got a 403 as soon as they clicked — those entries are
+  now hidden until the account is confirmed.
+- A genuinely fresh install was broken end to end: the install wizard
+  itself wouldn't render, `php artisan db:seed` failed, and the
+  freshly-created admin account couldn't reach any admin page. All three
+  are now fixed.
+
 ## 2026-12-02 — prod at a7e5fd6
 
 ### Fixed
