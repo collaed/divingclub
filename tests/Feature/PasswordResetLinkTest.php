@@ -138,6 +138,25 @@ class PasswordResetLinkTest extends TestCase
         $this->assertStringContainsString('Vous recevez cet e-mail car nous avons reçu une demande', $rendered);
     }
 
+    /**
+     * Only French had translations for Laravel's default notification
+     * strings — every other locale silently fell back to raw English
+     * regardless of the member's own preference. This is now covered.
+     */
+    public function test_the_rendered_email_is_translated_for_a_non_english_non_french_locale(): void
+    {
+        $user = $this->member('german-check@example.com');
+        $originalLocale = app()->getLocale();
+
+        app()->setLocale('de');
+        $message = (new ResetPassword('some-token'))->toMail($user);
+        $rendered = app(Markdown::class)->render('notifications::email', $message->toArray());
+        app()->setLocale($originalLocale);
+
+        $this->assertStringContainsString('Sie erhalten diese E-Mail, weil wir eine Anfrage zum Zurücksetzen des Passworts', $rendered);
+        $this->assertStringContainsString('Passwort zurücksetzen', $rendered);
+    }
+
     public function test_outgoing_reset_mail_is_written_to_email_log(): void
     {
         // No Notification::fake() — let it flow through the array mailer so the

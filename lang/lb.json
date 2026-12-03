@@ -1236,5 +1236,12 @@
     "Boat Registration": "Immatrikulatioun vum Boot",
     "Shown on the fiche de sécurité.": "Gëtt op der fiche de sécurité ugewisen.",
     "e.g. Sunny, light wind…": "z.B. Sonneg, liicht Wand…",
-    "Auto-detect (Supervised/Autonomous)": "Automatesch erkennen (Betreit/Autonom)"
+    "Auto-detect (Supervised/Autonomous)": "Automatesch erkennen (Betreit/Autonom)",
+    "Reset Password Notification": "Benotzernotifikatioun fir d'Passwuert zréckzesetzen",
+    "You are receiving this email because we received a password reset request for your account.": "Dir kritt dës E-Mail well mir eng Ufro krut hunn fir d'Passwuert vun Ärem Kont zréckzesetzen.",
+    "This password reset link will expire in :count minutes.": "Dëse Link fir d'Passwuert zréckzesetzen leeft an :count Minutten of.",
+    "If you did not request a password reset, no further action is required.": "Wann Dir keng Ufro gestallt hutt fir Äert Passwuert zréckzesetzen, musst Dir näischt maachen.",
+    "Verify Email Address": "E-Mailadress verifizéieren",
+    "Please click the button below to verify your email address.": "Klickt w.e.g. op de Knäppchen hei ënnendrënner fir Är E-Mailadress ze verifizéieren.",
+    "If you did not create an account, no further action is required.": "Wann Dir kee Kont ugeluecht hutt, musst Dir näischt maachen."
 }

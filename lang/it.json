@@ -1236,5 +1236,12 @@
     "Boat Registration": "Immatricolazione della barca",
     "Shown on the fiche de sécurité.": "Mostrato sulla fiche de sécurité.",
     "e.g. Sunny, light wind…": "es. Soleggiato, vento leggero…",
-    "Auto-detect (Supervised/Autonomous)": "Rilevamento automatico (Supervisionato/Autonomo)"
+    "Auto-detect (Supervised/Autonomous)": "Rilevamento automatico (Supervisionato/Autonomo)",
+    "Reset Password Notification": "Notifica di reimpostazione della password",
+    "You are receiving this email because we received a password reset request for your account.": "Hai ricevuto questa email perché abbiamo ricevuto una richiesta di reimpostazione della password per il tuo account.",
+    "This password reset link will expire in :count minutes.": "Questo link di reimpostazione della password scadrà in :count minuti.",
+    "If you did not request a password reset, no further action is required.": "Se non hai richiesto la reimpostazione della password, non è richiesta alcuna ulteriore azione.",
+    "Verify Email Address": "Verifica l'indirizzo email",
+    "Please click the button below to verify your email address.": "Per favore clicca sul pulsante qui sotto per verificare il tuo indirizzo email.",
+    "If you did not create an account, no further action is required.": "Se non hai creato un account, non è richiesta alcuna ulteriore azione."
 }
