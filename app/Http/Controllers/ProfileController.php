@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Helpers\IconHelper;
+use App\Http\Requests\AddMemberAccountEntryRequest;
 use App\Http\Requests\StoreLicenceRequest;
 use App\Http\Requests\UpdatePasswordRequest;
 use App\Http\Requests\UpdateProfileDivingRequest;
@@ -14,6 +15,7 @@ use App\Models\BankTransaction;
 use App\Models\Document;
 use App\Models\LedgerCounterparty;
 use App\Models\LedgerTransaction;
+use App\Models\MemberAccountEntry;
 use App\Models\MemberLicence;
 use App\Models\MemberStatus;
 use App\Models\StatusSet;
@@ -112,10 +114,21 @@ class ProfileController extends Controller
                 ->limit(10)->get();
         }
 
+        $accountEntries = collect();
+        $accountBalance = 0.0;
+        if ($isBureau) {
+            $accountEntries = MemberAccountEntry::with(['paymentExpected', 'creator'])
+                ->where('user_id', $target->id)
+                ->orderByDesc('created_at')
+                ->limit(20)->get();
+            $accountBalance = MemberAccountEntry::balanceFor($target->id);
+        }
+
         return view('profile.show', compact(
             'target', 'viewer', 'statuses', 'statusSets', 'tab', 'medicalStatus', 'canEdit', 'tierVault', 'tierSensitive', 'tierManifest',
             'cotisationCandidates', 'cotisationDerived', 'showIdentified', 'cotSearch',
             'identifiedTransactions', 'suspectedTransactions',
+            'accountEntries', 'accountBalance',
         ));
     }
 
@@ -292,6 +305,24 @@ class ProfileController extends Controller
         $user->cotisationTransactions()->detach($transaction->id);
 
         return back()->with('success', __('Unlinked.'))->withInput(['tab' => 'renewal']);
+    }
+
+    /**
+     * A one-off correction to a member's account (refund, bank fee, write-off)
+     * that doesn't come from a payment — see MemberAccountEntry.
+     */
+    public function addAccountEntry(AddMemberAccountEntryRequest $request, User $user): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('bureau_master'), 403);
+
+        MemberAccountEntry::create([
+            'user_id' => $user->id,
+            'amount' => round((float) $request->input('amount'), 2),
+            'reason' => $request->input('reason'),
+            'created_by' => $request->user()->id,
+        ]);
+
+        return back()->with('success', __('Account updated.'))->withInput(['tab' => 'renewal']);
     }
 
     /**

@@ -39,7 +39,7 @@
                 <tbody>
                 @forelse($rows as $row)
                     @php
-                        $u = $row['user']; $p = $row['proposal'];
+                        $u = $row['user']; $p = $row['proposal']; $balance = $row['balance'];
                         $rowClass = match(true) {
                             $row['hasUnconfirmedMatch'] => 'table-info',
                             $p['source'] === 'committed' => 'table-warning',
@@ -59,6 +59,9 @@
                                 @else {{ __('Same options as last season') }} @endif
                                 @if($p['insurance']) · {{ $p['insurance'] }} @endif
                             </div>
+                            @if($balance > 0.005)
+                                <div class="small text-success">{{ __('€:amount credit available', ['amount' => number_format($balance, 2)]) }}</div>
+                            @endif
                         </td>
                         <td style="min-width:20rem">
                             <div class="d-flex gap-2 flex-wrap" data-renewal-actions>
@@ -81,6 +84,12 @@
                                     <input type="text" maxlength="255" class="form-control form-control-sm" style="width:12rem" data-renewal-note placeholder="{{ __('Note (optional)') }}" aria-label="{{ __('Note') }}">
                                     <button type="button" class="btn btn-sm btn-outline-success" data-renewal-override>{{ __('Mark as paid') }}</button>
                                 </div>
+                                @if($balance > 0.005)
+                                    <div class="form-check form-check-sm mt-1">
+                                        <input type="checkbox" class="form-check-input" id="apply-credit-{{ $u->id }}" data-renewal-apply-credit data-renewal-credit-balance="{{ number_format($balance, 2, '.', '') }}" data-renewal-expected="{{ number_format($p['amount'], 2, '.', '') }}">
+                                        <label class="form-check-label small text-muted" for="apply-credit-{{ $u->id }}">{{ __('Apply their €:amount credit', ['amount' => number_format($balance, 2)]) }}</label>
+                                    </div>
+                                @endif
                             </details>
                             <div class="small mt-1" data-renewal-message role="status" aria-live="polite"></div>
                         </td>

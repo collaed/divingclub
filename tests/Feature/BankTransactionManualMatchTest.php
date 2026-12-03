@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\BankTransaction;
+use App\Models\MemberAccountEntry;
 use App\Models\PaymentExpected;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -96,6 +97,37 @@ class BankTransactionManualMatchTest extends TestCase
         $this->actingAs($bureau)->post(route('admin.payments.transactions.match', $tx), ['payment_id' => $otherPe->id]);
 
         $this->assertSame($pe->id, $tx->fresh()->matched_payment_id);
+    }
+
+    public function test_confirming_a_match_above_the_due_amount_credits_the_member_the_excess(): void
+    {
+        $bureau = $this->createBureauUser();
+        $member = $this->createMemberUser();
+        $pe = $this->pendingDue($member, 239.50);
+        $tx = BankTransaction::create([
+            'transaction_date' => now(), 'amount' => 249.50, 'communication' => 'x',
+            'matched_payment_id' => $pe->id, 'status' => 'suggested',
+        ]);
+
+        $this->actingAs($bureau)->post(route('admin.payments.confirm-match', $tx))->assertRedirect();
+
+        $this->assertSame('paid', $pe->fresh()->status);
+        $this->assertSame(10.0, MemberAccountEntry::balanceFor($member->id));
+    }
+
+    public function test_confirming_an_exact_match_credits_nothing(): void
+    {
+        $bureau = $this->createBureauUser();
+        $member = $this->createMemberUser();
+        $pe = $this->pendingDue($member, 100.0);
+        $tx = BankTransaction::create([
+            'transaction_date' => now(), 'amount' => 100.0, 'communication' => 'x',
+            'matched_payment_id' => $pe->id, 'status' => 'suggested',
+        ]);
+
+        $this->actingAs($bureau)->post(route('admin.payments.confirm-match', $tx))->assertRedirect();
+
+        $this->assertSame(0.0, MemberAccountEntry::balanceFor($member->id));
     }
 
     public function test_non_bureau_viewer_cannot_reach_the_detail_page(): void

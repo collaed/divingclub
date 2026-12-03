@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\BankTransaction;
 use App\Models\Federation;
+use App\Models\MemberAccountEntry;
 use App\Models\MemberDetail;
 use App\Models\MembershipFeeComponent;
 use App\Models\MemberStatus;
@@ -291,6 +292,57 @@ class MembershipRenewalTest extends TestCase
 
         $this->actingAs($this->admin)->postJson(route('admin.payments.renewals.override', $user), ['season_year' => '2027', 'method' => 'bitcoin'])->assertStatus(422);
         $this->assertNotContains('2027', $user->detail->fresh()->cotisation_years);
+    }
+
+    public function test_an_override_above_the_expected_amount_credits_the_member_the_excess(): void
+    {
+        $user = $this->member('externe'); // expects 190
+
+        $this->actingAs($this->admin)->postJson(route('admin.payments.renewals.override', $user), [
+            'season_year' => '2027', 'method' => 'transfer', 'amount' => 200,
+        ])->assertOk();
+
+        $this->assertSame(10.0, MemberAccountEntry::balanceFor($user->id));
+        $this->assertDatabaseHas('member_account_entries', ['user_id' => $user->id, 'amount' => 10.0]);
+    }
+
+    public function test_an_override_at_or_below_the_expected_amount_credits_nothing(): void
+    {
+        $user = $this->member('externe'); // expects 190
+
+        $this->actingAs($this->admin)->postJson(route('admin.payments.renewals.override', $user), [
+            'season_year' => '2027', 'method' => 'cash', 'amount' => 150,
+        ])->assertOk();
+
+        $this->assertSame(0.0, MemberAccountEntry::balanceFor($user->id));
+    }
+
+    public function test_applying_available_credit_on_override_reduces_what_was_received_and_consumes_the_balance(): void
+    {
+        $user = $this->member('externe'); // expects 190
+        MemberAccountEntry::create(['user_id' => $user->id, 'amount' => 10.0, 'reason' => 'Overpaid last season']);
+
+        $this->actingAs($this->admin)->postJson(route('admin.payments.renewals.override', $user), [
+            'season_year' => '2027', 'method' => 'cash', 'amount' => 180, 'apply_credit' => '1',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('payment_expected', [
+            'user_id' => $user->id, 'season_year' => '2027', 'status' => 'paid', 'amount_due' => 190, 'amount_paid' => 180,
+        ]);
+        $this->assertSame(0.0, MemberAccountEntry::balanceFor($user->id));
+    }
+
+    public function test_applying_credit_never_consumes_more_than_the_actual_shortfall(): void
+    {
+        $user = $this->member('externe'); // expects 190
+        MemberAccountEntry::create(['user_id' => $user->id, 'amount' => 50.0, 'reason' => 'Large existing credit']);
+
+        // Received only 5 less than expected — only 5 of the 50 credit should be consumed.
+        $this->actingAs($this->admin)->postJson(route('admin.payments.renewals.override', $user), [
+            'season_year' => '2027', 'method' => 'cash', 'amount' => 185, 'apply_credit' => '1',
+        ])->assertOk();
+
+        $this->assertSame(45.0, MemberAccountEntry::balanceFor($user->id));
     }
 
     public function test_the_insurance_queue_lists_paid_insurance_in_payment_order_and_hides_registered_ones(): void

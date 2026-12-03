@@ -490,7 +490,10 @@ class BankReconciliationService
             'bank_statement_date' => $tx->transaction_date,
         ]);
 
-        app(MembershipRenewalService::class)->recordSeasonPaid($payment->fresh());
+        $payment = $payment->fresh();
+        $renewals = app(MembershipRenewalService::class);
+        $renewals->recordSeasonPaid($payment);
+        $renewals->creditOverpayment($payment, "Overpaid {$payment->season_year} dues (bank transaction #{$tx->id})");
 
         $tx->update(['status' => 'confirmed', 'confirmed_by' => auth()->id()]);
 

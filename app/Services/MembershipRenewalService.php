@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Federation;
+use App\Models\MemberAccountEntry;
 use App\Models\MemberLicence;
 use App\Models\MembershipFeeComponent;
 use App\Models\MemberStatus;
@@ -200,8 +201,34 @@ class MembershipRenewalService
             ]
         );
         $this->recordSeasonPaid($payment);
+        $this->creditOverpayment($payment, "Overpaid {$year} dues (recorded manually".($method ? ", {$method}" : '').')');
 
         return $payment;
+    }
+
+    /**
+     * A member who paid more than this specific due now effectively has
+     * that excess sitting with the club — recorded here rather than silently
+     * absorbed into amount_paid with nothing to show for it. The balance is
+     * always derived from these entries (MemberAccountEntry::balanceFor()),
+     * never a cached running total, so it can't quietly drift the way the
+     * Keran Chaussard / Luc Masson mismatch did (one member's bank transfer
+     * confirmed against a different member's due, with no trace of the real
+     * amount left behind).
+     */
+    public function creditOverpayment(PaymentExpected $payment, string $reason): void
+    {
+        $excess = round((float) $payment->amount_paid - (float) $payment->amount_due, 2);
+        if ($excess <= 0.0) {
+            return;
+        }
+
+        MemberAccountEntry::create([
+            'user_id' => $payment->user_id,
+            'amount' => $excess,
+            'reason' => $reason,
+            'payment_expected_id' => $payment->id,
+        ]);
     }
 
     /** Add the season's label to the member when a membership payment is fully paid. */
