@@ -22,12 +22,7 @@
             <div class="card-body">
                 <div class="mb-3">
                     <label class="form-label">{{ __('Document (PDF from the library)') }}</label>
-                    <select name="library_file_id" class="form-select" required>
-                        <option value="">{{ __('— choose —') }}</option>
-                        @foreach($files as $f)
-                            <option value="{{ $f->id }}" @selected(old('library_file_id') == $f->id)>{{ $f->original_name }}{{ $f->folder ? ' · '.$f->folder : '' }}</option>
-                        @endforeach
-                    </select>
+                    <x-library-file-select name="library_file_id" :files="$files" :value="old('library_file_id')" required />
                     @if($files->isEmpty())<div class="form-text text-danger">{{ __('No PDF in the library yet — upload one first.') }}</div>@endif
                 </div>
                 <div class="mb-3">

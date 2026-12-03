@@ -574,18 +574,19 @@
     </script>
     <script>
     (function(){
-        // The member-select component's type-to-search input has no known
-        // id until the browser fills it in from the datalist — sync the
-        // paired hidden input (the actual form value) whenever that happens.
-        // Matched loosely (trimmed, case/diacritic-insensitive) since the
-        // browser's own datalist suggestions are themselves a loose
-        // substring match — an exact match here would silently leave the
-        // hidden id empty for a suggestion the user clearly picked.
+        // Shared by every type-to-search combo built on a text input +
+        // <datalist> (member-select, library-file-select, …): that input has
+        // no known id until the browser fills it in from a suggestion — sync
+        // the paired hidden input (the actual form value) whenever that
+        // happens. Matched loosely (trimmed, case/diacritic-insensitive)
+        // since the browser's own datalist suggestions are themselves a
+        // loose substring match — an exact match here would silently leave
+        // the hidden id empty for a suggestion the user clearly picked.
         function normalize(s) {
             return s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
         }
         function sync(input) {
-            var hidden = document.getElementById(input.dataset.memberSelectInput);
+            var hidden = document.getElementById(input.dataset.datalistSelectInput);
             var list = document.getElementById(input.getAttribute('list'));
             if (!hidden || !list) return;
             var needle = normalize(input.value);
@@ -593,11 +594,11 @@
             hidden.value = opt ? opt.dataset.id : '';
         }
         document.addEventListener('input', function(e){
-            var input = e.target.closest('[data-member-select-input]');
+            var input = e.target.closest('[data-datalist-select-input]');
             if (input) sync(input);
         });
         document.addEventListener('blur', function(e){
-            var input = e.target.closest && e.target.closest('[data-member-select-input]');
+            var input = e.target.closest && e.target.closest('[data-datalist-select-input]');
             if (input) sync(input);
         }, true);
     })();
