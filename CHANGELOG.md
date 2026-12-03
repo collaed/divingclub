@@ -5,6 +5,26 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-03 — prod at 2db288e
+
+### Changed
+- Outgoing mail now prefers Mailjet over Resend when load-balancing
+  across providers (previously the reverse) — Mailjet needs no API key
+  or domain verification, so it can't fail the way an API provider can.
+
+### Fixed
+- Tracked-document emails, and Laravel's password-reset/email-verification
+  emails, now render in each recipient's own preferred language —
+  translations were missing for 13 of our 15 languages, so anyone not
+  set to French or English silently got raw English wording regardless
+  of their own setting.
+- The `/documents` folder browser's sidebar tree now reveals a folder's
+  own subfolders as soon as you open it, instead of only showing
+  ancestors above the folder you're actually viewing.
+- The payment checklist's Medical cert column can now be sorted by the
+  certificate's actual date, not by its status label ("Compliant",
+  "Expires in 5d"...).
+
 ## 2026-12-03 — prod at b6f50ef
 
 ### New
