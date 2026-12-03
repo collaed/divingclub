@@ -121,4 +121,33 @@ class InstallWizardTest extends TestCase
         // The seeded placeholder must not survive as a second, predictable-password account.
         $this->assertSame(0, User::where('primary_email', 'admin@divingclub.eu')->count());
     }
+
+    /**
+     * EnsureInstalled lets every /install* request through unconditionally,
+     * so index()'s own "already installed" redirect is not a real gate on
+     * this POST action — a direct POST (no form, no browser) reaches run()
+     * regardless. Without its own check, this would rewrite the live .env's
+     * database connection and plant a bureau_master account under the
+     * caller's own email/password on an already-installed app.
+     */
+    public function test_run_refuses_on_an_already_installed_app_even_without_visiting_the_wizard_page_first(): void
+    {
+        $role = Role::firstOrCreate(['slug' => 'bureau_master'], ['name' => 'Bureau Master']);
+        $existingAdmin = User::create([
+            'username' => 'real-admin', 'primary_email' => 'real-admin@example.com',
+            'password' => Hash::make('whatever-the-real-password-is'), 'role_id' => $role->id,
+            'status_id' => null, 'email_verified_at' => now(),
+        ]);
+        $envBefore = file_get_contents($this->envPath);
+
+        $this->post(route('install.run'), $this->payload([
+            'admin_email' => 'attacker@evil.example',
+            'admin_password' => 'attackercontrolled',
+        ]))->assertForbidden();
+
+        $this->assertFileDoesNotExist(storage_path('installed.lock'));
+        $this->assertSame($envBefore, file_get_contents($this->envPath));
+        $this->assertSame(0, User::where('primary_email', 'attacker@evil.example')->count());
+        $this->assertTrue(Hash::check('whatever-the-real-password-is', $existingAdmin->fresh()->password));
+    }
 }
