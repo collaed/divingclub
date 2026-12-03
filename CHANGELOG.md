@@ -5,6 +5,14 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-03 — prod at 474e0ee
+
+### New
+- The membership renewals page now colour-codes each outstanding member:
+  blue when a bank payment matched their dues but hasn't been confirmed
+  yet, yellow when they've committed to an amount but nothing's been
+  received, red when there's neither a commitment nor a matching payment.
+
 ## 2026-12-03 — prod at 2db288e
 
 ### Changed
