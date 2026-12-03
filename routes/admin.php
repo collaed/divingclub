@@ -294,6 +294,8 @@ Route::middleware('role:bureau_master')->group(function (): void {
     // member from their own profile screen is still raw ledger data underneath.
     Route::post('/members/{user}/cotisation/{transaction}', [ProfileController::class, 'linkCotisation'])->name('profile.cotisation.link');
     Route::delete('/members/{user}/cotisation/{transaction}', [ProfileController::class, 'unlinkCotisation'])->name('profile.cotisation.unlink');
+
+    Route::post('/members/{user}/account-entries', [ProfileController::class, 'addAccountEntry'])->name('profile.account.add');
 });
 
 // Document Intake — shared upload point for licence scans and bank

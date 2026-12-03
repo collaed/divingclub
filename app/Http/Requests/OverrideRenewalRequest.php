@@ -22,6 +22,7 @@ class OverrideRenewalRequest extends FormRequest
             'method' => 'required|in:cash,transfer,other',
             'amount' => 'nullable|numeric|min:0',
             'note' => 'nullable|string|max:255',
+            'apply_credit' => 'nullable|boolean',
         ];
     }
 }

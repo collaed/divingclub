@@ -90,10 +90,12 @@
             }
         } else if (e.target.closest('[data-renewal-override]')) {
             const amount = row.querySelector('[data-renewal-override-amount]').value;
+            const applyCredit = row.querySelector('[data-renewal-apply-credit]');
             send(row, {
                 method: row.querySelector('[data-renewal-method]').value,
                 note: row.querySelector('[data-renewal-note]').value,
                 ...(amount !== '' ? { amount } : {}),
+                ...(applyCredit?.checked ? { apply_credit: '1' } : {}),
             }, 'override');
         } else if (e.target.closest('[data-renewal-open-override]')) {
             row.querySelector('[data-renewal-override-box]').open = true;
@@ -102,6 +104,17 @@
         } else if (e.target.closest('[data-renewal-pick]')) {
             send(row, { amount: typedAmount(row), insurance: e.target.closest('[data-renewal-pick]').dataset.renewalPick });
         }
+    });
+
+    document.addEventListener('change', (e) => {
+        if (!e.target.matches('[data-renewal-apply-credit]')) {
+            return;
+        }
+        const row = e.target.closest('[data-renewal-row]');
+        const amountInput = row.querySelector('[data-renewal-override-amount]');
+        const expected = parseFloat(e.target.dataset.renewalExpected);
+        const credit = parseFloat(e.target.dataset.renewalCreditBalance);
+        amountInput.value = e.target.checked ? Math.max(0, expected - credit).toFixed(2) : '';
     });
 
     document.addEventListener('keydown', (e) => {

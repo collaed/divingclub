@@ -9,6 +9,7 @@ use App\Http\Requests\ClearLicencePendingRequest;
 use App\Http\Requests\OverrideRenewalRequest;
 use App\Http\Requests\ReceiveRenewalRequest;
 use App\Models\BankTransaction;
+use App\Models\MemberAccountEntry;
 use App\Models\MemberLicence;
 use App\Models\MembershipFeeComponent;
 use App\Models\PaymentExpected;
@@ -37,6 +38,7 @@ class RenewalController extends Controller
             'proposal' => $this->renewals->proposal($u, $year),
             'lastPaid' => collect($u->detail?->cotisation_years ?? [])->map(fn ($y): string => (string) $y)->sort()->last(),
             'hasUnconfirmedMatch' => $unconfirmedUserIds->contains($u->id),
+            'balance' => MemberAccountEntry::balanceFor($u->id),
         ]);
 
         return view('admin.payments.renewals', [
@@ -165,12 +167,42 @@ class RenewalController extends Controller
         $proposal = $this->renewals->proposal($user, $year);
         $received = $request->filled('amount') ? round((float) $request->input('amount'), 2) : $proposal['amount'];
 
-        $this->renewals->markPaidManually(
+        $payment = $this->renewals->markPaidManually(
             $user, $year, $received, $proposal['amount'], $proposal['components'],
             (string) $request->input('method'), $request->input('note'),
         );
 
+        if ($request->boolean('apply_credit')) {
+            $this->applyAvailableCredit($user, $payment, $year, $proposal['amount'] - $received);
+        }
+
         return $this->paid($received);
+    }
+
+    /**
+     * Never trusts a client-submitted credit amount — re-derives both the
+     * shortfall this payment actually left (expected minus what was really
+     * received) and the member's current balance server-side, and applies
+     * whichever is smaller.
+     */
+    private function applyAvailableCredit(User $user, PaymentExpected $payment, string $year, float $shortfall): void
+    {
+        $shortfall = round($shortfall, 2);
+        if ($shortfall <= 0.0) {
+            return;
+        }
+
+        $applied = min(MemberAccountEntry::balanceFor($user->id), $shortfall);
+        if ($applied <= 0.0) {
+            return;
+        }
+
+        MemberAccountEntry::create([
+            'user_id' => $user->id,
+            'amount' => -$applied,
+            'reason' => "Credit applied to {$year} dues",
+            'payment_expected_id' => $payment->id,
+        ]);
     }
 
     /**

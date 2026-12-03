@@ -201,6 +201,8 @@
 @if($viewer->isBureau())
 <hr class="my-4">
 @include('profile.partials.member-transactions')
+<hr class="my-4">
+@include('profile.partials.member-account')
 @endif
 
 @if($viewer->hasRole('bureau_master'))
