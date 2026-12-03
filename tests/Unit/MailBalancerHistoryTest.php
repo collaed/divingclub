@@ -103,7 +103,7 @@ class MailBalancerHistoryTest extends TestCase
             MailBalancer::recordSend($provider);
         }
 
-        $this->assertSame(['resend_primary', 'resend_secondary', 'mailjet', 'brevo'], $picks);
+        $this->assertSame(['mailjet', 'resend_primary', 'resend_secondary', 'brevo'], $picks);
     }
 
     public function test_round_robin_skips_a_provider_that_hits_its_daily_limit_mid_rotation(): void
@@ -118,7 +118,7 @@ class MailBalancerHistoryTest extends TestCase
         }
 
         // resend_secondary is exhausted throughout, so it never appears.
-        $this->assertSame(['resend_primary', 'mailjet', 'brevo', 'resend_primary'], $picks);
+        $this->assertSame(['mailjet', 'resend_primary', 'brevo', 'mailjet'], $picks);
     }
 
     public function test_next_provider_skips_a_provider_with_no_credentials_configured(): void
@@ -146,7 +146,7 @@ class MailBalancerHistoryTest extends TestCase
         MailSendStat::create(['date' => today(), 'provider' => 'resend_primary', 'count' => 5]);
         Cache::flush();
 
-        $this->assertSame('resend_secondary', MailBalancer::nextProvider());
+        $this->assertSame('mailjet', MailBalancer::nextProvider());
     }
 
     public function test_resend_secondary_gets_its_own_mailer_name_not_a_swapped_key(): void
@@ -154,6 +154,7 @@ class MailBalancerHistoryTest extends TestCase
         config(['mail.default' => 'log']);
 
         MailSendStat::create(['date' => today(), 'provider' => 'resend_primary', 'count' => 98]);
+        MailSendStat::create(['date' => today(), 'provider' => 'mailjet', 'count' => 200]);
         $this->assertSame('resend_secondary', MailBalancer::nextProvider());
 
         MailBalancer::configureForNext();
