@@ -22,7 +22,7 @@
                         <th>{{ __('Paid on') }}</th>
                         <th>{{ __('Member') }}</th>
                         <th class="text-end">{{ __('Amount') }}</th>
-                        <th>{{ __('Medical cert') }}</th>
+                        <th data-sort-col>{{ __('Medical cert') }}</th>
                         <th>{{ __('Licence renewal') }}</th>
                         <th>{{ __('Insurance') }}</th>
                     </tr>
@@ -37,7 +37,7 @@
                         </td>
                         <td><a href="{{ route('admin.profile.show', $u) }}">{{ $u->detail?->last_name }} {{ $u->detail?->first_name }}</a></td>
                         <td class="text-end">€{{ number_format((float) $p->amount_paid, 2) }}</td>
-                        <td>
+                        <td data-sort-value="{{ $cert['cert']?->date_established?->timestamp ?? 0 }}">
                             <span class="badge bg-{{ $cert['badge'] }}">{{ __($cert['label']) }}</span>
                             @if($cert['cert'])
                                 <div class="small text-muted">

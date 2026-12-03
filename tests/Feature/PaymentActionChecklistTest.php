@@ -12,6 +12,7 @@ use App\Models\Season;
 use App\Models\User;
 use Database\Seeders\Fee2027Seeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\Feature\Concerns\SeedsRoles;
 use Tests\TestCase;
 
@@ -86,6 +87,32 @@ class PaymentActionChecklistTest extends TestCase
         $response->assertSee('02/11/2026');
         $response->assertDontSee('15/06/2027');
         $response->assertSee(route('profile.document.download', ['document' => $cert, 'as' => 'Lambert_Marie_'.$user->id]), false);
+    }
+
+    /**
+     * The Medical cert column's badge text ("Compliant", "Expires in 5d",
+     * "No Certificate"…) doesn't sort into anything meaningful — clicking
+     * the header must order rows by the certificate's actual exam date
+     * instead (see resources/js/table-utils.js: data-sort-value wins over
+     * the cell's text).
+     */
+    public function test_the_medical_cert_column_sorts_by_the_certificates_date_not_its_status_label(): void
+    {
+        $user = $this->member('Lambert');
+        $this->paidMembership($user, []);
+        Document::create([
+            'user_id' => $user->id, 'category' => 'medical', 'is_current' => true,
+            'date_established' => '2026-11-02', 'expiry_date' => '2027-06-15', 'file_path' => 'documents/current.pdf',
+            'original_filename' => 'scan.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 1,
+        ]);
+        $noCertUser = $this->member('Dupont');
+        $this->paidMembership($noCertUser, []);
+
+        $response = $this->actingAs($this->admin)->get(route('admin.payments.checklist', ['season_year' => '2027', 'all' => 1]))->assertOk();
+
+        $response->assertSee('data-sort-value="'.Carbon::parse('2026-11-02')->timestamp.'"', false);
+        // No certificate on file sorts to the very start (0), not past every real date.
+        $response->assertSee('data-sort-value="0"', false);
     }
 
     public function test_a_fully_resolved_member_is_hidden_by_default_but_shown_with_the_all_toggle(): void
