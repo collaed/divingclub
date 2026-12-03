@@ -18,9 +18,10 @@ use Symfony\Component\HttpFoundation\Response;
  * GET page views to `page_visits` so bureau_master can reconstruct what a
  * member actually did when they report a problem. Separately, when
  * `tracking.menu_usage_stats` is enabled, it also increments a per-route
- * daily counter (`MenuUsageDailyStat`) so usage of each bureau menu item can
- * be compared over weeks/months, long after the page_visits rows it mirrors
- * have been pruned.
+ * daily counter (`MenuUsageDailyStat`) so usage of any menu item — bureau,
+ * member, or public — can be compared over weeks/months, long after the
+ * page_visits rows it mirrors have been pruned. Unlike the other two, this
+ * counter also runs for guests, since some menu entries are public.
  *
  * The work runs in terminate() so it never adds latency to the response.
  */
@@ -46,31 +47,30 @@ class TrackActivity
 
     public function terminate(Request $request, Response $response): void
     {
-        $user = $request->user();
-        if (! $user instanceof User) {
-            return;
-        }
-
         // While an admin impersonates a member, requests run as that member —
         // don't attribute their activity to the impersonated user.
         if ($request->hasSession() && $request->session()->has('impersonating')) {
             return;
         }
 
+        $user = $request->user();
+
         // Tracking must never turn a served request into an error. This runs in
         // terminate(), but an uncaught throw here still surfaces as a 500 under
         // php-fpm — and there is a ~10s window during a code-before-migration
         // deploy where last_seen_at / page_visits do not exist yet.
-        try {
-            $this->touchLastSeen($user);
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        if ($user instanceof User) {
+            try {
+                $this->touchLastSeen($user);
+            } catch (\Throwable $e) {
+                report($e);
+            }
 
-        try {
-            $this->recordVisit($request, $response, $user);
-        } catch (\Throwable $e) {
-            report($e);
+            try {
+                $this->recordVisit($request, $response, $user);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         try {

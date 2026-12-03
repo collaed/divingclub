@@ -121,6 +121,35 @@ class MenuItem extends Model
         return true;
     }
 
+    /**
+     * Coarse audience bucket for the Menu Usage report ('public' < 'member' <
+     * 'bureau'), used to colour-code rows there. A dropdown restricts its
+     * children even when a child's own flags look open (the live nav skips
+     * a dropdown's children entirely once the dropdown itself is hidden —
+     * see resources/views/components/_nav_dynamic.blade.php), so the result
+     * is the more restrictive of this item's own tier and its parent's.
+     */
+    public function audience(): string
+    {
+        $ownTier = self::audienceTier($this->auth_required, $this->roles);
+        $parentTier = $this->parent ? self::audienceTier($this->parent->auth_required, $this->parent->roles) : 'public';
+
+        $rank = ['public' => 0, 'member' => 1, 'bureau' => 2];
+
+        return $rank[$ownTier] >= $rank[$parentTier] ? $ownTier : $parentTier;
+    }
+
+    /** @param  array<int, string>|null  $roles */
+    private static function audienceTier(?bool $authRequired, ?array $roles): string
+    {
+        $bureauRoles = ['instructor', 'bureau_master', 'bureau_finance', 'bureau_technical'];
+        if ($roles && array_intersect($roles, $bureauRoles)) {
+            return 'bureau';
+        }
+
+        return $authRequired === true ? 'member' : 'public';
+    }
+
     public function isCurrent(): bool
     {
         if ($this->type === 'dropdown') {

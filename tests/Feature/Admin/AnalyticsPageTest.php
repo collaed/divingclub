@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Article;
+use App\Models\MenuItem;
 use App\Models\MenuUsageDailyStat;
 use App\Models\TrafficDailyStat;
 use App\Models\TrafficIpUriStat;
@@ -129,6 +131,45 @@ class AnalyticsPageTest extends TestCase
             ->assertSee(__('Partners'))
             ->assertSee(__('Members'))
             ->assertSeeInOrder([__('Partners'), __('Members')]);
+    }
+
+    public function test_menu_usage_includes_member_and_public_nav_items_colour_coded_by_audience(): void
+    {
+        $about = MenuItem::create(['type' => 'dropdown', 'label' => 'About', 'auth_required' => null]);
+        $dues = MenuItem::create(['parent_id' => $about->id, 'type' => 'link', 'label' => 'Membership Fees', 'link_type' => 'route', 'target' => 'dues.show']);
+
+        $calendar = MenuItem::create(['type' => 'dropdown', 'label' => 'Calendar', 'auth_required' => true]);
+        $events = MenuItem::create(['parent_id' => $calendar->id, 'type' => 'link', 'label' => 'Events', 'link_type' => 'route', 'target' => 'events.index']);
+        $availability = MenuItem::create(['parent_id' => $calendar->id, 'type' => 'link', 'label' => 'Instructor Availability', 'link_type' => 'route', 'target' => 'availability.index', 'roles' => ['instructor']]);
+
+        MenuUsageDailyStat::create(['date' => today(), 'route_name' => 'dues.show', 'hits' => 3]);
+        MenuUsageDailyStat::create(['date' => today(), 'route_name' => 'events.index', 'hits' => 9]);
+        MenuUsageDailyStat::create(['date' => today(), 'route_name' => 'availability.index', 'hits' => 2]);
+
+        $response = $this->actingAs($this->createBureauUser())->get(route('admin.analytics.menu-usage'));
+
+        $response->assertOk()
+            ->assertSee(__('Membership Fees'))
+            ->assertSee(__('Events'))
+            ->assertSee(__('Instructor Availability'))
+            ->assertSee('table-light', false)   // public
+            ->assertSee('table-info', false)    // member
+            ->assertSee('table-primary', false); // bureau (both the sidebar catalog and this role-gated nav item)
+    }
+
+    public function test_menu_usage_lists_article_and_url_links_as_not_tracked(): void
+    {
+        $article = Article::factory()->create(['title' => 'Our Values']);
+        $about = MenuItem::create(['type' => 'dropdown', 'label' => 'About']);
+        MenuItem::create(['parent_id' => $about->id, 'type' => 'link', 'link_type' => 'article', 'article_id' => $article->id]);
+        MenuItem::create(['parent_id' => $about->id, 'type' => 'link', 'label' => 'Horizon', 'link_type' => 'url', 'target' => '/horizon']);
+
+        $response = $this->actingAs($this->createBureauUser())->get(route('admin.analytics.menu-usage'));
+
+        $response->assertOk()
+            ->assertSee(__('Our Values'))
+            ->assertSee(__('Horizon'))
+            ->assertSee(__('Not tracked'));
     }
 
     public function test_menu_usage_requires_the_permission_too(): void
