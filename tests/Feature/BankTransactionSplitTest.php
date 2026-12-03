@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\BankTransaction;
+use App\Models\MemberDetail;
+use App\Models\MemberStatus;
+use App\Models\PaymentExpected;
+use App\Models\Season;
+use App\Models\User;
+use Database\Seeders\Fee2027Seeder;
+use Database\Seeders\MemberStatusSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Concerns\SeedsRoles;
+use Tests\TestCase;
+
+/**
+ * The manual counterpart to the family lump-payment backfill (see
+ * FamilyPaymentBackfillTest) — for a transaction covering several people who
+ * aren't a registered family_id group, or whose combined fees the auto
+ * fee-combination search didn't land on. The bureau picks who and types each
+ * share by hand; nothing here is auto-computed.
+ */
+class BankTransactionSplitTest extends TestCase
+{
+    use RefreshDatabase;
+    use SeedsRoles;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+        $this->seed(MemberStatusSeeder::class);
+        Season::factory()->create(['year' => '2027', 'start_date' => '2026-09-01', 'fee_taper_tiers' => null]);
+        $this->seed(Fee2027Seeder::class);
+    }
+
+    private function member(string $last): User
+    {
+        $status = MemberStatus::where('slug', 'externe')->firstOrFail();
+        $user = User::factory()->create(['status_id' => $status->id]);
+        MemberDetail::create(['user_id' => $user->id, 'first_name' => 'Test', 'last_name' => $last]);
+
+        return $user->fresh('detail');
+    }
+
+    public function test_splitting_across_three_unrelated_members_creates_one_paid_row_each(): void
+    {
+        $bureau = $this->createBureauUser();
+        $a = $this->member('Alpha');
+        $b = $this->member('Beta');
+        $c = $this->member('Gamma');
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 300.00, 'communication' => 'lump sum', 'status' => 'unmatched']);
+
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.split', $tx), [
+            'user_ids' => [$a->id, $b->id, $c->id],
+            'amounts' => [100, 100, 100],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $tx->refresh();
+        $this->assertSame('confirmed', $tx->status);
+        $this->assertNotNull($tx->matched_payment_id);
+
+        foreach ([$a, $b, $c] as $member) {
+            $payment = PaymentExpected::where('user_id', $member->id)->first();
+            $this->assertSame('paid', $payment?->status);
+            $this->assertEqualsWithDelta(100.0, (float) $payment->amount_paid, 0.001);
+            $this->assertContains('2027', $member->fresh()->detail->cotisation_years ?? []);
+        }
+    }
+
+    public function test_shares_that_dont_add_up_to_the_transaction_amount_are_refused(): void
+    {
+        $bureau = $this->createBureauUser();
+        $a = $this->member('Alpha');
+        $b = $this->member('Beta');
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 300.00, 'communication' => 'x', 'status' => 'unmatched']);
+
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.split', $tx), [
+            'user_ids' => [$a->id, $b->id],
+            'amounts' => [100, 100],
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertSame('unmatched', $tx->refresh()->status);
+        $this->assertSame(0, PaymentExpected::count());
+    }
+
+    public function test_a_confirmed_transaction_cannot_be_split(): void
+    {
+        $bureau = $this->createBureauUser();
+        $a = $this->member('Alpha');
+        $b = $this->member('Beta');
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 200.00, 'communication' => 'x', 'status' => 'confirmed']);
+
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.split', $tx), [
+            'user_ids' => [$a->id, $b->id],
+            'amounts' => [100, 100],
+        ])->assertForbidden();
+    }
+
+    public function test_non_bureau_user_cannot_split_a_transaction(): void
+    {
+        $member = $this->createMemberUser();
+        $a = $this->member('Alpha');
+        $b = $this->member('Beta');
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 200.00, 'communication' => 'x', 'status' => 'unmatched']);
+
+        $this->actingAs($member)->post(route('admin.payments.transactions.split', $tx), [
+            'user_ids' => [$a->id, $b->id],
+            'amounts' => [100, 100],
+        ])->assertForbidden();
+    }
+}
