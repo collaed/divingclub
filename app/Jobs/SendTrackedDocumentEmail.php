@@ -25,6 +25,12 @@ class SendTrackedDocumentEmail implements ShouldQueue
             return;
         }
 
+        // A queue worker is a long-lived process shared across jobs for
+        // different recipients — the locale set here must not leak into
+        // whichever job runs next, so it's always restored before returning.
+        $previousLocale = app()->getLocale();
+        app()->setLocale($this->recipientLocale($recipient));
+
         try {
             $url = route('tracked-doc.open', $recipient->token);
             $html = view('emails.tracked-document', [
@@ -38,7 +44,22 @@ class SendTrackedDocumentEmail implements ShouldQueue
         } catch (Throwable $e) {
             $recipient->update(['send_error' => mb_substr($e->getMessage(), 0, 250)]);
             report($e);
+        } finally {
+            app()->setLocale($previousLocale);
         }
+    }
+
+    /**
+     * The boilerplate wording around the custom message (button label,
+     * "this link is personal to you" note) follows the recipient's own
+     * profile language — same field outgoing newsletters and the password
+     * reset email already use — rather than whatever locale the queue
+     * worker happened to be in. A non-member recipient (no user account)
+     * falls back to the club's primary language.
+     */
+    private function recipientLocale(DocumentDispatchRecipient $recipient): string
+    {
+        return $recipient->user?->preferredLocale() ?? 'fr';
     }
 
     /**

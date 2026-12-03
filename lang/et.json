@@ -1236,5 +1236,12 @@
     "Boat Registration": "Paadi registreerimisnumber",
     "Shown on the fiche de sécurité.": "Kuvatakse fiche de sécurité dokumendil.",
     "e.g. Sunny, light wind…": "nt päikseline, kerge tuul…",
-    "Auto-detect (Supervised/Autonomous)": "Automaattuvastus (Juhendatud/Iseseisev)"
+    "Auto-detect (Supervised/Autonomous)": "Automaattuvastus (Juhendatud/Iseseisev)",
+    "Reset Password Notification": "Parooli lähtestamise teavitus",
+    "You are receiving this email because we received a password reset request for your account.": "Saate selle e-kirja, kuna saime päringu teie konto parooli lähtestamiseks.",
+    "This password reset link will expire in :count minutes.": "Parooli lähtestamise link kehtib veel :count minutit.",
+    "If you did not request a password reset, no further action is required.": "Kui te ei taotlenud parooli lähtestamist, ei ole täiendavaid toiminguid vaja.",
+    "Verify Email Address": "Kinnita e-posti aadress",
+    "Please click the button below to verify your email address.": "Palun klõpsake allolevat nuppu, et kinnitada oma e-posti aadress.",
+    "If you did not create an account, no further action is required.": "Kui te ei loonud kontot, ei ole täiendavaid toiminguid vaja."
 }

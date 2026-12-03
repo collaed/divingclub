@@ -12,6 +12,7 @@ use App\Models\ThemeSetting;
 use App\Models\User;
 use App\Models\UserEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Feature\Concerns\SeedsRoles;
 use Tests\TestCase;
@@ -98,5 +99,94 @@ class SendTrackedDocumentEmailAddressesTest extends TestCase
         $method->setAccessible(true);
 
         $this->assertSame(['overridden@clubcep.eu', 'Overridden Name'], $method->invoke($job));
+    }
+
+    /**
+     * The boilerplate email wording (button label, "personal link" note)
+     * must follow the recipient's own profile language, same field
+     * outgoing newsletters and the password reset email already key off —
+     * not whatever locale the queue worker happened to be in.
+     */
+    public function test_recipient_locale_follows_the_users_preferred_locale(): void
+    {
+        $user = User::create([
+            'username' => 'm'.uniqid(), 'primary_email' => 'primary@x.com',
+            'password' => 'Password1', 'role_id' => 2, 'status_id' => 1, 'email_verified_at' => now(),
+            'preferred_locale' => 'es',
+        ]);
+        $user->assignRole('member');
+
+        $file = LibraryFile::create([
+            'filename' => 'f.pdf', 'original_name' => 'F.pdf', 'path' => 'lib/f.pdf',
+            'mime_type' => 'application/pdf', 'size' => 10, 'visibility' => 'members',
+            'uploaded_by' => $user->id,
+        ]);
+        $dispatch = DocumentDispatch::create(['library_file_id' => $file->id, 'subject' => 'x', 'created_by' => null]);
+        $recipient = DocumentDispatchRecipient::create([
+            'dispatch_id' => $dispatch->id, 'user_id' => $user->id,
+            'email' => 'primary@x.com', 'token' => str_repeat('a', 40),
+        ])->load('user');
+
+        $job = new SendTrackedDocumentEmail($recipient->id);
+        $method = new \ReflectionMethod(SendTrackedDocumentEmail::class, 'recipientLocale');
+        $method->setAccessible(true);
+
+        $this->assertSame('es', $method->invoke($job, $recipient));
+    }
+
+    /** A non-member recipient (no user account at all) has no profile to read a language from. */
+    public function test_recipient_locale_falls_back_to_french_with_no_user_account(): void
+    {
+        $uploader = User::create([
+            'username' => 'm'.uniqid(), 'primary_email' => 'uploader@x.com',
+            'password' => 'Password1', 'role_id' => 2, 'status_id' => 1, 'email_verified_at' => now(),
+        ]);
+        $file = LibraryFile::create([
+            'filename' => 'f.pdf', 'original_name' => 'F.pdf', 'path' => 'lib/f.pdf',
+            'mime_type' => 'application/pdf', 'size' => 10, 'visibility' => 'members',
+            'uploaded_by' => $uploader->id,
+        ]);
+        $dispatch = DocumentDispatch::create(['library_file_id' => $file->id, 'subject' => 'x', 'created_by' => null]);
+        $recipient = DocumentDispatchRecipient::create([
+            'dispatch_id' => $dispatch->id, 'user_id' => null,
+            'email' => 'guest@x.com', 'token' => str_repeat('b', 40),
+        ]);
+
+        $job = new SendTrackedDocumentEmail($recipient->id);
+        $method = new \ReflectionMethod(SendTrackedDocumentEmail::class, 'recipientLocale');
+        $method->setAccessible(true);
+
+        $this->assertSame('fr', $method->invoke($job, $recipient));
+    }
+
+    /**
+     * The locale switch must not leak past this one job — a queue worker is
+     * a long-lived process shared with whatever recipient's job runs next.
+     */
+    public function test_handle_restores_the_apps_previous_locale_afterwards(): void
+    {
+        Mail::fake();
+        $user = User::create([
+            'username' => 'm'.uniqid(), 'primary_email' => 'primary@x.com',
+            'password' => 'Password1', 'role_id' => 2, 'status_id' => 1, 'email_verified_at' => now(),
+            'preferred_locale' => 'de',
+        ]);
+        $user->assignRole('member');
+        $file = LibraryFile::create([
+            'filename' => 'f.pdf', 'original_name' => 'F.pdf', 'path' => 'lib/f.pdf',
+            'mime_type' => 'application/pdf', 'size' => 10, 'visibility' => 'members',
+            'uploaded_by' => $user->id,
+        ]);
+        $dispatch = DocumentDispatch::create(['library_file_id' => $file->id, 'subject' => 'x', 'created_by' => null]);
+        $recipient = DocumentDispatchRecipient::create([
+            'dispatch_id' => $dispatch->id, 'user_id' => $user->id,
+            'email' => 'primary@x.com', 'token' => str_repeat('a', 40),
+        ]);
+
+        app()->setLocale('pt');
+        (new SendTrackedDocumentEmail($recipient->id))->handle();
+
+        $this->assertSame('pt', app()->getLocale());
+        $this->assertNotNull($recipient->fresh()->sent_at);
     }
 }
