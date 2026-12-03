@@ -444,6 +444,7 @@ Route::middleware(['auth', 'verified.email'])->group(function () {
         Route::get('/analytics/ip/{ip}', [AnalyticsController::class, 'ip'])->name('analytics.ip');
         Route::get('/analytics/referrer/{host}', [AnalyticsController::class, 'referrer'])->name('analytics.referrer');
         Route::get('/analytics/uri', [AnalyticsController::class, 'uri'])->name('analytics.uri');
+        Route::get('/analytics/menu-usage', [AnalyticsController::class, 'menuUsage'])->name('analytics.menu-usage');
     });
 
     // Club Partnerships — not open to the whole bureau yet, its own permission

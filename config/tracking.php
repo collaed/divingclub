@@ -33,6 +33,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Menu usage stats (/admin/analytics/menu-usage)
+    |--------------------------------------------------------------------------
+    |
+    | A daily hit counter per route name, incremented alongside page_visits
+    | by the same TrackActivity middleware but kept independently — it has
+    | no user/IP, so it can be retained far longer, long enough to compare
+    | week-over-week or month-over-month use of a given bureau menu item.
+    |
+    */
+
+    'menu_usage_stats' => (bool) env('TRACKING_MENU_USAGE_STATS', true),
+
+    'menu_usage_retention_days' => (int) env('TRACKING_MENU_USAGE_RETENTION_DAYS', 180),
+
+    /*
+    |--------------------------------------------------------------------------
     | Traffic log stats (/admin/analytics)
     |--------------------------------------------------------------------------
     |

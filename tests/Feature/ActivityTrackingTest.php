@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\MemberDetail;
+use App\Models\MenuUsageDailyStat;
 use App\Models\PageVisit;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -32,7 +33,7 @@ class ActivityTrackingTest extends TestCase
             SpatieRole::findOrCreate($r, 'web');
         }
 
-        Route::middleware('web')->get('/__track_ping', fn () => response('pong'));
+        Route::middleware('web')->get('/__track_ping', fn () => response('pong'))->name('__track_ping');
         Route::middleware('web')->post('/__track_post', fn () => response('posted'));
     }
 
@@ -113,15 +114,51 @@ class ActivityTrackingTest extends TestCase
 
     public function test_prune_command_deletes_only_rows_past_retention(): void
     {
-        config(['tracking.retention_days' => 3]);
+        config(['tracking.retention_days' => 3, 'tracking.menu_usage_retention_days' => 180]);
         $u = $this->user();
         $old = PageVisit::factory()->create(['user_id' => $u->id, 'created_at' => now()->subDays(5)]);
         $recent = PageVisit::factory()->create(['user_id' => $u->id, 'created_at' => now()->subDay()]);
+        $oldStat = MenuUsageDailyStat::create(['date' => today()->subDays(200), 'route_name' => 'admin.members.index', 'hits' => 3]);
+        $recentStat = MenuUsageDailyStat::create(['date' => today()->subDays(5), 'route_name' => 'admin.members.index', 'hits' => 2]);
 
         $this->artisan('tracking:prune')->assertSuccessful();
 
         $this->assertDatabaseMissing('page_visits', ['id' => $old->id]);
         $this->assertDatabaseHas('page_visits', ['id' => $recent->id]);
+        $this->assertDatabaseMissing('menu_usage_daily_stats', ['id' => $oldStat->id]);
+        $this->assertDatabaseHas('menu_usage_daily_stats', ['id' => $recentStat->id]);
+    }
+
+    public function test_menu_usage_counter_increments_on_an_authenticated_page_view(): void
+    {
+        config(['tracking.menu_usage_stats' => true]);
+        $u = $this->user();
+
+        $this->actingAs($u)->get('/__track_ping')->assertOk();
+        $this->actingAs($u)->get('/__track_ping')->assertOk();
+
+        $this->assertSame(2, MenuUsageDailyStat::where('date', today())->where('route_name', '__track_ping')->sole()->hits);
+    }
+
+    public function test_menu_usage_counter_is_not_recorded_when_disabled(): void
+    {
+        config(['tracking.menu_usage_stats' => false]);
+        $u = $this->user();
+
+        $this->actingAs($u)->get('/__track_ping')->assertOk();
+
+        $this->assertDatabaseCount('menu_usage_daily_stats', 0);
+    }
+
+    public function test_menu_usage_counter_is_independent_of_the_page_visits_toggle(): void
+    {
+        config(['tracking.page_visits' => false, 'tracking.menu_usage_stats' => true]);
+        $u = $this->user();
+
+        $this->actingAs($u)->get('/__track_ping')->assertOk();
+
+        $this->assertDatabaseCount('page_visits', 0);
+        $this->assertSame(1, MenuUsageDailyStat::where('route_name', '__track_ping')->sole()->hits);
     }
 
     public function test_bureau_master_sees_members_and_activity_tabs(): void

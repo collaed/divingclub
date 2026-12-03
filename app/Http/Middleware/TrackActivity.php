@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Models\MenuUsageDailyStat;
 use App\Models\PageVisit;
 use App\Models\User;
 use Closure;
@@ -15,7 +16,11 @@ use Symfony\Component\HttpFoundation\Response;
  * Keeps `users.last_seen_at` fresh (throttled) for every authenticated
  * request, and — when `tracking.page_visits` is enabled — logs authenticated
  * GET page views to `page_visits` so bureau_master can reconstruct what a
- * member actually did when they report a problem.
+ * member actually did when they report a problem. Separately, when
+ * `tracking.menu_usage_stats` is enabled, it also increments a per-route
+ * daily counter (`MenuUsageDailyStat`) so usage of each bureau menu item can
+ * be compared over weeks/months, long after the page_visits rows it mirrors
+ * have been pruned.
  *
  * The work runs in terminate() so it never adds latency to the response.
  */
@@ -67,6 +72,12 @@ class TrackActivity
         } catch (\Throwable $e) {
             report($e);
         }
+
+        try {
+            $this->recordMenuUsage($request, $response);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     private function touchLastSeen(User $user): void
@@ -81,16 +92,7 @@ class TrackActivity
 
     private function recordVisit(Request $request, Response $response, User $user): void
     {
-        if (! config('tracking.page_visits')) {
-            return;
-        }
-
-        if ($request->method() !== 'GET' || $request->ajax() || $request->pjax() || $request->wantsJson()) {
-            return;
-        }
-
-        $isHtml = str_contains((string) $response->headers->get('Content-Type'), 'text/html');
-        if (! $isHtml && $response->getStatusCode() < 400) {
+        if (! config('tracking.page_visits') || ! $this->isPageView($request, $response)) {
             return;
         }
 
@@ -109,5 +111,30 @@ class TrackActivity
             'status' => $response->getStatusCode(),
             'ip_address' => $request->ip(),
         ]);
+    }
+
+    private function recordMenuUsage(Request $request, Response $response): void
+    {
+        if (! config('tracking.menu_usage_stats') || ! $this->isPageView($request, $response)) {
+            return;
+        }
+
+        $routeName = $request->route()?->getName();
+        if ($routeName === null) {
+            return;
+        }
+
+        MenuUsageDailyStat::record($routeName);
+    }
+
+    private function isPageView(Request $request, Response $response): bool
+    {
+        if ($request->method() !== 'GET' || $request->ajax() || $request->pjax() || $request->wantsJson()) {
+            return false;
+        }
+
+        $isHtml = str_contains((string) $response->headers->get('Content-Type'), 'text/html');
+
+        return $isHtml || $response->getStatusCode() >= 400;
     }
 }
