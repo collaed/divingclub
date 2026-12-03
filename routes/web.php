@@ -441,6 +441,9 @@ Route::middleware(['auth', 'verified.email'])->group(function () {
     // Site traffic analytics (built from the Caddy access log) — its own permission so it can be delegated.
     Route::middleware('can:view analytics')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+        Route::get('/analytics/ip/{ip}', [AnalyticsController::class, 'ip'])->name('analytics.ip');
+        Route::get('/analytics/referrer/{host}', [AnalyticsController::class, 'referrer'])->name('analytics.referrer');
+        Route::get('/analytics/uri', [AnalyticsController::class, 'uri'])->name('analytics.uri');
     });
 
     // Club Partnerships — not open to the whole bureau yet, its own permission

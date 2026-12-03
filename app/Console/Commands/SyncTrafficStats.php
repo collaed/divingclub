@@ -7,8 +7,10 @@ namespace App\Console\Commands;
 use App\Models\ThemeSetting;
 use App\Models\TrafficDailyStat;
 use App\Models\TrafficHourlyStat;
+use App\Models\TrafficIpUriStat;
 use App\Models\TrafficIpVisit;
 use App\Models\TrafficReferrerStat;
+use App\Models\TrafficReferrerUriStat;
 use App\Models\TrafficUriStat;
 use App\Models\TrafficUserAgentStat;
 use App\Services\TrafficLogClassifier;
@@ -55,6 +57,10 @@ class SyncTrafficStats extends Command
         $referrerHits = [];
         /** @var array<string, int> $uaHits keyed "date|browser|device", non-bot only */
         $uaHits = [];
+        /** @var array<string, int> $ipUriHits keyed "date|ip|uri", same population as $ipHits */
+        $ipUriHits = [];
+        /** @var array<string, int> $referrerUriHits keyed "date|host|uri", non-bot only */
+        $referrerUriHits = [];
 
         $latestTs = $cursor;
         $lines = 0;
@@ -120,6 +126,9 @@ class SyncTrafficStats extends Command
                 if ($isReal && ! $isBot && $ip !== '') {
                     $ipKey = $date.'|'.$ip;
                     $ipHits[$ipKey] = ($ipHits[$ipKey] ?? 0) + 1;
+
+                    $ipUriKey = $date.'|'.$ip.'|'.$uri;
+                    $ipUriHits[$ipUriKey] = ($ipUriHits[$ipUriKey] ?? 0) + 1;
                 }
 
                 if (! $isBot) {
@@ -131,6 +140,9 @@ class SyncTrafficStats extends Command
                     if ($referrerHost !== null) {
                         $referrerKey = $date.'|'.$referrerHost;
                         $referrerHits[$referrerKey] = ($referrerHits[$referrerKey] ?? 0) + 1;
+
+                        $referrerUriKey = $date.'|'.$referrerHost.'|'.$uri;
+                        $referrerUriHits[$referrerUriKey] = ($referrerUriHits[$referrerUriKey] ?? 0) + 1;
                     }
 
                     $uaKey = $date.'|'.TrafficLogClassifier::browserFamily($ua).'|'.TrafficLogClassifier::deviceType($ua);
@@ -196,6 +208,20 @@ class SyncTrafficStats extends Command
             $model->save();
         }
 
+        foreach ($ipUriHits as $key => $hits) {
+            [$date, $ip, $uri] = explode('|', $key, 3);
+            $model = TrafficIpUriStat::firstOrNew(['date' => $date, 'ip' => $ip, 'uri' => $uri]);
+            $model->hits = ($model->exists ? $model->hits : 0) + $hits;
+            $model->save();
+        }
+
+        foreach ($referrerUriHits as $key => $hits) {
+            [$date, $host, $uri] = explode('|', $key, 3);
+            $model = TrafficReferrerUriStat::firstOrNew(['date' => $date, 'host' => $host, 'uri' => $uri]);
+            $model->hits = ($model->exists ? $model->hits : 0) + $hits;
+            $model->save();
+        }
+
         if (! $backfill && $latestTs > $cursor) {
             ThemeSetting::set(self::CURSOR_KEY, (string) $latestTs);
         }
@@ -253,5 +279,7 @@ class SyncTrafficStats extends Command
         TrafficHourlyStat::where('date', '<', today()->subDays((int) config('tracking.traffic_daily_retention_days')))->delete();
         TrafficReferrerStat::where('date', '<', today()->subDays((int) config('tracking.traffic_uri_retention_days')))->delete();
         TrafficUserAgentStat::where('date', '<', today()->subDays((int) config('tracking.traffic_uri_retention_days')))->delete();
+        TrafficIpUriStat::where('date', '<', today()->subDays((int) config('tracking.traffic_ip_retention_days')))->delete();
+        TrafficReferrerUriStat::where('date', '<', today()->subDays((int) config('tracking.traffic_uri_retention_days')))->delete();
     }
 }

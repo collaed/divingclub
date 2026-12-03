@@ -7,11 +7,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\TrafficDailyStat;
 use App\Models\TrafficHourlyStat;
+use App\Models\TrafficIpUriStat;
 use App\Models\TrafficIpVisit;
 use App\Models\TrafficReferrerStat;
+use App\Models\TrafficReferrerUriStat;
 use App\Models\TrafficUriStat;
 use App\Models\TrafficUserAgentStat;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AnalyticsController extends Controller
@@ -23,6 +26,7 @@ class AnalyticsController extends Controller
         return view('admin.analytics.index', [
             'history' => TrafficDailyStat::history(30),
             'topUris' => TrafficUriStat::top(30),
+            'bottomUris' => TrafficUriStat::bottom(30),
             'ipVisits' => TrafficIpVisit::recent(30),
             'referrers' => TrafficReferrerStat::top(30),
             'browsers' => TrafficUserAgentStat::byBrowser(30),
@@ -35,6 +39,37 @@ class AnalyticsController extends Controller
                 ->orderBy('date')
                 ->get()
                 ->keyBy(fn ($row) => (string) $row->date),
+        ]);
+    }
+
+    /** Drill-down: everything one IP did — real app routes it hit, last 30 days. */
+    public function ip(string $ip): View
+    {
+        return view('admin.analytics.ip', [
+            'ip' => $ip,
+            'uris' => TrafficIpUriStat::forIp($ip, 30),
+        ]);
+    }
+
+    /** Drill-down: where one referrer host's traffic landed, last 30 days. */
+    public function referrer(string $host): View
+    {
+        return view('admin.analytics.referrer', [
+            'host' => $host,
+            'uris' => TrafficReferrerUriStat::forHost($host, 30),
+        ]);
+    }
+
+    /** Drill-down: one URI's daily trend plus who/what sent it traffic, last 30 days. */
+    public function uri(Request $request): View
+    {
+        $uri = (string) $request->query('uri', '');
+
+        return view('admin.analytics.uri', [
+            'uri' => $uri,
+            'trend' => TrafficUriStat::trendForUri($uri, 30),
+            'topIps' => TrafficIpUriStat::topIpsForUri($uri, 30),
+            'topReferrers' => TrafficReferrerUriStat::topReferrersForUri($uri, 30),
         ]);
     }
 }
