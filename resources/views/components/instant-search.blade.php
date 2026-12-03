@@ -121,6 +121,18 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         } catch (e) {}
     });
+
+    // A data-autosubmit control with no instant-search input anywhere in its
+    // own form (e.g. a plain "season year" or "include resolved" filter with
+    // no search box on the page) has nothing to piggyback on above — the
+    // loop never reaches it, so changing it silently did nothing. Wire a
+    // plain submit directly for those.
+    document.querySelectorAll('[data-autosubmit]').forEach(function(el) {
+        var form = el.form;
+        if (form && !form.querySelector('[data-instant-search]')) {
+            el.addEventListener('change', function() { form.submit(); });
+        }
+    });
 });
 </script>
 @endonce
