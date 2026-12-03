@@ -28,6 +28,13 @@ use Illuminate\Support\Facades\Route;
  */
 class MenuItem extends Model
 {
+    /**
+     * Route-type menu items whose destination also requires a confirmed
+     * account (see User::isConfirmed()) — hidden for a pending member
+     * rather than left to dead-end in a 403 when clicked.
+     */
+    private const REQUIRES_CONFIRMATION = ['members.directory', 'members.trombinoscope'];
+
     protected $fillable = [
         'parent_id', 'type', 'icon', 'label', 'link_type',
         'article_id', 'target', 'auth_required', 'roles', 'sort_order',
@@ -99,6 +106,11 @@ class MenuItem extends Model
         }
 
         if ($this->auth_required === false && $user) {
+            return false;
+        }
+
+        if ($this->link_type === 'route' && in_array($this->target, self::REQUIRES_CONFIRMATION, true)
+            && (! $user || ! $user->isConfirmed())) {
             return false;
         }
 

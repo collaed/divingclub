@@ -111,4 +111,23 @@ class MenuItemTest extends TestCase
         $this->assertFalse($roleGated->isVisibleTo($member));
         $this->assertTrue($roleGated->isVisibleTo($instructor));
     }
+
+    public function test_a_menu_item_pointing_at_a_confirmation_gated_route_is_hidden_from_a_pending_member(): void
+    {
+        $directory = MenuItem::create(['type' => 'link', 'label' => 'Directory', 'link_type' => 'route', 'target' => 'members.directory']);
+        $trombinoscope = MenuItem::create(['type' => 'link', 'label' => 'Trombinoscope', 'link_type' => 'route', 'target' => 'members.trombinoscope']);
+        $unrelated = MenuItem::create(['type' => 'link', 'label' => 'Events', 'link_type' => 'route', 'target' => 'events.index']);
+
+        $pending = User::factory()->create(['email_verified_at' => now(), 'status_id' => null]);
+        $pending->assignRole('member');
+        $confirmed = User::factory()->create(['email_verified_at' => now()]);
+        $confirmed->assignRole('member');
+
+        $this->assertFalse($directory->isVisibleTo($pending));
+        $this->assertFalse($trombinoscope->isVisibleTo($pending));
+        $this->assertTrue($unrelated->isVisibleTo($pending));
+
+        $this->assertTrue($directory->isVisibleTo($confirmed));
+        $this->assertTrue($trombinoscope->isVisibleTo($confirmed));
+    }
 }
