@@ -18,6 +18,12 @@
         <div class="col-6 col-md-3"><div class="card dc-card text-center p-3"><h5 class="mb-0">€{{ number_format($total, 2) }}</h5><small class="text-muted">{{ __('Expected in total') }}</small></div></div>
     </div>
 
+    <div class="d-flex flex-wrap gap-3 small mb-2">
+        <span><span class="badge bg-info text-dark border">&nbsp;</span> {{ __('Payment received, awaiting confirmation') }}</span>
+        <span><span class="badge bg-warning text-dark border">&nbsp;</span> {{ __('Committed to an amount, nothing received yet') }}</span>
+        <span><span class="badge bg-danger border">&nbsp;</span> {{ __('No commitment, no matching payment') }}</span>
+    </div>
+
     <div class="card dc-card">
         <div class="table-responsive">
             <table class="table table-sm align-middle mb-0" id="table-renewals">
@@ -32,8 +38,15 @@
                 </thead>
                 <tbody>
                 @forelse($rows as $row)
-                    @php $u = $row['user']; $p = $row['proposal']; @endphp
-                    <tr data-renewal-row data-url="{{ route('admin.payments.renewals.received', $u) }}" data-override-url="{{ route('admin.payments.renewals.override', $u) }}" data-year="{{ $year }}">
+                    @php
+                        $u = $row['user']; $p = $row['proposal'];
+                        $rowClass = match(true) {
+                            $row['hasUnconfirmedMatch'] => 'table-info',
+                            $p['source'] === 'committed' => 'table-warning',
+                            default => 'table-danger',
+                        };
+                    @endphp
+                    <tr data-renewal-row data-url="{{ route('admin.payments.renewals.received', $u) }}" data-override-url="{{ route('admin.payments.renewals.override', $u) }}" data-year="{{ $year }}" class="{{ $rowClass }}">
                         <td>
                             <a href="{{ route('admin.profile.show', $u) }}">{{ $u->detail?->last_name }} {{ $u->detail?->first_name }}</a>
                         </td>
