@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Article;
 use App\Models\MenuItem;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Feature\Concerns\SeedsRoles;
@@ -70,6 +71,19 @@ class NavigationRenderingTest extends TestCase
         $this->actingAs($member)->get(route('profile.show'))
             ->assertSee('Events')
             ->assertDontSee('Instructor Availability');
+    }
+
+    public function test_a_pending_members_menu_hides_entries_that_require_a_confirmed_account(): void
+    {
+        $members = MenuItem::create(['type' => 'dropdown', 'label' => 'MembersTestDropdown', 'auth_required' => true]);
+        MenuItem::create(['parent_id' => $members->id, 'type' => 'link', 'label' => 'Directory', 'link_type' => 'route', 'target' => 'members.directory']);
+        MenuItem::create(['parent_id' => $members->id, 'type' => 'link', 'label' => 'Trombinoscope', 'link_type' => 'route', 'target' => 'members.trombinoscope']);
+
+        $pending = User::factory()->create(['email_verified_at' => now(), 'status_id' => null]);
+        $pending->assignRole('member');
+
+        // No confirmed-only sub-items left to show, so the dropdown itself disappears too.
+        $this->actingAs($pending)->get(route('profile.show'))->assertDontSee('MembersTestDropdown');
     }
 
     public function test_a_dropdown_with_no_visible_children_is_not_rendered(): void
