@@ -163,6 +163,7 @@ class Event extends Model
         return $this->hasMany(DiveGroup::class);
     }
 
+    /** @return HasMany<EventRegistration, $this> */
     public function confirmedRegistrations(): HasMany
     {
         return $this->registrations()->where('status', 'confirmed');

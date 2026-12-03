@@ -33,6 +33,7 @@ use App\Models\GdprConsent;
 use App\Models\Season;
 use App\Models\User;
 use App\Services\EventGearLoanService;
+use App\Services\EventParticipantExportService;
 use App\Services\EventPaymentDisableService;
 use App\Services\EventRegistrationService;
 use App\Services\FaceDetectionService;
@@ -48,6 +49,11 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EventController extends Controller
 {
@@ -358,6 +364,43 @@ class EventController extends Controller
             : __('Payment disabled for this event. :deleted unpaid payment record(s) removed.', ['deleted' => $result['deleted']]);
 
         return back()->with('success', $message);
+    }
+
+    /**
+     * Confirmed participants as an .xlsx, for the organizer to hand off to a
+     * venue, insurer, or border check.
+     */
+    public function exportParticipants(Event $event): StreamedResponse
+    {
+        $this->authorizeBureau();
+
+        $data = app(EventParticipantExportService::class)->build($event);
+
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle(__('Participants'));
+        $sheet->fromArray($data['headers'], null, 'A1');
+        $sheet->fromArray($data['rows'], null, 'A2');
+
+        $lastColumn = Coordinate::stringFromColumnIndex(count($data['headers']));
+        $sheet->getStyle("A1:{$lastColumn}1")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '003366']],
+        ]);
+        $sheet->freezePane('A2');
+        foreach (range(1, count($data['headers'])) as $columnIndex) {
+            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($columnIndex))->setAutoSize(true);
+        }
+
+        $filename = 'participants-'.$event->id.'-'.now()->format('Y-m-d').'.xlsx';
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer): void {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'no-store, no-cache',
+        ]);
     }
 
     // ─── Photo Gallery (GDPR-gated) ──────────────────────────
