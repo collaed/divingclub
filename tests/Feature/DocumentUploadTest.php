@@ -32,6 +32,34 @@ class DocumentUploadTest extends TestCase
         $this->actingAs($user)->get('/documents')->assertOk();
     }
 
+    /**
+     * Viewing a folder must reveal ITS OWN direct children in the sidebar
+     * tree, not just the ancestors above it — the arrow next to a folder
+     * you're inside of already renders "▼" (open), so leaving its children
+     * display:none was a dead giveaway something was wrong, not just a
+     * missed convenience. Mirrors the equivalent fix already in place on
+     * the admin library page (see LibraryController).
+     */
+    public function test_viewing_a_folder_reveals_its_own_children_in_the_sidebar_tree(): void
+    {
+        $user = $this->createUser();
+        LibraryFile::create(['filename' => 'a', 'original_name' => 'a.pdf', 'path' => 'lib/a.pdf', 'mime_type' => 'application/pdf', 'size' => 1, 'folder' => '/Bureau/Compta', 'visibility' => 'members', 'uploaded_by' => $user->id]);
+        LibraryFile::create(['filename' => 'b', 'original_name' => 'b.pdf', 'path' => 'lib/b.pdf', 'mime_type' => 'application/pdf', 'size' => 1, 'folder' => '/Bureau/Divers', 'visibility' => 'members', 'uploaded_by' => $user->id]);
+
+        $response = $this->actingAs($user)->get('/documents?folder=/Bureau');
+
+        $response->assertOk()
+            ->assertSee('data-path="/Bureau/Compta"', false)
+            ->assertSee('Compta')
+            ->assertSee('Divers');
+
+        // The two sidebar rows for Bureau's own children must not be hidden.
+        preg_match('/<a[^>]*data-path="\/Bureau\/Compta"[^>]*>/', $response->getContent(), $comptaRow);
+        preg_match('/<a[^>]*data-path="\/Bureau\/Divers"[^>]*>/', $response->getContent(), $diversRow);
+        $this->assertStringNotContainsString('display:none', $comptaRow[0] ?? '');
+        $this->assertStringNotContainsString('display:none', $diversRow[0] ?? '');
+    }
+
     public function test_member_can_upload_document(): void
     {
         Storage::fake('local');

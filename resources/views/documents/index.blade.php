@@ -83,13 +83,18 @@
                             // Open (▼) only along the path to the active folder — everything
                             // else starts collapsed, matching what's actually shown below it.
                             $isOpen = $isActive || $isAncestor;
+                            // Visible if top-level, or if the PARENT is open — not if $f
+                            // itself is active/ancestor. Using the latter here missed a
+                            // folder's own direct children when that folder was the active
+                            // one being viewed (only ancestors *above* it counted as open).
+                            $parentIsOpen = $parentPath === $folder || str_starts_with($folder . '/', $parentPath . '/');
                         @endphp
                         <a href="{{ route('documents.index', ['folder' => $f]) }}"
                            class="list-group-item list-group-item-action py-1 border-0 tree-item {{ $isActive ? 'active' : '' }}"
                            data-depth="{{ $depth }}"
                            data-parent="{{ $parentPath }}"
                            data-path="{{ $f }}"
-                           style="padding-left:{{ 8 + $depth * 16 }}px;font-size:13px;{{ $depth > 0 && !$isAncestor && !$isActive ? 'display:none' : '' }}">
+                           style="padding-left:{{ 8 + $depth * 16 }}px;font-size:13px;{{ $depth > 0 && !$parentIsOpen ? 'display:none' : '' }}">
                             <span class="tree-arrow" style="display:inline-block;width:14px;font-size:10px;cursor:pointer">{{ $isOpen ? '▼' : '▶' }}</span>
                             {{ $isActive ? '📂' : '📁' }} {{ basename($f) }}
                             @foreach($folderTiers[$f] ?? [] as $tier)
