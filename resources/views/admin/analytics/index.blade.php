@@ -188,6 +188,15 @@
                 </div>
             </div>
         </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card dc-card h-100">
+                <div class="card-header py-2">{{ __('Menu usage') }}</div>
+                <div class="card-body">
+                    <p class="text-muted small">{{ __('How often each bureau menu item is actually opened — see which ones never get used.') }}</p>
+                    <a href="{{ route('admin.analytics.menu-usage') }}" class="btn btn-sm btn-outline-primary">{{ __('Open menu usage report') }}</a>
+                </div>
+            </div>
+        </div>
     </div>
 
     @php

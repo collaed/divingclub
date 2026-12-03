@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\MenuUsageDailyStat;
 use App\Models\TrafficDailyStat;
 use App\Models\TrafficIpUriStat;
 use App\Models\TrafficIpVisit;
@@ -114,5 +115,30 @@ class AnalyticsPageTest extends TestCase
         $member->assignRole('member');
 
         $this->actingAs($member)->get(route('admin.analytics.ip', '203.0.113.5'))->assertForbidden();
+    }
+
+    public function test_menu_usage_lists_every_catalog_item_least_used_first(): void
+    {
+        MenuUsageDailyStat::create(['date' => today(), 'route_name' => 'admin.members.index', 'hits' => 50]);
+        MenuUsageDailyStat::create(['date' => today(), 'route_name' => 'admin.members.show', 'hits' => 20]);
+        MenuUsageDailyStat::create(['date' => today(), 'route_name' => 'admin.partnerships.index', 'hits' => 1]);
+
+        $response = $this->actingAs($this->createBureauUser())->get(route('admin.analytics.menu-usage'));
+
+        $response->assertOk()
+            ->assertSee(__('Partners'))
+            ->assertSee(__('Members'))
+            ->assertSeeInOrder([__('Partners'), __('Members')]);
+    }
+
+    public function test_menu_usage_requires_the_permission_too(): void
+    {
+        $member = User::create([
+            'username' => 'm'.uniqid(), 'primary_email' => 'm'.uniqid().'@t.com',
+            'password' => 'Password1', 'role_id' => 2, 'status_id' => 1, 'email_verified_at' => now(),
+        ]);
+        $member->assignRole('member');
+
+        $this->actingAs($member)->get(route('admin.analytics.menu-usage'))->assertForbidden();
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MenuUsageDailyStat;
 use App\Models\TrafficDailyStat;
 use App\Models\TrafficHourlyStat;
 use App\Models\TrafficIpUriStat;
@@ -71,5 +72,23 @@ class AnalyticsController extends Controller
             'topIps' => TrafficIpUriStat::topIpsForUri($uri, 30),
             'topReferrers' => TrafficReferrerUriStat::topReferrersForUri($uri, 30),
         ]);
+    }
+
+    /**
+     * How often each bureau menu item is actually opened, so items that
+     * never get used can be told apart from the ones that do.
+     */
+    public function menuUsage(): View
+    {
+        $rows = collect(config('admin_menu_catalog.items'))
+            ->map(fn (array $item) => $item + [
+                'hits_7' => MenuUsageDailyStat::hitsForFeature($item['route'], 7),
+                'hits_30' => MenuUsageDailyStat::hitsForFeature($item['route'], 30),
+                'hits_90' => MenuUsageDailyStat::hitsForFeature($item['route'], 90),
+            ])
+            ->sortBy('hits_90')
+            ->values();
+
+        return view('admin.analytics.menu-usage', ['rows' => $rows]);
     }
 }
