@@ -20,16 +20,8 @@ class InstallController extends Controller
 {
     public function index(): RedirectResponse|View
     {
-        // If already installed, redirect home
-        try {
-            if (file_exists(storage_path('installed.lock'))) {
-                return redirect('/');
-            }
-            if (Schema::hasTable('users') && User::count() > 0) {
-                return redirect('/');
-            }
-        } catch (\Exception $e) {
-            // DB not ready yet — show wizard
+        if ($this->alreadyInstalled()) {
+            return redirect('/');
         }
 
         $currentDriver = config('database.default');
@@ -38,8 +30,34 @@ class InstallController extends Controller
         return view('install.index', compact('currentDriver', 'envExists'));
     }
 
+    /**
+     * EnsureInstalled lets every /install* request through unconditionally
+     * (it has to, before the app is set up at all) — meaning index()'s own
+     * "already installed" redirect was the *only* thing standing between
+     * the open internet and this POST action. A direct POST to /install,
+     * bypassing the wizard page entirely, could rewrite .env's database
+     * connection and plant a bureau_master account under the caller's own
+     * email/password on an already-live install. run() must refuse on its
+     * own, not rely on a check the GET-only index() happened to make.
+     */
+    private function alreadyInstalled(): bool
+    {
+        try {
+            if (file_exists(storage_path('installed.lock'))) {
+                return true;
+            }
+
+            return Schema::hasTable('users') && User::count() > 0;
+        } catch (\Exception $e) {
+            // DB not ready yet — not installed.
+            return false;
+        }
+    }
+
     public function run(Request $request): RedirectResponse
     {
+        abort_if($this->alreadyInstalled(), 403);
+
         $request->validate([
             'db_driver' => 'required|in:sqlite,mysql,pgsql',
             'app_name' => 'required|string|max:100',
