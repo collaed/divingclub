@@ -7,8 +7,10 @@ namespace Tests\Feature\Admin;
 use App\Models\ThemeSetting;
 use App\Models\TrafficDailyStat;
 use App\Models\TrafficHourlyStat;
+use App\Models\TrafficIpUriStat;
 use App\Models\TrafficIpVisit;
 use App\Models\TrafficReferrerStat;
+use App\Models\TrafficReferrerUriStat;
 use App\Models\TrafficUriStat;
 use App\Models\TrafficUserAgentStat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -172,5 +174,25 @@ class SyncTrafficStatsTest extends TestCase
 
         $this->assertSame(2, TrafficUserAgentStat::where('date', today())->where('browser', 'Chrome')->where('device', 'Desktop')->sole()->hits);
         $this->assertSame(1, TrafficUserAgentStat::where('date', today())->where('browser', 'Safari')->where('device', 'Mobile')->sole()->hits);
+    }
+
+    public function test_it_records_ip_uri_and_referrer_uri_breakdowns_for_drill_down(): void
+    {
+        $ts = now()->startOfDay()->addHours(10)->timestamp;
+        file_put_contents($this->logPath, implode('', [
+            $this->line($ts, '/events', 'Mozilla/5.0', '203.0.113.5', ['referer' => 'https://www.google.com/search']),
+            $this->line($ts + 1, '/events', 'Mozilla/5.0', '203.0.113.5', ['referer' => 'https://www.google.com/search']),
+            // Bot traffic must not pollute either breakdown.
+            $this->line($ts + 2, '/events', 'python-requests/2.31', '198.51.100.9', ['referer' => 'https://evil-scanner.example']),
+        ]));
+        config(['tracking.access_log_path' => $this->logPath]);
+
+        $this->artisan('traffic:sync-stats')->assertExitCode(0);
+
+        $this->assertSame(2, TrafficIpUriStat::where('ip', '203.0.113.5')->where('uri', '/events')->sole()->hits);
+        $this->assertSame(0, TrafficIpUriStat::where('ip', '198.51.100.9')->count());
+
+        $this->assertSame(2, TrafficReferrerUriStat::where('host', 'www.google.com')->where('uri', '/events')->sole()->hits);
+        $this->assertSame(0, TrafficReferrerUriStat::where('host', 'evil-scanner.example')->count());
     }
 }

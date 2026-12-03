@@ -3,7 +3,9 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\TrafficDailyStat;
+use App\Models\TrafficIpUriStat;
 use App\Models\TrafficIpVisit;
+use App\Models\TrafficReferrerUriStat;
 use App\Models\TrafficUriStat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,5 +57,62 @@ class AnalyticsPageTest extends TestCase
         $member->assignRole('member');
 
         $this->actingAs($member)->get(route('admin.analytics.index'))->assertForbidden();
+    }
+
+    public function test_least_accessed_pages_lists_real_hits_ascending(): void
+    {
+        TrafficUriStat::create(['date' => today(), 'uri' => '/busy', 'is_bot' => false, 'hits' => 500]);
+        TrafficUriStat::create(['date' => today(), 'uri' => '/quiet', 'is_bot' => false, 'hits' => 1]);
+        TrafficUriStat::create(['date' => today(), 'uri' => '/.env', 'is_bot' => true, 'hits' => 2]);
+
+        $response = $this->actingAs($this->createBureauUser())->get(route('admin.analytics.index'));
+
+        $response->assertOk()->assertSeeInOrder(['/quiet', '/busy']);
+    }
+
+    public function test_ip_drill_down_shows_its_uris(): void
+    {
+        TrafficIpUriStat::create(['date' => today(), 'ip' => '203.0.113.5', 'uri' => '/events', 'hits' => 4]);
+
+        $this->actingAs($this->createBureauUser())
+            ->get(route('admin.analytics.ip', '203.0.113.5'))
+            ->assertOk()
+            ->assertSee('/events')
+            ->assertSee('4');
+    }
+
+    public function test_referrer_drill_down_shows_its_uris(): void
+    {
+        TrafficReferrerUriStat::create(['date' => today(), 'host' => 'www.google.com', 'uri' => '/events', 'hits' => 7]);
+
+        $this->actingAs($this->createBureauUser())
+            ->get(route('admin.analytics.referrer', 'www.google.com'))
+            ->assertOk()
+            ->assertSee('/events')
+            ->assertSee('7');
+    }
+
+    public function test_uri_drill_down_shows_trend_and_contributors(): void
+    {
+        TrafficUriStat::create(['date' => today(), 'uri' => '/events', 'is_bot' => false, 'hits' => 9]);
+        TrafficIpUriStat::create(['date' => today(), 'ip' => '203.0.113.5', 'uri' => '/events', 'hits' => 9]);
+        TrafficReferrerUriStat::create(['date' => today(), 'host' => 'www.google.com', 'uri' => '/events', 'hits' => 3]);
+
+        $this->actingAs($this->createBureauUser())
+            ->get(route('admin.analytics.uri', ['uri' => '/events']))
+            ->assertOk()
+            ->assertSee('203.0.113.5')
+            ->assertSee('www.google.com');
+    }
+
+    public function test_drill_down_pages_require_the_permission_too(): void
+    {
+        $member = User::create([
+            'username' => 'm'.uniqid(), 'primary_email' => 'm'.uniqid().'@t.com',
+            'password' => 'Password1', 'role_id' => 2, 'status_id' => 1, 'email_verified_at' => now(),
+        ]);
+        $member->assignRole('member');
+
+        $this->actingAs($member)->get(route('admin.analytics.ip', '203.0.113.5'))->assertForbidden();
     }
 }

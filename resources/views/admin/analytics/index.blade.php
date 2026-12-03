@@ -103,7 +103,7 @@
                         <tbody>
                         @forelse($topUris as $row)
                             <tr>
-                                <td class="text-break small"><code>{{ $row->uri }}</code></td>
+                                <td class="text-break small"><a href="{{ route('admin.analytics.uri', ['uri' => $row->uri]) }}"><code>{{ $row->uri }}</code></a></td>
                                 <td>
                                     @if($row->is_bot)
                                         <span class="badge bg-secondary">{{ __('Bot/scan') }}</span>
@@ -131,7 +131,7 @@
                         <tbody>
                         @forelse($ipVisits as $row)
                             <tr>
-                                <td><code>{{ $row->ip }}</code></td>
+                                <td><a href="{{ route('admin.analytics.ip', $row->ip) }}"><code>{{ $row->ip }}</code></a></td>
                                 <td class="text-end">{{ number_format($row->hits) }}</td>
                                 <td class="small text-muted">{{ $row->first_seen }} – {{ $row->last_seen }}</td>
                             </tr>
@@ -153,11 +153,35 @@
                         <tbody>
                         @forelse($referrers as $row)
                             <tr>
-                                <td class="text-break small">{{ $row->host }}</td>
+                                <td class="text-break small"><a href="{{ route('admin.analytics.referrer', $row->host) }}">{{ $row->host }}</a></td>
                                 <td class="text-end">{{ number_format($row->hits) }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="2" class="text-muted text-center py-3">{{ __('No external referrers yet.') }}</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-6 mb-4">
+            <div class="card dc-card h-100">
+                <div class="card-header py-2">{{ __('Least accessed pages') }}</div>
+                <p class="text-muted small px-3 pt-2 mb-0">{{ __('Real browser hits only, among pages hit at least once in the window — a page nobody requested at all simply has no row to show here.') }}</p>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>{{ __('URI') }}</th><th class="text-end">{{ __('Hits') }}</th></tr></thead>
+                        <tbody>
+                        @forelse($bottomUris as $row)
+                            <tr>
+                                <td class="text-break small"><a href="{{ route('admin.analytics.uri', ['uri' => $row->uri]) }}"><code>{{ $row->uri }}</code></a></td>
+                                <td class="text-end">{{ number_format($row->hits) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="2" class="text-muted text-center py-3">{{ __('No data yet.') }}</td></tr>
                         @endforelse
                         </tbody>
                     </table>
