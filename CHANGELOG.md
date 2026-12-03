@@ -5,6 +5,25 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-03 — prod at 122e8ff
+
+### New
+- The tracked-document send form now has a type-to-search combo for
+  picking the PDF to send, instead of one long dropdown of every file
+  in the library.
+- Bureau can split a single bank payment across several people at once
+  (e.g. one transfer covering a few members' dues together), and can
+  undo an incorrectly confirmed match on a bank transaction so it can
+  be relinked to the right person.
+
+### Fixed
+- Closed an unauthenticated vector that could have let someone
+  repoint an already-installed site's database and plant their own
+  admin account through the install wizard.
+- A "season year" or "include fully resolved" filter with no search
+  box elsewhere on the same page (renewals, insurance, payment
+  checklist) silently did nothing when toggled.
+
 ## 2026-12-03 — prod at 474e0ee
 
 ### New
