@@ -415,6 +415,9 @@
                             @php $mailtoUrl = 'mailto:' . \App\Services\MailAliasService::eventMailto($event->id) . '?subject=' . rawurlencode($event->title); @endphp
                             <a href="{{ $mailtoUrl }}" class="btn btn-sm btn-outline-primary py-0">📧 {{ __('Email participants') }}</a>
                         @endif
+                        @if($event->event_type === 'social' && auth()->user()?->isBureau() && $confirmed->count())
+                            <a href="{{ route('events.participants.export', $event) }}" class="btn btn-sm btn-outline-secondary py-0">📥 {{ __('Export to Excel') }}</a>
+                        @endif
                         @if($cancelled->count())
                             <a href="#" class="small" onclick="document.getElementById('cancelled-list').classList.toggle('d-none'); return false;">{{ __('show/hide cancelled') }}</a>
                         @endif

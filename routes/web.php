@@ -355,6 +355,7 @@ Route::middleware(['auth', 'verified.email'])->group(function () {
     Route::get('/events/{event}/edit', [EventController::class, 'edit'])->name('events.edit');
     Route::put('/events/{event}', [EventController::class, 'update'])->name('events.update');
     Route::post('/events/{event}/disable-payment', [EventController::class, 'disablePayment'])->name('events.disable-payment');
+    Route::get('/events/{event}/participants/export', [EventController::class, 'exportParticipants'])->name('events.participants.export');
     Route::post('/events/{event}/register', [EventController::class, 'register'])->middleware('throttle:10,1')->name('events.register');
     Route::post('/events/{event}/cancel-registration', [EventController::class, 'cancelRegistration'])->middleware('throttle:10,1')->name('events.cancel-registration');
     Route::post('/events/{event}/update-comment', [EventController::class, 'updateComment'])->name('events.update-comment');
