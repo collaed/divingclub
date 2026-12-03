@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\BankTransaction;
 use App\Models\Federation;
 use App\Models\MemberDetail;
 use App\Models\MembershipFeeComponent;
@@ -105,6 +106,41 @@ class MembershipRenewalTest extends TestCase
 
         $this->actingAs($this->admin)->get(route('admin.payments.renewals'))
             ->assertOk()->assertSee('215.00')->assertSee('They committed to this amount');
+    }
+
+    /**
+     * Three flavors of "still outstanding", each its own row colour: nothing
+     * at all (red), committed to an amount but nothing received (yellow),
+     * and a bank-reconciliation suggestion sitting unconfirmed (blue) — the
+     * only thing that actually marks a PaymentExpected 'paid' is
+     * BankReconciliationService::confirmMatch(), so a 'matched' (not yet
+     * 'confirmed') transaction means money arrived but a human hasn't
+     * signed off on it landing against this season yet.
+     */
+    public function test_rows_are_colour_coded_by_how_outstanding_they_are(): void
+    {
+        $nothing = $this->member('externe', last: 'Nothing');
+        $committed = $this->member('externe', last: 'Committed');
+        PaymentExpected::create([
+            'user_id' => $committed->id, 'type' => 'membership', 'season_year' => '2027',
+            'amount_due' => 190, 'status' => 'pending',
+        ]);
+        $unconfirmed = $this->member('externe', last: 'Unconfirmed');
+        $payment = PaymentExpected::create([
+            'user_id' => $unconfirmed->id, 'type' => 'membership', 'season_year' => '2027',
+            'amount_due' => 190, 'status' => 'pending',
+        ]);
+        BankTransaction::create([
+            'transaction_date' => now(), 'amount' => 190, 'communication' => 'x', 'counterparty' => 'x',
+            'matched_payment_id' => $payment->id, 'status' => 'matched',
+        ]);
+
+        $response = $this->actingAs($this->admin)->get(route('admin.payments.renewals'))->assertOk();
+        $html = $response->getContent();
+
+        $this->assertMatchesRegularExpression('/data-year="2027"[^>]*class="table-danger"[^>]*>(?:(?!<\/tr>).)*Nothing/s', $html);
+        $this->assertMatchesRegularExpression('/data-year="2027"[^>]*class="table-warning"[^>]*>(?:(?!<\/tr>).)*Committed/s', $html);
+        $this->assertMatchesRegularExpression('/data-year="2027"[^>]*class="table-info"[^>]*>(?:(?!<\/tr>).)*Unconfirmed/s', $html);
     }
 
     public function test_last_seasons_insurance_is_kept_in_the_proposal(): void

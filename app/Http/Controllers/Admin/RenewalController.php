@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ClearLicencePendingRequest;
 use App\Http\Requests\OverrideRenewalRequest;
 use App\Http\Requests\ReceiveRenewalRequest;
+use App\Models\BankTransaction;
 use App\Models\MemberLicence;
 use App\Models\MembershipFeeComponent;
 use App\Models\PaymentExpected;
@@ -18,6 +19,7 @@ use App\Services\MembershipRenewalService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class RenewalController extends Controller
 {
@@ -27,10 +29,14 @@ class RenewalController extends Controller
     {
         $year = (string) $request->input('season_year', Season::currentDuesYear());
 
-        $rows = $this->renewals->outstanding($year)->map(fn (User $u): array => [
+        $users = $this->renewals->outstanding($year);
+        $unconfirmedUserIds = $this->unconfirmedMatchUserIds($users, $year);
+
+        $rows = $users->map(fn (User $u): array => [
             'user' => $u,
             'proposal' => $this->renewals->proposal($u, $year),
             'lastPaid' => collect($u->detail?->cotisation_years ?? [])->map(fn ($y): string => (string) $y)->sort()->last(),
+            'hasUnconfirmedMatch' => $unconfirmedUserIds->contains($u->id),
         ]);
 
         return view('admin.payments.renewals', [
@@ -38,6 +44,35 @@ class RenewalController extends Controller
             'rows' => $rows,
             'total' => $rows->sum(fn (array $r): float => $r['proposal']['amount']),
         ]);
+    }
+
+    /**
+     * Which of these (still-outstanding) users already have money sitting
+     * against their season's dues as a bank-reconciliation suggestion the
+     * bureau hasn't confirmed yet — "matched" rather than "confirmed" (see
+     * BankReconciliationService::confirmMatch(), the only place a
+     * PaymentExpected actually turns 'paid'). Distinct from merely having
+     * committed to an amount with nothing paid at all.
+     *
+     * @param  Collection<int, User>  $users
+     */
+    private function unconfirmedMatchUserIds(Collection $users, string $year): Collection
+    {
+        $paymentIdsByUser = PaymentExpected::where('type', 'membership')->where('season_year', $year)
+            ->whereIn('user_id', $users->pluck('id'))
+            ->pluck('user_id', 'id');
+
+        if ($paymentIdsByUser->isEmpty()) {
+            return collect();
+        }
+
+        return BankTransaction::where('status', 'matched')
+            ->whereIn('matched_payment_id', $paymentIdsByUser->keys())
+            ->pluck('matched_payment_id')
+            ->map(fn (int $paymentId): ?int => $paymentIdsByUser->get($paymentId))
+            ->filter()
+            ->unique()
+            ->values();
     }
 
     /**
