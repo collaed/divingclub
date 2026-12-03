@@ -69,7 +69,7 @@ class ActivityTrackingTest extends TestCase
         $this->assertSame($stale->timestamp, $u->fresh()->last_seen_at->timestamp);
     }
 
-    public function test_guest_request_records_nothing(): void
+    public function test_guest_request_logs_no_page_visit(): void
     {
         $this->get('/__track_ping')->assertOk();
 
@@ -161,6 +161,15 @@ class ActivityTrackingTest extends TestCase
         $this->assertSame(1, MenuUsageDailyStat::where('route_name', '__track_ping')->sole()->hits);
     }
 
+    public function test_menu_usage_counter_also_counts_guest_page_views(): void
+    {
+        config(['tracking.menu_usage_stats' => true]);
+
+        $this->get('/__track_ping')->assertOk();
+
+        $this->assertSame(1, MenuUsageDailyStat::where('route_name', '__track_ping')->sole()->hits);
+    }
+
     public function test_bureau_master_sees_members_and_activity_tabs(): void
     {
         $master = $this->user('bureau_master');
@@ -207,12 +216,13 @@ class ActivityTrackingTest extends TestCase
 
     public function test_impersonated_requests_are_not_tracked(): void
     {
-        config(['tracking.page_visits' => true]);
+        config(['tracking.page_visits' => true, 'tracking.menu_usage_stats' => true]);
         $u = $this->user();
 
         $this->actingAs($u)->withSession(['impersonating' => 999])->get('/__track_ping')->assertOk();
 
         $this->assertDatabaseCount('page_visits', 0);
+        $this->assertDatabaseCount('menu_usage_daily_stats', 0);
         $this->assertNull($u->fresh()->last_seen_at);
     }
 }

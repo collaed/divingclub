@@ -112,6 +112,36 @@ class MenuItemTest extends TestCase
         $this->assertTrue($roleGated->isVisibleTo($instructor));
     }
 
+    public function test_audience_classifies_a_standalone_item_by_its_own_flags(): void
+    {
+        $public = MenuItem::create(['type' => 'link', 'label' => 'Home', 'auth_required' => null]);
+        $guestOnly = MenuItem::create(['type' => 'link', 'label' => 'Login', 'auth_required' => false]);
+        $member = MenuItem::create(['type' => 'link', 'label' => 'My Profile', 'auth_required' => true]);
+        $bureau = MenuItem::create(['type' => 'link', 'label' => 'Instructor Availability', 'auth_required' => true, 'roles' => ['instructor', 'bureau_master']]);
+
+        $this->assertSame('public', $public->audience());
+        $this->assertSame('public', $guestOnly->audience());
+        $this->assertSame('member', $member->audience());
+        $this->assertSame('bureau', $bureau->audience());
+    }
+
+    public function test_audience_takes_the_more_restrictive_of_a_child_and_its_dropdown(): void
+    {
+        $membersDropdown = MenuItem::create(['type' => 'dropdown', 'label' => 'Members', 'auth_required' => true]);
+        $directory = MenuItem::create(['parent_id' => $membersDropdown->id, 'type' => 'link', 'label' => 'Directory', 'link_type' => 'route', 'target' => 'members.directory']);
+
+        // The child's own flags look open to everyone, but its parent dropdown requires login.
+        $this->assertSame('member', $directory->audience());
+
+        $aboutDropdown = MenuItem::create(['type' => 'dropdown', 'label' => 'About', 'auth_required' => null]);
+        $contact = MenuItem::create(['parent_id' => $aboutDropdown->id, 'type' => 'link', 'label' => 'Contact', 'link_type' => 'route', 'target' => 'contact']);
+
+        $this->assertSame('public', $contact->audience());
+
+        $restricted = MenuItem::create(['parent_id' => $membersDropdown->id, 'type' => 'link', 'label' => 'Instructor Availability', 'link_type' => 'route', 'target' => 'availability.index', 'roles' => ['instructor']]);
+        $this->assertSame('bureau', $restricted->audience());
+    }
+
     public function test_a_menu_item_pointing_at_a_confirmation_gated_route_is_hidden_from_a_pending_member(): void
     {
         $directory = MenuItem::create(['type' => 'link', 'label' => 'Directory', 'link_type' => 'route', 'target' => 'members.directory']);
