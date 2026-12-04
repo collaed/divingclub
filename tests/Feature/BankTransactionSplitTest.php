@@ -120,10 +120,13 @@ class BankTransactionSplitTest extends TestCase
         $father = $this->member('Chirita');
         $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 529.00, 'communication' => 'family dues', 'status' => 'unmatched']);
 
+        // Amounts as strings, matching a real HTML form post (an earlier bug
+        // only surfaced this way: $validated['pending_amount'] came back as
+        // a string, which the service's ?float param rejected).
         $this->actingAs($bureau)->post(route('admin.payments.transactions.split', $tx), [
             'user_ids' => [$mother->id, $father->id],
-            'amounts' => [215, 215],
-            'pending_amount' => 99,
+            'amounts' => ['215', '215'],
+            'pending_amount' => '99',
             'pending_note' => 'Camelia Chirita — no profile yet',
             'pending_confirmed' => '1',
         ])->assertRedirect()->assertSessionHas('success');

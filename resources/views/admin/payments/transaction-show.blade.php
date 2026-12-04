@@ -238,6 +238,7 @@
                     <div class="d-flex gap-2 align-items-center">
                         <button class="btn btn-sm btn-primary ms-auto">{{ __('Split & confirm') }}</button>
                     </div>
+                    <div class="small mt-2" data-split-message role="status" aria-live="polite"></div>
                 </form>
             </div>
         </div>
@@ -279,6 +280,37 @@
         }
         form.addEventListener('input', function(e){ if (e.target.matches('[data-split-amount], [data-split-pending-amount]')) updateRunning(); });
         updateRunning();
+
+        // Submit via AJAX — a validation failure (most commonly forgetting
+        // the pending-share checkbox) must not wipe the rows/amounts the
+        // bureau already typed in with a full-page reload.
+        var messageEl = form.querySelector('[data-split-message]');
+        var csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        form.addEventListener('submit', function(e){
+            e.preventDefault();
+            var submitBtn = form.querySelector('button:not([type="button"])');
+            submitBtn.disabled = true;
+            messageEl.textContent = '';
+
+            fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body: new FormData(form),
+            }).then(async function(r){
+                var data = await r.json().catch(function(){ return {}; });
+                if (r.ok && data.ok) {
+                    window.location.reload();
+                    return;
+                }
+                messageEl.className = 'small mt-2 text-danger';
+                messageEl.textContent = data.message || '{{ __('Could not save.') }}';
+                submitBtn.disabled = false;
+            }).catch(function(){
+                messageEl.className = 'small mt-2 text-danger';
+                messageEl.textContent = '{{ __('Network error — nothing was saved.') }}';
+                submitBtn.disabled = false;
+            });
+        });
     })();
     </script>
 </x-admin-layout>

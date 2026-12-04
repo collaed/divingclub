@@ -301,7 +301,7 @@ class PaymentController extends Controller
      * type each one's share. The shares must add up to the transaction's
      * own amount; nothing here is auto-matched or auto-computed.
      */
-    public function splitPayment(Request $request, BankTransaction $transaction): RedirectResponse
+    public function splitPayment(Request $request, BankTransaction $transaction): RedirectResponse|JsonResponse
     {
         abort_if($transaction->status === 'confirmed', 403);
 
@@ -315,12 +315,12 @@ class PaymentController extends Controller
         ]);
 
         if (count($validated['user_ids']) !== count($validated['amounts'])) {
-            return back()->with('error', __('Something went wrong submitting the form — please try again.'));
+            return $this->splitResponse($request, false, __('Something went wrong submitting the form — please try again.'));
         }
 
-        $pendingAmount = $validated['pending_amount'] ?? null;
+        $pendingAmount = isset($validated['pending_amount']) ? (float) $validated['pending_amount'] : null;
         if ($pendingAmount !== null && ! $request->boolean('pending_confirmed')) {
-            return back()->with('error', __('Confirm you are aware the pending share is not linked to a member account yet.'));
+            return $this->splitResponse($request, false, __('Confirm you are aware the pending share is not linked to a member account yet.'));
         }
 
         // Resuming an already-partially-assigned transaction: the amount
@@ -330,7 +330,7 @@ class PaymentController extends Controller
         $target = $transaction->status === 'partially_assigned' ? (float) $transaction->pending_amount : (float) $transaction->amount;
         $total = array_sum($validated['amounts']) + ($pendingAmount ?? 0.0);
         if (abs($total - $target) > 0.01) {
-            return back()->with('error', __('The shares (€:total) don\'t add up to the amount still to account for (€:amount).', [
+            return $this->splitResponse($request, false, __('The shares (€:total) don\'t add up to the amount still to account for (€:amount).', [
                 'total' => number_format($total, 2, ',', ' '),
                 'amount' => number_format($target, 2, ',', ' '),
             ]));
@@ -344,9 +344,24 @@ class PaymentController extends Controller
 
         app(BankReconciliationService::class)->splitAcrossMembers($transaction, $rows, $pendingAmount, $validated['pending_note'] ?? null);
 
-        return back()->with('success', $pendingAmount !== null
+        return $this->splitResponse($request, true, $pendingAmount !== null
             ? __('Payment split across :count people — €:amount still pending.', ['count' => count($rows), 'amount' => number_format($pendingAmount, 2, ',', ' ')])
             : __('Payment split across :count people and confirmed.', ['count' => count($rows)]));
+    }
+
+    /**
+     * The split form stays on the page and posts via AJAX (see
+     * .kiro/steering/in-place-ajax.md) so a validation failure — most
+     * commonly the pending-share checkbox not ticked — never wipes what the
+     * bureau already typed into the row/amount fields.
+     */
+    private function splitResponse(Request $request, bool $ok, string $message): RedirectResponse|JsonResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => $ok, 'message' => $message], $ok ? 200 : 422);
+        }
+
+        return back()->with($ok ? 'success' : 'error', $message);
     }
 
     /**
