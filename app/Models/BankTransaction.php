@@ -7,6 +7,7 @@ namespace App\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -45,5 +46,18 @@ class BankTransaction extends Model
     public function confirmedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');
+    }
+
+    /**
+     * Every PaymentExpected created from this transaction when it covered
+     * several people (manual split or family lump-payment backfill) —
+     * matchedPayment() only ever points at the first one, for the single-
+     * match case. Empty for an ordinary one-person match.
+     *
+     * @return HasMany<PaymentExpected, $this>
+     */
+    public function splitPayments(): HasMany
+    {
+        return $this->hasMany(PaymentExpected::class, 'bank_transaction_id');
     }
 }

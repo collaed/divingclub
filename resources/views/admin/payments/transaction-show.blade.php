@@ -83,6 +83,19 @@
                 <p class="text-warning mb-0">{{ __('Looks like :name, but paid €:paid instead of the expected €:due — review manually.', ['name' => $backfill['user']->name, 'paid' => number_format((float) $transaction->amount, 2, ',', ' '), 'due' => number_format($backfill['amount_due'], 2, ',', ' ')]) }}</p>
             @elseif(! $pe)
                 <p class="text-muted mb-0">{{ __('Nothing linked yet — search below.') }}</p>
+            @elseif($transaction->splitPayments->count() > 1)
+                @foreach($transaction->splitPayments as $split)
+                    <p class="mb-2">
+                        <strong>{{ $split->user?->name }}</strong>
+                        — {{ $split->type === 'membership' ? __('Membership').' '.$split->season_year : ucfirst((string) $split->type) }}
+                        <span class="text-muted">(€{{ number_format((float) $split->amount_paid, 2, ',', ' ') }})</span>
+                    </p>
+                @endforeach
+                <div class="mt-3">
+                    @if($transaction->status !== 'confirmed' && $transaction->status !== 'ignored' && $transaction->status !== 'partially_assigned')
+                        <form method="POST" action="{{ route('admin.payments.ignore', $transaction) }}" class="d-inline">@csrf <button class="btn btn-sm btn-outline-secondary">{{ __('Ignore') }}</button></form>
+                    @endif
+                </div>
             @else
                 <p>
                     <strong>{{ $pe->user?->name }}</strong>

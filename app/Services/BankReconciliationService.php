@@ -909,6 +909,7 @@ class BankReconciliationService
 
         foreach ($breakdown as $row) {
             $payment = PaymentExpected::create([
+                'bank_transaction_id' => $tx->id,
                 'user_id' => $row['user']->id,
                 'type' => 'membership',
                 'season_year' => $year,

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
+ * @property int|null $bank_transaction_id the transaction this row was created from via a manual/family split (several rows can share one)
  * @property int|null $user_id
  * @property string|null $type
  * @property int|null $event_id
@@ -39,7 +40,7 @@ class PaymentExpected extends Model
 
     protected $table = 'payment_expected';
 
-    protected $fillable = ['user_id', 'type', 'event_id', 'season_year', 'amount_due', 'communication', 'components', 'status', 'provisional', 'refund_review_needed', 'amount_paid', 'paid_at', 'reconciled_by', 'reconciled_at', 'bank_statement_ref', 'bank_statement_date', 'payment_method', 'note', 'insurance_registered_at'];
+    protected $fillable = ['bank_transaction_id', 'user_id', 'type', 'event_id', 'season_year', 'amount_due', 'communication', 'components', 'status', 'provisional', 'refund_review_needed', 'amount_paid', 'paid_at', 'reconciled_by', 'reconciled_at', 'bank_statement_ref', 'bank_statement_date', 'payment_method', 'note', 'insurance_registered_at'];
 
     protected function casts(): array
     {
@@ -56,5 +57,11 @@ class PaymentExpected extends Model
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
+    }
+
+    /** @return BelongsTo<BankTransaction, $this> */
+    public function bankTransaction(): BelongsTo
+    {
+        return $this->belongsTo(BankTransaction::class);
     }
 }

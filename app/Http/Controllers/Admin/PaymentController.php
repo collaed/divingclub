@@ -372,7 +372,7 @@ class PaymentController extends Controller
      */
     public function showTransaction(Request $request, BankTransaction $transaction): View
     {
-        $transaction->load('matchedPayment.user.detail', 'confirmedByUser');
+        $transaction->load('matchedPayment.user.detail', 'confirmedByUser', 'splitPayments.user.detail');
 
         $search = trim((string) $request->get('q', ''));
         $like = config('database.default') === 'pgsql' ? 'ilike' : 'like';
