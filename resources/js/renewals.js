@@ -42,6 +42,7 @@
         if (res.ok && data.ok) {
             row.classList.add('table-success');
             row.querySelector('[data-renewal-actions]').remove();
+            row.querySelector('[data-renewal-override-box]')?.remove();
             message(row, data.message, true);
             const counter = document.querySelector('[data-renewal-count]');
             if (counter) {
