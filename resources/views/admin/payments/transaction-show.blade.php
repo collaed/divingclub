@@ -26,7 +26,15 @@
                 <dt class="col-sm-3">{{ __('Statement ref.') }}</dt>
                 <dd class="col-sm-9">{{ $transaction->statement_ref ?: '—' }}</dd>
                 <dt class="col-sm-3">{{ __('Status') }}</dt>
-                <dd class="col-sm-9"><span class="badge bg-{{ $transaction->status === 'confirmed' ? 'success' : ($transaction->status === 'suggested' ? 'warning text-dark' : 'secondary') }}">{{ ucfirst($transaction->status) }}</span></dd>
+                <dd class="col-sm-9">
+                    <span class="badge bg-{{ $transaction->status === 'confirmed' ? 'success' : ($transaction->status === 'suggested' ? 'warning text-dark' : ($transaction->status === 'partially_assigned' ? 'info text-dark' : 'secondary')) }}">
+                        {{ $transaction->status === 'partially_assigned' ? __('Partially assigned') : ucfirst($transaction->status) }}
+                    </span>
+                </dd>
+                @if($transaction->status === 'partially_assigned')
+                    <dt class="col-sm-3">{{ __('Still pending') }}</dt>
+                    <dd class="col-sm-9">€{{ number_format((float) $transaction->pending_amount, 2, ',', ' ') }} — {{ $transaction->pending_note }}</dd>
+                @endif
                 @if($transaction->match_score || $transaction->match_reason)
                     <dt class="col-sm-3">{{ __('Match') }}</dt>
                     <dd class="col-sm-9">
@@ -170,11 +178,18 @@
             </div>
         </div>
 
+        @php $splitTarget = $transaction->status === 'partially_assigned' ? (float) $transaction->pending_amount : (float) $transaction->amount; @endphp
         <div class="card dc-card mt-3">
             <div class="card-header">{{ __('Split across multiple people') }}</div>
             <div class="card-body">
-                <p class="small text-muted mb-2">{{ __('One transfer covering several people\'s dues at once (e.g. a parent paying for themselves and two others in one go) — not limited to a registered family. Each share must add up to the transaction\'s own amount.') }}</p>
-                <form method="POST" action="{{ route('admin.payments.transactions.split', $transaction) }}" data-split-form data-split-total="{{ (float) $transaction->amount }}">
+                <p class="small text-muted mb-2">
+                    @if($transaction->status === 'partially_assigned')
+                        {{ __('Finish accounting for the €:amount still pending (:note).', ['amount' => number_format($splitTarget, 2, ',', ' '), 'note' => $transaction->pending_note]) }}
+                    @else
+                        {{ __('One transfer covering several people\'s dues at once (e.g. a parent paying for themselves and two others in one go) — not limited to a registered family. Each share must add up to the transaction\'s own amount.') }}
+                    @endif
+                </p>
+                <form method="POST" action="{{ route('admin.payments.transactions.split', $transaction) }}" data-split-form data-split-total="{{ $splitTarget }}">
                     @csrf
                     <div data-split-rows>
                         @foreach([0, 1] as $i)
@@ -202,9 +217,25 @@
                             <button type="button" class="btn btn-sm btn-outline-danger split-row-del">&#x2715;</button>
                         </div>
                     </template>
-                    <div class="d-flex gap-2 align-items-center">
+                    <div class="d-flex gap-2 align-items-center mb-2">
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="splitRowAdd">+ {{ __('Add person') }}</button>
                         <span class="small text-muted" data-split-running></span>
+                    </div>
+                    <details class="mb-2" data-pending-box>
+                        <summary class="small text-muted">{{ __('Part of this isn\'t resolved yet (no profile for them)…') }}</summary>
+                        <div class="d-flex gap-2 flex-wrap align-items-start mt-1">
+                            <input type="text" name="pending_note" maxlength="255" class="form-control form-control-sm" style="width:18rem" placeholder="{{ __('e.g. Camelia Chirita — no profile yet') }}" aria-label="{{ __('Who the pending share is for') }}" data-split-pending-note>
+                            <div class="input-group input-group-sm" style="width:10rem">
+                                <span class="input-group-text">€</span>
+                                <input type="number" step="0.01" min="0.01" name="pending_amount" class="form-control" aria-label="{{ __('Pending amount') }}" data-split-pending-amount>
+                            </div>
+                        </div>
+                        <div class="form-check mt-1">
+                            <input type="checkbox" name="pending_confirmed" value="1" class="form-check-input" id="pending-confirmed-{{ $transaction->id }}">
+                            <label class="form-check-label small text-muted" for="pending-confirmed-{{ $transaction->id }}">{{ __('I understand this amount isn\'t linked to a member account yet — it will be logged as unresolved until someone completes it.') }}</label>
+                        </div>
+                    </details>
+                    <div class="d-flex gap-2 align-items-center">
                         <button class="btn btn-sm btn-primary ms-auto">{{ __('Split & confirm') }}</button>
                     </div>
                 </form>
@@ -228,23 +259,25 @@
         rowsWrap.addEventListener('click', function(e){
             var del = e.target.closest('.split-row-del');
             if (!del) return;
-            if (rowsWrap.querySelectorAll('.split-row').length <= 2) return;
+            if (rowsWrap.querySelectorAll('.split-row').length <= 1) return;
             del.closest('.split-row')?.remove();
             updateRunning();
         });
 
         var runningEl = form.querySelector('[data-split-running]');
+        var pendingAmountInput = form.querySelector('[data-split-pending-amount]');
         var total = parseFloat(form.dataset.splitTotal || '0');
         function updateRunning(){
             var sum = 0;
             form.querySelectorAll('[data-split-amount]').forEach(function(i){ sum += parseFloat(i.value) || 0; });
+            sum += parseFloat(pendingAmountInput && pendingAmountInput.value) || 0;
             var diff = Math.round((total - sum) * 100) / 100;
             runningEl.textContent = diff === 0
                 ? '{{ __('Matches the transaction amount.') }}'
                 : '{{ __('Remaining to assign:') }} €' + diff.toFixed(2);
             runningEl.className = 'small ' + (diff === 0 ? 'text-success' : 'text-muted');
         }
-        form.addEventListener('input', function(e){ if (e.target.matches('[data-split-amount]')) updateRunning(); });
+        form.addEventListener('input', function(e){ if (e.target.matches('[data-split-amount], [data-split-pending-amount]')) updateRunning(); });
         updateRunning();
     })();
     </script>

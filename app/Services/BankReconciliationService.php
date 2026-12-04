@@ -860,17 +860,33 @@ class BankReconciliationService
      * happen to land on). The caller (controller) must already have checked
      * the amounts sum to the transaction's own amount; this trusts them.
      *
+     * A share with no account yet (e.g. a family member who hasn't been
+     * registered) is accepted as $pendingAmount/$pendingNote instead of a
+     * row — the transaction is left 'partially_assigned' rather than
+     * 'confirmed' so it stays visible as unfinished until someone resolves
+     * it (resolving is just calling this again, once a real row covers it,
+     * with $pendingAmount null or smaller than before).
+     *
      * @param  list<array{user: User, amount: float}>  $rows
      * @return list<PaymentExpected>
      */
-    public function splitAcrossMembers(BankTransaction $tx, array $rows): array
+    public function splitAcrossMembers(BankTransaction $tx, array $rows, ?float $pendingAmount = null, ?string $pendingNote = null): array
     {
         $created = $this->createAndConfirmSplit($tx, $rows, 'Split manually across multiple people');
 
-        Log::info('Bank reconciliation manual split created', [
+        $tx->update([
+            'status' => $pendingAmount !== null ? 'partially_assigned' : 'confirmed',
+            'pending_amount' => $pendingAmount,
+            'pending_note' => $pendingAmount !== null ? $pendingNote : null,
+        ]);
+
+        Log::info($pendingAmount !== null ? 'Bank reconciliation manual split created, part left pending a not-yet-existing member' : 'Bank reconciliation manual split created', [
             'bank_transaction_id' => $tx->id,
             'payment_expected_ids' => array_map(fn (PaymentExpected $p): int => $p->id, $created),
             'amount' => $tx->amount,
+            'pending_amount' => $pendingAmount,
+            'pending_note' => $pendingNote,
+            'confirmed_by' => auth()->id(),
         ]);
 
         return $created;

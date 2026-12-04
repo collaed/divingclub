@@ -163,6 +163,7 @@ class PaymentController extends Controller
         $summary = [
             'unmatched' => BankTransaction::where('status', 'unmatched')->count(),
             'matched' => BankTransaction::where('status', 'matched')->count(),
+            'partially_assigned' => BankTransaction::where('status', 'partially_assigned')->count(),
             'confirmed' => BankTransaction::where('status', 'confirmed')->count(),
         ];
 
@@ -305,21 +306,33 @@ class PaymentController extends Controller
         abort_if($transaction->status === 'confirmed', 403);
 
         $validated = $request->validate([
-            'user_ids' => ['required', 'array', 'min:2'],
+            'user_ids' => ['required', 'array', 'min:1'],
             'user_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
-            'amounts' => ['required', 'array', 'min:2'],
+            'amounts' => ['required', 'array', 'min:1'],
             'amounts.*' => ['required', 'numeric', 'min:0.01'],
+            'pending_amount' => ['nullable', 'numeric', 'min:0.01'],
+            'pending_note' => ['required_with:pending_amount', 'nullable', 'string', 'max:255'],
         ]);
 
         if (count($validated['user_ids']) !== count($validated['amounts'])) {
             return back()->with('error', __('Something went wrong submitting the form — please try again.'));
         }
 
-        $total = array_sum($validated['amounts']);
-        if (abs($total - (float) $transaction->amount) > 0.01) {
-            return back()->with('error', __('The shares (€:total) don\'t add up to the transaction amount (€:amount).', [
+        $pendingAmount = $validated['pending_amount'] ?? null;
+        if ($pendingAmount !== null && ! $request->boolean('pending_confirmed')) {
+            return back()->with('error', __('Confirm you are aware the pending share is not linked to a member account yet.'));
+        }
+
+        // Resuming an already-partially-assigned transaction: the amount
+        // still to account for is what was left pending last time, not the
+        // transaction's full amount (already accounted for by the earlier
+        // split).
+        $target = $transaction->status === 'partially_assigned' ? (float) $transaction->pending_amount : (float) $transaction->amount;
+        $total = array_sum($validated['amounts']) + ($pendingAmount ?? 0.0);
+        if (abs($total - $target) > 0.01) {
+            return back()->with('error', __('The shares (€:total) don\'t add up to the amount still to account for (€:amount).', [
                 'total' => number_format($total, 2, ',', ' '),
-                'amount' => number_format((float) $transaction->amount, 2, ',', ' '),
+                'amount' => number_format($target, 2, ',', ' '),
             ]));
         }
 
@@ -329,9 +342,11 @@ class PaymentController extends Controller
             $rows[] = ['user' => $users[$userId], 'amount' => (float) $validated['amounts'][$i]];
         }
 
-        app(BankReconciliationService::class)->splitAcrossMembers($transaction, $rows);
+        app(BankReconciliationService::class)->splitAcrossMembers($transaction, $rows, $pendingAmount, $validated['pending_note'] ?? null);
 
-        return back()->with('success', __('Payment split across :count people and confirmed.', ['count' => count($rows)]));
+        return back()->with('success', $pendingAmount !== null
+            ? __('Payment split across :count people — €:amount still pending.', ['count' => count($rows), 'amount' => number_format($pendingAmount, 2, ',', ' ')])
+            : __('Payment split across :count people and confirmed.', ['count' => count($rows)]));
     }
 
     /**

@@ -112,4 +112,80 @@ class BankTransactionSplitTest extends TestCase
             'amounts' => [100, 100],
         ])->assertForbidden();
     }
+
+    public function test_leaving_a_share_pending_for_a_not_yet_existing_member_creates_the_known_rows_and_marks_the_rest_pending(): void
+    {
+        $bureau = $this->createBureauUser();
+        $mother = $this->member('Bacalu');
+        $father = $this->member('Chirita');
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 529.00, 'communication' => 'family dues', 'status' => 'unmatched']);
+
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.split', $tx), [
+            'user_ids' => [$mother->id, $father->id],
+            'amounts' => [215, 215],
+            'pending_amount' => 99,
+            'pending_note' => 'Camelia Chirita — no profile yet',
+            'pending_confirmed' => '1',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $tx->refresh();
+        $this->assertSame('partially_assigned', $tx->status);
+        $this->assertEqualsWithDelta(99.0, (float) $tx->pending_amount, 0.001);
+        $this->assertSame('Camelia Chirita — no profile yet', $tx->pending_note);
+
+        foreach ([$mother, $father] as $member) {
+            $payment = PaymentExpected::where('user_id', $member->id)->first();
+            $this->assertSame('paid', $payment?->status);
+            $this->assertEqualsWithDelta(215.0, (float) $payment->amount_paid, 0.001);
+        }
+        $this->assertSame(2, PaymentExpected::count());
+    }
+
+    public function test_leaving_a_share_pending_without_confirming_awareness_is_refused(): void
+    {
+        $bureau = $this->createBureauUser();
+        $mother = $this->member('Bacalu');
+        $father = $this->member('Chirita');
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 529.00, 'communication' => 'family dues', 'status' => 'unmatched']);
+
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.split', $tx), [
+            'user_ids' => [$mother->id, $father->id],
+            'amounts' => [215, 215],
+            'pending_amount' => 99,
+            'pending_note' => 'Camelia Chirita — no profile yet',
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertSame('unmatched', $tx->refresh()->status);
+        $this->assertSame(0, PaymentExpected::count());
+    }
+
+    public function test_completing_a_partially_assigned_transaction_once_the_missing_member_exists(): void
+    {
+        $bureau = $this->createBureauUser();
+        $mother = $this->member('Bacalu');
+        $father = $this->member('Chirita');
+        $tx = BankTransaction::create([
+            'transaction_date' => now(), 'amount' => 529.00, 'communication' => 'family dues',
+            'status' => 'partially_assigned', 'pending_amount' => 99.00, 'pending_note' => 'Camelia Chirita — no profile yet',
+        ]);
+        PaymentExpected::create([
+            'user_id' => $mother->id, 'type' => 'membership', 'season_year' => '2027',
+            'amount_due' => 215, 'amount_paid' => 215, 'status' => 'paid', 'communication' => 'x',
+        ]);
+
+        $child = $this->member('Chirita');
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.split', $tx), [
+            'user_ids' => [$child->id],
+            'amounts' => [99],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $tx->refresh();
+        $this->assertSame('confirmed', $tx->status);
+        $this->assertNull($tx->pending_amount);
+        $this->assertNull($tx->pending_note);
+
+        $payment = PaymentExpected::where('user_id', $child->id)->first();
+        $this->assertSame('paid', $payment?->status);
+        $this->assertEqualsWithDelta(99.0, (float) $payment->amount_paid, 0.001);
+    }
 }
