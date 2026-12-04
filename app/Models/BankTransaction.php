@@ -21,12 +21,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $status
  * @property string|null $statement_ref
  * @property string|null $confirmed_by
+ * @property string|null $pending_amount the share of this transaction not yet linked to a member account (e.g. a family member with no profile yet) — only set while status is 'partially_assigned'
+ * @property string|null $pending_note who or what the pending share is for
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 class BankTransaction extends Model
 {
-    protected $fillable = ['transaction_date', 'amount', 'communication', 'counterparty', 'matched_payment_id', 'match_score', 'match_reason', 'status', 'statement_ref', 'confirmed_by'];
+    protected $fillable = ['transaction_date', 'amount', 'communication', 'counterparty', 'matched_payment_id', 'match_score', 'match_reason', 'status', 'statement_ref', 'confirmed_by', 'pending_amount', 'pending_note'];
 
     protected function casts(): array
     {

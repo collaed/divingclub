@@ -5,9 +5,10 @@
     </div>
 
     <div class="row mb-4">
-        <div class="col-md-4"><div class="card dc-card text-center p-3"><h5>{{ $summary['unmatched'] }}</h5><small class="text-muted">{{ __('Unmatched') }}</small></div></div>
-        <div class="col-md-4"><div class="card dc-card text-center p-3"><h5 class="text-warning">{{ $summary['matched'] ?? $summary['suggested'] ?? 0 }}</h5><small class="text-muted">{{ __('Matched (pending confirm)') }}</small></div></div>
-        <div class="col-md-4"><div class="card dc-card text-center p-3"><h5 class="text-success">{{ $summary['confirmed'] }}</h5><small class="text-muted">{{ __('Confirmed') }}</small></div></div>
+        <div class="col-md-3"><div class="card dc-card text-center p-3"><h5>{{ $summary['unmatched'] }}</h5><small class="text-muted">{{ __('Unmatched') }}</small></div></div>
+        <div class="col-md-3"><div class="card dc-card text-center p-3"><h5 class="text-warning">{{ $summary['matched'] ?? $summary['suggested'] ?? 0 }}</h5><small class="text-muted">{{ __('Matched (pending confirm)') }}</small></div></div>
+        <div class="col-md-3"><div class="card dc-card text-center p-3"><h5 class="text-info">{{ $summary['partially_assigned'] ?? 0 }}</h5><small class="text-muted">{{ __('Partially assigned') }}</small></div></div>
+        <div class="col-md-3"><div class="card dc-card text-center p-3"><h5 class="text-success">{{ $summary['confirmed'] }}</h5><small class="text-muted">{{ __('Confirmed') }}</small></div></div>
     </div>
 
     <div class="row mb-4">
@@ -56,11 +57,16 @@
             <thead><tr><th>{{ __('Date') }}</th><th>{{ __('Amount') }}</th><th>{{ __('Communication') }}</th><th>{{ __('Match') }}</th><th>{{ __('Score') }}</th><th>{{ __('Status') }}</th><th></th></tr></thead>
             <tbody>
             @foreach($transactions as $tx)
-                <tr class="{{ $tx->status === 'confirmed' ? 'table-success' : ($tx->status === 'suggested' ? 'table-warning' : '') }}">
+                <tr class="{{ $tx->status === 'confirmed' ? 'table-success' : ($tx->status === 'suggested' ? 'table-warning' : ($tx->status === 'partially_assigned' ? 'table-info' : '')) }}">
                     <td>{{ $tx->transaction_date->format('d/m/Y') }}</td>
                     <td>€{{ number_format($tx->amount, 2) }}</td>
                     <td class="small"><a href="{{ route('admin.payments.transactions.show', $tx) }}">{{ Str::limit($tx->communication, 40) }}</a></td>
-                    <td class="small">{{ $tx->matchedPayment?->user?->name }}</td>
+                    <td class="small">
+                        {{ $tx->matchedPayment?->user?->name }}
+                        @if($tx->status === 'partially_assigned')
+                            <div class="text-info">€{{ number_format((float) $tx->pending_amount, 2) }} {{ __('pending') }} — {{ $tx->pending_note }}</div>
+                        @endif
+                    </td>
                     <td>
                         @if($tx->match_score)
                             <span @if($tx->match_reason) title="{{ $tx->match_reason }}" style="cursor:help" @endif>{{ $tx->match_score }}%{{ $tx->match_reason ? ' 🤖' : '' }}</span>
@@ -68,13 +74,13 @@
                             <span title="{{ $tx->match_reason }}" style="cursor:help" class="text-muted">{{ __('Manual') }}</span>
                         @endif
                     </td>
-                    <td><span class="badge bg-{{ $tx->status === 'confirmed' ? 'success' : ($tx->status === 'suggested' ? 'warning text-dark' : 'secondary') }}">{{ ucfirst($tx->status) }}</span></td>
+                    <td><span class="badge bg-{{ $tx->status === 'confirmed' ? 'success' : ($tx->status === 'suggested' ? 'warning text-dark' : ($tx->status === 'partially_assigned' ? 'info text-dark' : 'secondary')) }}">{{ $tx->status === 'partially_assigned' ? __('Partially assigned') : ucfirst($tx->status) }}</span></td>
                     <td class="text-nowrap">
                         <a href="{{ route('admin.payments.transactions.show', $tx) }}" class="btn btn-sm btn-outline-primary">{{ __('Details') }}</a>
                         @if($tx->status === 'suggested')
                             <form method="POST" action="{{ route('admin.payments.confirm-match', $tx) }}" class="d-inline">@csrf <button class="btn btn-sm btn-success">✓</button></form>
                         @endif
-                        @if($tx->status !== 'confirmed' && $tx->status !== 'ignored')
+                        @if($tx->status !== 'confirmed' && $tx->status !== 'ignored' && $tx->status !== 'partially_assigned')
                             <form method="POST" action="{{ route('admin.payments.ignore', $tx) }}" class="d-inline">@csrf <button class="btn btn-sm btn-outline-secondary">✕</button></form>
                         @endif
                     </td>
