@@ -104,4 +104,29 @@ reads the same way everywhere. Live on staging and production.
 - Decision: Use SFTP drop-box (ecb.pm) instead for now (more control, simpler ops)
 - If revisited: Use rclone + Google Drive API with incremental syncs
 
+## Consistent payment-status color coding (deferred)
+
+**Idea:** Payment/reconciliation statuses across Renewals, Reconciliation,
+the transaction detail page, and the Action Checklist currently use
+`success`/`warning`/`danger`/`info`/`secondary` somewhat ad hoc per page
+rather than one shared mapping. Raised 2026-12-04 while building the
+partially-assigned split feature, when "Partially assigned" ended up `info`
+(blue) with no app-wide rule to check it against.
+- **Proposed mapping**, matching common billing-tool convention (Stripe,
+  QuickBooks, Xero) so it reads as familiar rather than invented: green =
+  paid/received, amber = expected/pending/partial, red = overdue/missing/
+  no-match, blue = needs a human decision (suggested match, partially
+  assigned — distinct from "overdue": nothing's wrong, just unresolved),
+  grey = neutral/not applicable.
+- **Action buttons should mostly stay neutral** (`btn-outline-*`) rather than
+  borrowing status colors, so a colored button is never confused with a
+  status badge — with one deliberate exception: a "Mark as paid"/"Confirm"
+  button in green is near-universal (the action visibly leads to the green
+  state), worth keeping colored on purpose.
+- Touches every status badge/button on: `admin/payments/renewals.blade.php`,
+  `admin/payments/reconciliation.blade.php`, `admin/payments/transaction-show.blade.php`,
+  the Action Checklist, and `profile/partials/member-transactions.blade.php`.
+
+**Status:** Deferred, not started.
+
 **Status:** Deferred. Current approach: SFTP to ecb.pm drop-box.

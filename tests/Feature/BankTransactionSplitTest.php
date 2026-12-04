@@ -74,6 +74,12 @@ class BankTransactionSplitTest extends TestCase
         }
 
         $this->actingAs($bureau)->get(route('admin.profile.show', $a).'?tab=renewal')->assertOk();
+
+        // The transaction's own detail page must list every person the
+        // split paid, not just the first (matched_payment_id only ever
+        // points at one of them).
+        $this->actingAs($bureau)->get(route('admin.payments.transactions.show', $tx))
+            ->assertOk()->assertSeeInOrder([$a->name, $b->name, $c->name]);
     }
 
     public function test_shares_that_dont_add_up_to_the_transaction_amount_are_refused(): void
