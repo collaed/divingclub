@@ -914,6 +914,7 @@ class BankReconciliationService
                 'season_year' => $year,
                 'amount_due' => $row['amount'],
                 'amount_paid' => $row['amount'],
+                'components' => [],
                 'status' => 'paid',
                 'paid_at' => $tx->transaction_date,
                 'reconciled_by' => auth()->user()?->name,
