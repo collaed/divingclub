@@ -68,7 +68,12 @@ class BankTransactionSplitTest extends TestCase
             $this->assertSame('paid', $payment?->status);
             $this->assertEqualsWithDelta(100.0, (float) $payment->amount_paid, 0.001);
             $this->assertContains('2027', $member->fresh()->detail->cotisation_years ?? []);
+            // components must never be null — FeeCalculationService::labelComponents()
+            // (used by the member-transactions profile partial) requires an array.
+            $this->assertSame([], $payment->components);
         }
+
+        $this->actingAs($bureau)->get(route('admin.profile.show', $a).'?tab=renewal')->assertOk();
     }
 
     public function test_shares_that_dont_add_up_to_the_transaction_amount_are_refused(): void
