@@ -195,10 +195,7 @@ drifted — fixed same day) plus 5 more patterns:
   26 call sites migrated.
 
 **Status:** All 5 patterns now fully shipped (commits `1b87b3f4`, `f2449fc2`,
-and the `window.ajax` migration sweep that followed), full suite green.
-
-**Status:** Shipped to staging (commit `1b87b3f4`), full suite green. Open
-follow-up: migrating the remaining ~20 Blade files to `window.ajax()`.
+`9232ad9d`), full suite green.
 
 ## Trip-settlement hardening: 5 findings from an adversarial QA pass (deferred)
 
@@ -244,5 +241,19 @@ never started. Known, already-documented risks worth a dedicated look:
   the earlier prod→staging data-refresh pass (user #324) — everyone else is
   `eddy.collart+uXXX@gmail.com` or an `@example.test` QA fixture.
 - Backup exposure / retention — not yet audited this round.
+
+**Status:** Deferred, not started.
+
+## Public "Statuts" and "Règlement" pages (deferred)
+
+**Idea:** The club's bylaws (statuts) and internal regulations (règlement
+intérieur) have no page on the site — checked the Library and the CMS
+articles on prod on 2026-12-05 and found neither document there under any
+near-spelling of the name. Public pages already go through the CMS Article
+system (`/article/{slug}`, `HomeController::showArticle`, linkable from a
+menu item), so the natural shape is two Articles (or one page with both, if
+the actual documents turn out to be short) rather than a new page type.
+Needs the actual statuts/règlement text or source document from the user
+before this can be scoped further — not yet started.
 
 **Status:** Deferred, not started.
