@@ -72,36 +72,46 @@ Route::post('/members/{user}/send-reset', [MemberController::class, 'sendReset']
 Route::post('/members/{user}/personal-alias', [MemberController::class, 'activatePersonalAlias'])->name('members.personal-alias.activate');
 Route::delete('/members/{user}', [MemberController::class, 'archive'])->name('members.archive');
 
-// Articles & Links
-Route::resource('articles', ArticleController::class)->except('show');
-Route::post('articles/{article}/translate', [ArticleController::class, 'translate'])->name('articles.translate');
-Route::patch('articles/{article}/toggle-publish', [ArticleController::class, 'togglePublish'])->name('articles.toggle-publish');
-Route::post('articles/{article}/upload-image', [ArticleController::class, 'uploadImage'])->name('articles.upload-image');
+// Articles — "manage articles" only, narrower than the bureau wall this file
+// is already wrapped in.
+Route::middleware('can:manage articles')->group(function (): void {
+    Route::resource('articles', ArticleController::class)->except('show');
+    Route::post('articles/{article}/translate', [ArticleController::class, 'translate'])->name('articles.translate');
+    Route::patch('articles/{article}/toggle-publish', [ArticleController::class, 'togglePublish'])->name('articles.toggle-publish');
+    Route::post('articles/{article}/upload-image', [ArticleController::class, 'uploadImage'])->name('articles.upload-image');
 
-// Per-locale translation editing — {locale} is constrained (via a route-local
-// ->where(), NOT the global Route::pattern() — routes/web.php already has its
-// own unrelated /locale/{locale} language switcher, and a global pattern would
-// silently constrain that one too) to the codes config/languages.php actually
-// defines, so a bogus locale 404s instead of reaching the controller.
-Route::get('articles/{article}/translations', [ArticleController::class, 'translations'])->name('articles.translations');
-$localePattern = implode('|', array_keys(config('languages', [])));
-Route::get('articles/{article}/translations/{locale}', [ArticleController::class, 'editTranslation'])->name('articles.translations.edit')->where('locale', $localePattern);
-Route::put('articles/{article}/translations/{locale}', [ArticleController::class, 'updateTranslation'])->name('articles.translations.update')->where('locale', $localePattern);
-Route::post('articles/{article}/translations/{locale}/regenerate', [ArticleController::class, 'regenerateTranslation'])->name('articles.translations.regenerate')->where('locale', $localePattern);
+    // Per-locale translation editing — {locale} is constrained (via a
+    // route-local ->where(), NOT the global Route::pattern() — routes/web.php
+    // already has its own unrelated /locale/{locale} language switcher, and a
+    // global pattern would silently constrain that one too) to the codes
+    // config/languages.php actually defines, so a bogus locale 404s instead
+    // of reaching the controller.
+    Route::get('articles/{article}/translations', [ArticleController::class, 'translations'])->name('articles.translations');
+    $localePattern = implode('|', array_keys(config('languages', [])));
+    Route::get('articles/{article}/translations/{locale}', [ArticleController::class, 'editTranslation'])->name('articles.translations.edit')->where('locale', $localePattern);
+    Route::put('articles/{article}/translations/{locale}', [ArticleController::class, 'updateTranslation'])->name('articles.translations.update')->where('locale', $localePattern);
+    Route::post('articles/{article}/translations/{locale}/regenerate', [ArticleController::class, 'regenerateTranslation'])->name('articles.translations.regenerate')->where('locale', $localePattern);
+});
 Route::resource('links', LinkController::class)->only(['index', 'store', 'destroy']);
 
 // Navigation (main navbar dropdowns) — create/edit/delete all happen
 // in-place on the index page via AJAX, so only these four actions exist.
 Route::resource('menu-items', MenuItemController::class)->only(['index', 'store', 'update', 'destroy']);
 
-// Newsletters
-Route::resource('newsletters', NewsletterController::class)->except('show');
-Route::get('newsletters/{newsletter}', [NewsletterController::class, 'show'])->name('newsletters.show');
-Route::post('newsletters/{newsletter}/submit', [NewsletterController::class, 'submit'])->name('newsletters.submit');
-Route::post('newsletters/{newsletter}/withdraw', [NewsletterController::class, 'withdraw'])->name('newsletters.withdraw');
-Route::post('newsletters/{newsletter}/send', [NewsletterController::class, 'send'])->name('newsletters.send');
-Route::get('newsletters/{newsletter}/preview-email', [NewsletterController::class, 'preview'])->name('newsletters.preview-email');
-Route::get('newsletters/{newsletter}/test-send', [NewsletterController::class, 'testSend'])->name('newsletters.test-send');
+// Newsletters — "send newsletters" only (bureau_master/bureau_technical),
+// narrower than the bureau wall this file is already wrapped in. Does NOT
+// cover newsletters.review/newsletters.approve (routes/web.php) — reviewing
+// and approving a newsletter is deliberately open to the whole bureau as a
+// 3-approval quorum check, separate from who may compose/send one.
+Route::middleware('can:send newsletters')->group(function (): void {
+    Route::resource('newsletters', NewsletterController::class)->except('show');
+    Route::get('newsletters/{newsletter}', [NewsletterController::class, 'show'])->name('newsletters.show');
+    Route::post('newsletters/{newsletter}/submit', [NewsletterController::class, 'submit'])->name('newsletters.submit');
+    Route::post('newsletters/{newsletter}/withdraw', [NewsletterController::class, 'withdraw'])->name('newsletters.withdraw');
+    Route::post('newsletters/{newsletter}/send', [NewsletterController::class, 'send'])->name('newsletters.send');
+    Route::get('newsletters/{newsletter}/preview-email', [NewsletterController::class, 'preview'])->name('newsletters.preview-email');
+    Route::get('newsletters/{newsletter}/test-send', [NewsletterController::class, 'testSend'])->name('newsletters.test-send');
+});
 Route::get('email-stats', [EmailStatsController::class, 'index'])->name('email-stats');
 
 // Document Library
@@ -156,19 +166,21 @@ Route::post('/guardians/consent', [GuardianController::class, 'storeConsent'])->
 Route::delete('/guardians/consent/{consent}', [GuardianController::class, 'revokeConsent'])->name('guardians.consent.revoke');
 Route::get('/guardians/consent/{consent}/download', [GuardianController::class, 'downloadConsent'])->name('guardians.consent.download');
 
-// Dive Sites
-Route::get('/dive-sites', [DiveSiteController::class, 'index'])->name('dive-sites.index');
-Route::get('/dive-sites/create', [DiveSiteController::class, 'create'])->name('dive-sites.create');
-Route::post('/dive-sites', [DiveSiteController::class, 'store'])->name('dive-sites.store');
-Route::get('/dive-sites/{diveSite}/edit', [DiveSiteController::class, 'edit'])->name('dive-sites.edit');
-Route::put('/dive-sites/{diveSite}', [DiveSiteController::class, 'update'])->name('dive-sites.update');
-Route::delete('/dive-sites/{diveSite}', [DiveSiteController::class, 'destroy'])->name('dive-sites.destroy');
+// Dive Sites + Dive Group Rules — "manage dive sites" only, narrower than
+// the bureau wall this file is already wrapped in.
+Route::middleware('can:manage dive sites')->group(function (): void {
+    Route::get('/dive-sites', [DiveSiteController::class, 'index'])->name('dive-sites.index');
+    Route::get('/dive-sites/create', [DiveSiteController::class, 'create'])->name('dive-sites.create');
+    Route::post('/dive-sites', [DiveSiteController::class, 'store'])->name('dive-sites.store');
+    Route::get('/dive-sites/{diveSite}/edit', [DiveSiteController::class, 'edit'])->name('dive-sites.edit');
+    Route::put('/dive-sites/{diveSite}', [DiveSiteController::class, 'update'])->name('dive-sites.update');
+    Route::delete('/dive-sites/{diveSite}', [DiveSiteController::class, 'destroy'])->name('dive-sites.destroy');
 
-// Dive Group Rules
-Route::get('/dive-group-rules', [DiveGroupRuleController::class, 'index'])->name('dive-group-rules.index');
-Route::post('/dive-group-rules', [DiveGroupRuleController::class, 'store'])->name('dive-group-rules.store');
-Route::put('/dive-group-rules/{rule}', [DiveGroupRuleController::class, 'update'])->name('dive-group-rules.update');
-Route::delete('/dive-group-rules/{rule}', [DiveGroupRuleController::class, 'destroy'])->name('dive-group-rules.destroy');
+    Route::get('/dive-group-rules', [DiveGroupRuleController::class, 'index'])->name('dive-group-rules.index');
+    Route::post('/dive-group-rules', [DiveGroupRuleController::class, 'store'])->name('dive-group-rules.store');
+    Route::put('/dive-group-rules/{rule}', [DiveGroupRuleController::class, 'update'])->name('dive-group-rules.update');
+    Route::delete('/dive-group-rules/{rule}', [DiveGroupRuleController::class, 'destroy'])->name('dive-group-rules.destroy');
+});
 
 // Annual Report
 Route::get('/annual-report', [AnnualReportController::class, 'show'])->name('annual-report');
@@ -178,21 +190,25 @@ Route::get('/medical-export', [MedicalExportController::class, 'exportList'])->n
 Route::get('/medical-certificates', [MedicalExportController::class, 'downloadCertificates'])->name('medical-certificates');
 
 // Seasons
-Route::get('/seasons', [SeasonController::class, 'index'])->name('seasons.index');
-Route::get('/seasons/create', [SeasonController::class, 'create'])->name('seasons.create');
-Route::post('/seasons', [SeasonController::class, 'store'])->name('seasons.store');
-Route::get('/seasons/{season}', [SeasonController::class, 'show'])->name('seasons.show');
-Route::delete('/seasons/{season}', [SeasonController::class, 'destroy'])->name('seasons.destroy');
-Route::post('/seasons/{season}/activate', [SeasonController::class, 'activate'])->name('seasons.activate');
-Route::post('/seasons/{season}/taper', [SeasonController::class, 'updateTaper'])->name('seasons.taper.update');
-Route::post('/seasons/{season}/minor-fee', [SeasonController::class, 'updateMinorFee'])->name('seasons.minor-fee.update');
-Route::post('/seasons/{season}/holidays', [SeasonController::class, 'storeHoliday'])->name('seasons.holiday.store');
-Route::delete('/seasons/holidays/{holiday}', [SeasonController::class, 'destroyHoliday'])->name('seasons.holiday.destroy');
-Route::post('/seasons/{season}/patterns', [SeasonController::class, 'storePattern'])->name('seasons.pattern.store');
-Route::delete('/seasons/patterns/{pattern}', [SeasonController::class, 'destroyPattern'])->name('seasons.pattern.destroy');
-Route::put('/seasons/patterns/{pattern}', [SeasonController::class, 'updatePattern'])->name('seasons.pattern.update');
-Route::get('/seasons/{season}/preview', [SeasonController::class, 'previewGeneration'])->name('seasons.preview');
-Route::post('/seasons/{season}/generate', [SeasonController::class, 'generateEvents'])->name('seasons.generate');
+// Seasons — "manage seasons" only, narrower than the bureau wall this file
+// is already wrapped in.
+Route::middleware('can:manage seasons')->group(function (): void {
+    Route::get('/seasons', [SeasonController::class, 'index'])->name('seasons.index');
+    Route::get('/seasons/create', [SeasonController::class, 'create'])->name('seasons.create');
+    Route::post('/seasons', [SeasonController::class, 'store'])->name('seasons.store');
+    Route::get('/seasons/{season}', [SeasonController::class, 'show'])->name('seasons.show');
+    Route::delete('/seasons/{season}', [SeasonController::class, 'destroy'])->name('seasons.destroy');
+    Route::post('/seasons/{season}/activate', [SeasonController::class, 'activate'])->name('seasons.activate');
+    Route::post('/seasons/{season}/taper', [SeasonController::class, 'updateTaper'])->name('seasons.taper.update');
+    Route::post('/seasons/{season}/minor-fee', [SeasonController::class, 'updateMinorFee'])->name('seasons.minor-fee.update');
+    Route::post('/seasons/{season}/holidays', [SeasonController::class, 'storeHoliday'])->name('seasons.holiday.store');
+    Route::delete('/seasons/holidays/{holiday}', [SeasonController::class, 'destroyHoliday'])->name('seasons.holiday.destroy');
+    Route::post('/seasons/{season}/patterns', [SeasonController::class, 'storePattern'])->name('seasons.pattern.store');
+    Route::delete('/seasons/patterns/{pattern}', [SeasonController::class, 'destroyPattern'])->name('seasons.pattern.destroy');
+    Route::put('/seasons/patterns/{pattern}', [SeasonController::class, 'updatePattern'])->name('seasons.pattern.update');
+    Route::get('/seasons/{season}/preview', [SeasonController::class, 'previewGeneration'])->name('seasons.preview');
+    Route::post('/seasons/{season}/generate', [SeasonController::class, 'generateEvents'])->name('seasons.generate');
+});
 
 // Federations & their certification levels live in routes/web.php, gated by
 // `can:manage federations` (delegated to the technical_dir role) instead of a

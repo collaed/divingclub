@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\EmailLog;
 use App\Models\MemberDetail;
 use App\Models\MemberStatus;
 use App\Models\Role;
@@ -158,5 +159,26 @@ class VoteWorkflowTest extends TestCase
 
         // Both admin and member should get tokens (both verified)
         $this->assertTrue(VoteToken::where('vote_id', $vote->id)->where('user_id', $member->id)->exists());
+    }
+
+    /**
+     * sendTokens() used to always queue a real email regardless of staging
+     * mode — VoteGroupController's own sendTokens() already captured instead
+     * (status 'staging_captured') on staging, so a vote created through this
+     * older, single-vote flow could still send a real voting-link email to a
+     * real address on staging. Same check now applies to both.
+     */
+    public function test_send_tokens_is_captured_not_sent_in_staging_mode(): void
+    {
+        config(['app.staging_mode' => true, 'app.staging_use_smtp' => false]);
+
+        $admin = $this->admin();
+        $vote = Vote::create(['title' => 'Staging Test', 'mode' => 'simple', 'status' => 'open', 'allow_change' => true, 'allow_multiple' => false, 'created_by' => $admin->id]);
+        VoteToken::create(['vote_id' => $vote->id, 'user_id' => $admin->id, 'token' => 'tok-'.$admin->id]);
+
+        $this->actingAs($admin)->post("/admin/votes/{$vote->id}/send-tokens");
+
+        $log = EmailLog::where('template_slug', 'vote-token-'.$vote->id)->firstOrFail();
+        $this->assertSame('staging_captured', $log->status);
     }
 }

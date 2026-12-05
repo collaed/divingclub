@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Group;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\Feature\Concerns\SeedsRoles;
 use Tests\TestCase;
 
@@ -154,11 +155,12 @@ class MenuItemControllerTest extends TestCase
 
     public function test_bureau_user_without_manage_articles_permission_is_forbidden(): void
     {
-        // seedRoles() replaces bureau_master's permission set with a fixed
-        // list that excludes 'manage articles' (the real app grants it via
-        // migrations, which this lighter test helper intentionally doesn't
-        // replicate) — giving us a bureau role that clears the route-level
-        // gate but should still be denied by the request's own authorize().
+        // seedRoles() gives bureau_master every permission (matching the
+        // real app). Revoke just this one, locally to this test only, to get
+        // a role that clears the route-level gate but should still be denied
+        // by the request's own authorize().
+        Role::findByName('bureau_master', 'web')->revokePermissionTo('manage articles');
+
         $bureauWithoutPermission = User::factory()->create(['email_verified_at' => now()]);
         $bureauWithoutPermission->assignRole('bureau_master');
 

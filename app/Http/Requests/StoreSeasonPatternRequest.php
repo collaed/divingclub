@@ -11,7 +11,7 @@ class StoreSeasonPatternRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return auth()->user()?->isBureau() ?? false;
+        return auth()->user()?->can('manage seasons') ?? false;
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */

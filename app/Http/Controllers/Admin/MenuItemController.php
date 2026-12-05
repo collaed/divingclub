@@ -49,6 +49,8 @@ class MenuItemController extends Controller
 
     public function destroy(MenuItem $menuItem): RedirectResponse|JsonResponse
     {
+        abort_unless(auth()->user()?->can('manage articles'), 403);
+
         $menuItem->delete();
 
         if (request()->expectsJson()) {
