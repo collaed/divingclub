@@ -150,45 +150,48 @@ same-day fix as clear-cut:
 
 **Status:** Deferred, not started.
 
-## Duplication audit: 4 remaining patterns (deferred)
+## Duplication audit: 4 remaining patterns (done 2026-12-05)
 
 **Idea:** A 2026-12-05 duplication audit (prompted by "do we have many cases
 of the same code being repeated instead of functions being invoked?") found
 one real bug from duplication (two vote controllers' email-sending logic had
-drifted — fixed same day) plus 5 more patterns, 4 of which are still just
-findings:
+drifted — fixed same day) plus 5 more patterns:
 - **The same "current medical document" query fragment
   (`category = medical AND is_current = true`) reimplemented ~15 times**
   across `DashboardController` (6 of the 15), `MedicalExportController`,
   `MedicalReviewController`, `EmailController`, `DocumentDispatchController`,
   `HomeController`, `ProfileController`, `SendMedicalReminders`, even
   `MedicalComplianceService` itself (3 times) and `MemberExportService`.
-  Fix: a `Document::scopeCurrentMedical()` (or a `User::currentMedicalDocument()`
-  relation) as the single source of truth.
+  **Fixed:** `Document::scopeCurrentMedical()` is now the single source of
+  truth; all call sites use it.
 - **CSV-export streaming boilerplate duplicated 3×**
   (`AuditLogController`, `DashboardController::exportCsv`,
   `MedicalExportController`) — `fopen('php://output')`/`fputcsv`/headers
-  ceremony, only the header row and row-mapping actually differ. Fix: a small
-  `CsvStreamer` helper.
+  ceremony, only the header row and row-mapping actually differ.
+  **Fixed:** `App\Helpers\CsvStreamer`; covered by `tests/Feature/CsvExportTest.php`.
 - **XLSX "styled header + freeze pane + autosize" block duplicated
   near-verbatim** in `MemberExportController` and
   `EventController::exportParticipants` (same shape of duplicate as the
-  zip-extraction one already fixed into `SafeZipExtractor` — same fix
-  pattern applies: a `SpreadsheetExportHelper` in `app/Helpers/`).
+  zip-extraction one already fixed into `SafeZipExtractor`).
+  **Fixed:** `App\Helpers\SpreadsheetExportHelper`.
 - **~20 Blade files hand-roll the same CSRF-header/fetch-wrapper pair**
   for the project's "in-place AJAX" convention
   (`.kiro/steering/in-place-ajax.md`) instead of a shared helper — `window.showToast`
   already does this correctly (defined once, reused everywhere); the
-  fetch-wrapper half of the same convention doesn't have an equivalent yet.
-  Fix: a small `window.ajax(url, opts)` global in `app.js`, mirroring
-  `showToast`'s own pattern.
-- *(Lower priority, cosmetic rather than behavioral — not urgent)*: EUR
-  currency formatting (`number_format($x, 2, ',', ' ')`) repeated 26× with
-  no `money()` helper or `@money` Blade directive.
+  fetch-wrapper half of the same convention didn't have an equivalent.
+  **Partially fixed:** `window.ajax(url, opts)` added in `layout.blade.php`,
+  mirroring `showToast`'s own pattern; `resources/js/renewals.js` migrated to
+  it as the first proven consumer. The other ~20 Blade files with the same
+  inline pattern still need migrating one at a time (each is a page that
+  needs a real click-through, not a blind find/replace) — tracked here as
+  the remaining work on this item.
+- *(Lower priority, cosmetic rather than behavioral)*: EUR currency
+  formatting (`number_format($x, 2, ',', ' ')`) repeated 26×.
+  **Fixed:** `@money()` Blade directive / `App\Helpers\MoneyFormatter`; all
+  26 call sites migrated.
 
-**Status:** Deferred, not started (the vote-controller bug itself is fixed —
-see CHANGELOG-equivalent staging notes; this entry is just the remaining 4
-patterns).
+**Status:** Shipped to staging (commit `1b87b3f4`), full suite green. Open
+follow-up: migrating the remaining ~20 Blade files to `window.ajax()`.
 
 ## Trip-settlement hardening: 5 findings from an adversarial QA pass (deferred)
 
