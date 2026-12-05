@@ -298,16 +298,14 @@
         // the pending-share checkbox) must not wipe the rows/amounts the
         // bureau already typed in with a full-page reload.
         var messageEl = form.querySelector('[data-split-message]');
-        var csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
         form.addEventListener('submit', function(e){
             e.preventDefault();
             var submitBtn = form.querySelector('button:not([type="button"])');
             submitBtn.disabled = true;
             messageEl.textContent = '';
 
-            fetch(form.action, {
+            window.ajax(form.action, {
                 method: 'POST',
-                headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 body: new FormData(form),
             }).then(async function(r){
                 var data = await r.json().catch(function(){ return {}; });

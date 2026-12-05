@@ -67,9 +67,8 @@
     @push('scripts')
     <script>
     (function () {
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
         const board = document.querySelector('[data-kanban-board]');
-        if (!board || !csrf) { return; }
+        if (!board) { return; }
 
         function columnFor(status) {
             return board.querySelector('[data-kanban-column="' + status + '"]');
@@ -111,9 +110,9 @@
             btn.disabled = true;
 
             if (moveBtn) {
-                fetch(btn.dataset.url, {
+                window.ajax(btn.dataset.url, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status: btn.dataset.status }),
                 }).then(async function (r) {
                     const data = await r.json().catch(function () { return {}; });
@@ -126,9 +125,9 @@
                 return;
             }
 
-            fetch(btn.dataset.url, {
+            window.ajax(btn.dataset.url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                headers: { 'Content-Type': 'application/json' },
                 body: '{}',
             }).then(async function (r) {
                 const data = await r.json().catch(function () { return {}; });
@@ -153,9 +152,9 @@
             const btn = form.querySelector('button');
             btn.disabled = true;
 
-            fetch(form.dataset.url, {
+            window.ajax(form.dataset.url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ body: body }),
             }).then(async function (r) {
                 const data = await r.json().catch(function () { return {}; });
@@ -180,9 +179,9 @@
             const btn = addForm.querySelector('button[type="submit"]');
             btn.disabled = true;
 
-            fetch(addForm.action, {
+            window.ajax(addForm.action, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     title: addForm.querySelector('[name="title"]').value,
                     responsible: addForm.querySelector('[name="responsible"]').value,

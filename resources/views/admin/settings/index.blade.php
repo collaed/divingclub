@@ -58,9 +58,8 @@
                     @push('scripts')
                     <script>
                     (function () {
-                        const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
                         const region = document.getElementById('statusesSection');
-                        if (!region || !csrf) { return; }
+                        if (!region) { return; }
 
                         let timer = null;
 
@@ -69,9 +68,9 @@
                                 name: row.querySelector('[data-status-field="name"]')?.value ?? '',
                                 description: row.querySelector('[data-status-field="description"]')?.value ?? '',
                             };
-                            fetch(row.dataset.url, {
+                            window.ajax(row.dataset.url, {
                                 method: 'PUT',
-                                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                                headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify(payload),
                             })
                             .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
@@ -97,10 +96,7 @@
                             if (!window.confirm(btn.dataset.confirm || 'Delete?')) { return; }
 
                             btn.disabled = true;
-                            fetch(btn.dataset.url, {
-                                method: 'DELETE',
-                                headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
-                            })
+                            window.ajax(btn.dataset.url, { method: 'DELETE' })
                             .then(async function (r) {
                                 const data = await r.json().catch(function () { return {}; });
                                 if (!r.ok || !data.ok) { throw new Error(data.message || ('HTTP ' + r.status)); }
@@ -201,18 +197,17 @@
                     @push('scripts')
                     <script>
                     (function () {
-                        const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
                         const section = document.getElementById('statusSetsSection');
-                        if (!section || !csrf) return;
+                        if (!section) return;
 
                         function saveSet(setCard) {
                             const setId = setCard.dataset.setId;
                             const statuses = Array.from(setCard.querySelectorAll('.js-set-status:checked')).map(c => c.value);
                             const defaultRadio = setCard.querySelector('.js-set-default:checked');
                             const payload = { statuses: statuses, default_status_id: defaultRadio ? defaultRadio.value : null };
-                            fetch(setCard.dataset.url, {
+                            window.ajax(setCard.dataset.url, {
                                 method: 'PATCH',
-                                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                                headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify(payload),
                             })
                             .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
@@ -812,9 +807,8 @@
                         @push('scripts')
                         <script>
                         (function () {
-                            const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
                             const region = document.getElementById('forwardingRulesSection');
-                            if (!region || !csrf) { return; }
+                            if (!region) { return; }
 
                             let timer = null;
 
@@ -824,9 +818,9 @@
                                     label: row.querySelector('[data-rule-field="label"]')?.value ?? '',
                                     enabled: row.querySelector('[data-rule-field="enabled"]')?.checked ?? false,
                                 };
-                                fetch(row.dataset.url, {
+                                window.ajax(row.dataset.url, {
                                     method: 'PUT',
-                                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                                    headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify(payload),
                                 })
                                 .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
@@ -858,10 +852,7 @@
                                 if (!window.confirm(btn.dataset.confirm || 'Delete?')) { return; }
 
                                 btn.disabled = true;
-                                fetch(btn.dataset.url, {
-                                    method: 'DELETE',
-                                    headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
-                                })
+                                window.ajax(btn.dataset.url, { method: 'DELETE' })
                                 .then(async function (r) {
                                     const data = await r.json().catch(function () { return {}; });
                                     if (!r.ok || !data.ok) { throw new Error(data.message || ('HTTP ' + r.status)); }

@@ -29,9 +29,8 @@
     @push('scripts')
     <script>
     (function () {
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
         const region = document.getElementById('menuItemsRegion');
-        if (!region || !csrf) { return; }
+        if (!region) { return; }
 
         function collectPayload(container) {
             const payload = {};
@@ -49,9 +48,9 @@
         }
 
         function saveRow(row) {
-            fetch(row.dataset.url, {
+            window.ajax(row.dataset.url, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(collectPayload(row)),
             })
             .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
@@ -104,10 +103,7 @@
             if (!window.confirm(btn.dataset.confirm || 'Delete?')) { return; }
 
             btn.disabled = true;
-            fetch(btn.dataset.url, {
-                method: 'DELETE',
-                headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
-            })
+            window.ajax(btn.dataset.url, { method: 'DELETE' })
             .then(async function (r) {
                 const data = await r.json().catch(function () { return {}; });
                 if (!r.ok || !data.ok) { throw new Error(data.message || ('HTTP ' + r.status)); }
@@ -153,9 +149,9 @@
                 if (payload.auth_required !== null) { payload.auth_required = payload.auth_required === '1'; }
             }
 
-            fetch(form.dataset.url, {
+            window.ajax(form.dataset.url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             })
             .then(async function (r) {

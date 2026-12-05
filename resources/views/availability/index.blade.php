@@ -247,9 +247,9 @@
         toggleEvent(eventId);
     });
     function toggleEvent(eventId) {
-        fetch('{{ route("availability.toggle") }}', {
+        window.ajax('{{ route("availability.toggle") }}', {
             method: 'POST',
-            headers: {'Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]').content},
+            headers: {'Content-Type':'application/json'},
             body: JSON.stringify({event_id: eventId})
         }).then(r => { if (!r.ok) { return r.text().then(t => { alert('Error '+r.status+': '+t); throw t; }); } return r.json(); })
           .then(() => location.reload())
@@ -271,7 +271,6 @@
     <script>
     (function () {
         const toggleForUrl = '{{ route("availability.toggle-for") }}';
-        const csrf = document.querySelector('meta[name="csrf-token"]').content;
         const isTouch = window.matchMedia('(hover: none), (pointer: coarse)').matches;
 
         let active = null; // {userId, initial, color, name}
@@ -351,9 +350,9 @@
             if (slot.classList.contains('ic-stamp-saving')) return;
             const eventId = slot.dataset.eventId;
             slot.classList.add('ic-stamp-saving');
-            fetch(toggleForUrl, {
+            window.ajax(toggleForUrl, {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf},
+                headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({event_id: eventId, user_id: active.userId}),
             })
             .then(r => { if (!r.ok) return r.text().then(t => { throw new Error('HTTP ' + r.status + ': ' + t); }); return r.json(); })

@@ -399,7 +399,7 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             if (window.initPushNotifications) {
-                window.initPushNotifications('{{ config("webpush.public_key") }}', '{{ csrf_token() }}');
+                window.initPushNotifications('{{ config("webpush.public_key") }}');
             }
         });
     </script>

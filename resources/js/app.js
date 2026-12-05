@@ -12,7 +12,7 @@ if ('serviceWorker' in navigator) {
 }
 
 // Push notification subscription (only for logged-in users)
-window.initPushNotifications = function(vapidPublicKey, csrfToken) {
+window.initPushNotifications = function(vapidPublicKey) {
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !vapidPublicKey) return;
 
     navigator.serviceWorker.ready.then(reg => {
@@ -26,9 +26,9 @@ window.initPushNotifications = function(vapidPublicKey, csrfToken) {
             }).then(subscription => {
                 const key = subscription.getKey('p256dh');
                 const auth = subscription.getKey('auth');
-                fetch('/push/subscribe', {
+                window.ajax('/push/subscribe', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         endpoint: subscription.endpoint,
                         keys: {

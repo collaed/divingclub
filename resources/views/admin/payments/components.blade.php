@@ -85,9 +85,8 @@
     @push('scripts')
     <script>
     (function () {
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
         const table = document.getElementById('componentsTable');
-        if (!table || !csrf) return;
+        if (!table) return;
 
         let timer = null;
 
@@ -97,9 +96,9 @@
             const payload = {};
             payload[input.name] = input.value;
 
-            fetch(row.dataset.url, {
+            window.ajax(row.dataset.url, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             })
             .then(r => { if (!r.ok) return r.text().then(t => { throw new Error('HTTP ' + r.status); }); return r.json(); })

@@ -318,9 +318,8 @@
             // Remove from old group first, then add to new
             const actions = [];
             if (data.memberId) {
-                actions.push(fetch('{{ url("/dive-group-members") }}/' + data.memberId, {
+                actions.push(window.ajax('{{ url("/dive-group-members") }}/' + data.memberId, {
                     method: 'DELETE',
-                    headers: {'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json'}
                 }));
             }
 

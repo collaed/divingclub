@@ -108,7 +108,6 @@
     let layout = @json($widgets->values());
     const widgetTypes = @json($widgetTypes);
     const saveUrl = '{{ route("admin.homepage-layout.save") }}';
-    const csrf = '{{ csrf_token() }}';
 
     function toggleEditMode() {
         editMode = !editMode;
@@ -263,9 +262,9 @@
 
     function saveLayout() {
         rebuildLayoutFromDOM();
-        return fetch(saveUrl, {
+        return window.ajax(saveUrl, {
             method: 'POST',
-            headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf},
+            headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({layout: layout})
         });
     }

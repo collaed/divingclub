@@ -201,21 +201,19 @@
 @push('scripts')
 <script>
 (function () {
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
-
     // [data-autosubmit] checkboxes in the filter form (historic, active-only,
     // erased) are wired by components/instant-search.blade.php, alongside the
     // search field, so neither steals focus/reloads the page.
 
     const table = document.getElementById('table-members');
-    if (!table || !csrf) return;
+    if (!table) return;
 
     function saveRow(row, payload) {
         const url = row.querySelector('[data-status-url]')?.dataset.statusUrl;
         if (!url) return;
-        fetch(url, {
+        window.ajax(url, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         })
         .then(r => r.json().then(d => ({ ok: r.ok, d: d })))

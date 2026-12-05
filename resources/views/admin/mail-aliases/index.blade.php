@@ -128,7 +128,6 @@
     @push('scripts')
     <script>
     (function () {
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
         const previewUrl = @json(route('admin.mail-aliases.preview'));
         const criteriaBox = document.getElementById('builderCriteria');
         const countEl = document.getElementById('previewCount');
@@ -226,9 +225,9 @@
             chipIds('exclude').forEach(function (id) { body.append('exclude_user_ids[]', id); });
             contactIds.forEach(function (id) { body.append('include_contact_ids[]', id); });
             if (includeAllContacts) { body.append('include_all_contacts', '1'); }
-            fetch(previewUrl, {
+            window.ajax(previewUrl, {
                 method: 'POST',
-                headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 body: body.toString(),
             })
             .then(function (r) { return r.json(); })

@@ -38,9 +38,8 @@
     @push('scripts')
     <script>
     (function () {
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
         const section = document.getElementById('contactsSection');
-        if (!section || !csrf) { return; }
+        if (!section) { return; }
 
         section.addEventListener('click', function (e) {
             const toggleBtn = e.target.closest('[data-contact-toggle]');
@@ -48,7 +47,7 @@
 
             if (toggleBtn) {
                 toggleBtn.disabled = true;
-                fetch(toggleBtn.dataset.url, { method: 'PATCH', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' } })
+                window.ajax(toggleBtn.dataset.url, { method: 'PATCH' })
                     .then(function (r) { return r.json(); })
                     .then(function (data) {
                         const row = toggleBtn.closest('[data-contact-row]');
@@ -64,7 +63,7 @@
             if (deleteBtn) {
                 if (!window.confirm(deleteBtn.dataset.confirm || '{{ __('Remove this contact?') }}')) { return; }
                 deleteBtn.disabled = true;
-                fetch(deleteBtn.dataset.url, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' } })
+                window.ajax(deleteBtn.dataset.url, { method: 'DELETE' })
                     .then(function (r) { return r.json(); })
                     .then(function () { deleteBtn.closest('[data-contact-row]').remove(); })
                     .catch(function () { deleteBtn.disabled = false; });
@@ -76,9 +75,9 @@
             bulkForm.addEventListener('submit', function (e) {
                 e.preventDefault();
                 const body = new URLSearchParams(new FormData(bulkForm));
-                fetch(section.dataset.storeUrl, {
+                window.ajax(section.dataset.storeUrl, {
                     method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: body.toString(),
                 })
                 .then(function (r) { return r.json(); })
