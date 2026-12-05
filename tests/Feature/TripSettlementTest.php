@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\TripSettlementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role as SpatieRole;
 use Tests\TestCase;
 
@@ -30,7 +31,8 @@ class TripSettlementTest extends TestCase
         DB::table($roleTable)->insertOrIgnore(['id' => 6, 'name' => 'Bureau Master', 'slug' => 'bureau_master']);
         DB::table('member_statuses')->insertOrIgnore(['id' => 1, 'name' => 'Active', 'slug' => 'active']);
         SpatieRole::findOrCreate('member', 'web');
-        SpatieRole::findOrCreate('bureau_master', 'web');
+        $bureauRole = SpatieRole::findOrCreate('bureau_master', 'web');
+        $bureauRole->givePermissionTo(Permission::findOrCreate('manage payments', 'web'));
     }
 
     public function test_empty_trip_returns_zero_balances(): void
@@ -449,6 +451,115 @@ class TripSettlementTest extends TestCase
         // Alice owes €100, paid €200 → balance = -100
         $this->assertEquals(-100.0, $aliceResult['balance']);
         $this->assertEquals(0.0, $aliceResult['prepaid']);
+    }
+
+    public function test_bureau_member_cannot_approve_their_own_receipt(): void
+    {
+        $event = $this->createTripEvent();
+        [$alice] = $this->createParticipants($event, 1);
+        $bureau = $this->createBureauUser();
+
+        $receipt = TripReceipt::create([
+            'event_id' => $event->id, 'user_id' => $bureau->id,
+            'amount' => 10, 'category' => 'individual', 'description' => 'Beer', 'status' => 'pending',
+        ]);
+
+        $this->actingAs($bureau)->post(route('events.settlement.approve', [$event, $receipt]), [
+            'approved_amount' => 200, 'category' => 'general',
+        ])->assertForbidden();
+
+        $this->assertSame('pending', $receipt->fresh()->status);
+    }
+
+    public function test_approved_amount_is_capped_at_the_originally_claimed_amount(): void
+    {
+        $event = $this->createTripEvent();
+        [$alice] = $this->createParticipants($event, 1);
+        $bureau = $this->createBureauUser();
+
+        $receipt = TripReceipt::create([
+            'event_id' => $event->id, 'user_id' => $alice->id,
+            'amount' => 10, 'category' => 'individual', 'description' => 'Beer', 'status' => 'pending',
+        ]);
+
+        $this->actingAs($bureau)->post(route('events.settlement.approve', [$event, $receipt]), [
+            'approved_amount' => 200, 'category' => 'general',
+        ])->assertRedirect();
+
+        $this->assertEqualsWithDelta(10.0, (float) $receipt->fresh()->approved_amount, 0.001);
+    }
+
+    public function test_bureau_cannot_add_a_bureau_receipt_for_themselves(): void
+    {
+        $event = $this->createTripEvent();
+        $bureau = $this->createBureauUser();
+        TripParticipant::create(['event_id' => $event->id, 'user_id' => $bureau->id]);
+
+        $this->actingAs($bureau)->post(route('events.settlement.bureau-receipt', $event), [
+            'amount' => 50, 'category' => 'general', 'description' => 'X', 'user_id' => $bureau->id,
+        ])->assertForbidden();
+    }
+
+    public function test_cannot_approve_a_receipt_belonging_to_a_different_event(): void
+    {
+        $eventA = $this->createTripEvent();
+        $eventB = $this->createTripEvent();
+        [$alice] = $this->createParticipants($eventA, 1);
+        $bureau = $this->createBureauUser();
+
+        $receipt = TripReceipt::create([
+            'event_id' => $eventA->id, 'user_id' => $alice->id,
+            'amount' => 50, 'category' => 'general', 'description' => 'X', 'status' => 'pending',
+        ]);
+
+        $this->actingAs($bureau)->post(route('events.settlement.approve', [$eventB, $receipt]), [
+            'approved_amount' => 50, 'category' => 'general',
+        ])->assertNotFound();
+    }
+
+    public function test_closed_ledger_blocks_reject_update_participant_and_prepayment(): void
+    {
+        $event = $this->createTripEvent(['settlement_status' => 'closed']);
+        [$alice] = $this->createParticipants($event, 1);
+        $bureau = $this->createBureauUser();
+        $participant = TripParticipant::where('event_id', $event->id)->where('user_id', $alice->id)->firstOrFail();
+
+        $receipt = TripReceipt::create([
+            'event_id' => $event->id, 'user_id' => $alice->id,
+            'amount' => 50, 'approved_amount' => 50, 'category' => 'general',
+            'description' => 'X', 'status' => 'approved',
+        ]);
+
+        $this->actingAs($bureau)->post(route('events.settlement.reject', [$event, $receipt]))->assertForbidden();
+        $this->actingAs($bureau)->post(route('events.settlement.update-participant', [$event, $participant]), [
+            'driving_percentage' => 0, 'local_transit_days' => 0,
+        ])->assertForbidden();
+        $this->actingAs($bureau)->post(route('events.settlement.prepayment', $event), [
+            'participant_id' => $participant->id, 'amount' => 100,
+        ])->assertForbidden();
+    }
+
+    public function test_approving_a_receipt_writes_an_audit_log_entry(): void
+    {
+        $event = $this->createTripEvent();
+        [$alice] = $this->createParticipants($event, 1);
+        $bureau = $this->createBureauUser();
+
+        $receipt = TripReceipt::create([
+            'event_id' => $event->id, 'user_id' => $alice->id,
+            'amount' => 50, 'category' => 'general', 'description' => 'X', 'status' => 'pending',
+        ]);
+
+        $this->actingAs($bureau)->post(route('events.settlement.approve', [$event, $receipt]), [
+            'approved_amount' => 50, 'category' => 'general',
+        ]);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'trip_receipt_approve',
+            'model_type' => TripReceipt::class,
+            'model_id' => $receipt->id,
+            'user_id' => $bureau->id,
+        ]);
     }
 
     public function test_prepaid_zero_when_no_payments(): void

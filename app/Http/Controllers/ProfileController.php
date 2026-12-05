@@ -11,6 +11,7 @@ use App\Http\Requests\UpdatePasswordRequest;
 use App\Http\Requests\UpdateProfileDivingRequest;
 use App\Http\Requests\UpdateProfileInfoRequest;
 use App\Http\Requests\UpdateProfileLanguageRequest;
+use App\Models\AuditLog;
 use App\Models\BankTransaction;
 use App\Models\Document;
 use App\Models\LedgerCounterparty;
@@ -315,11 +316,23 @@ class ProfileController extends Controller
     {
         abort_unless($request->user()->hasRole('bureau_master'), 403);
 
-        MemberAccountEntry::create([
+        $amount = round((float) $request->input('amount'), 2);
+        $entry = MemberAccountEntry::create([
             'user_id' => $user->id,
-            'amount' => round((float) $request->input('amount'), 2),
+            'amount' => $amount,
             'reason' => $request->input('reason'),
             'created_by' => $request->user()->id,
+        ]);
+
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'action' => 'member_account_entry_create',
+            'model_type' => MemberAccountEntry::class,
+            'model_id' => $entry->id,
+            'new_values' => ['user_id' => $user->id, 'amount' => $amount, 'reason' => $entry->reason],
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
         ]);
 
         return back()->with('success', __('Account updated.'))->withInput(['tab' => 'renewal']);

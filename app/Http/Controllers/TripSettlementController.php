@@ -10,6 +10,7 @@ use App\Http\Requests\RecordPrepaymentRequest;
 use App\Http\Requests\StoreReceiptRequest;
 use App\Http\Requests\UpdateDivePricingRequest;
 use App\Http\Requests\UpdateParticipantRequest;
+use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\PaymentExpected;
@@ -85,6 +86,7 @@ class TripSettlementController extends Controller
 
     public function deleteReceipt(Event $event, TripReceipt $receipt): RedirectResponse
     {
+        abort_unless($receipt->event_id === $event->id, 404);
         abort_unless($receipt->user_id === auth()->id() && $receipt->status === 'pending', 403);
 
         if ($receipt->image_path) {
@@ -113,9 +115,16 @@ class TripSettlementController extends Controller
     public function approveReceipt(ApproveReceiptRequest $request, Event $event, TripReceipt $receipt): RedirectResponse
     {
         $this->authorizeBureau();
+        abort_unless($receipt->event_id === $event->id, 404);
         abort_unless($event->settlement_status === 'open', 403);
+        abort_if($receipt->user_id === auth()->id(), 403, __('You cannot approve your own receipt.'));
 
         $data = $request->validated();
+        // Never approve more than what was actually claimed — a treasurer
+        // raising their own submitted amount (or anyone's) shouldn't be
+        // possible through this endpoint; bureauReceipt() exists for the
+        // club adding an expense of its own.
+        $data['approved_amount'] = min((float) $data['approved_amount'], (float) $receipt->amount);
 
         $receipt->update([
             'approved_amount' => $data['approved_amount'],
@@ -126,12 +135,25 @@ class TripSettlementController extends Controller
             'reviewed_at' => now(),
         ]);
 
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'trip_receipt_approve',
+            'model_type' => TripReceipt::class,
+            'model_id' => $receipt->id,
+            'new_values' => ['approved_amount' => $data['approved_amount'], 'category' => $data['category']],
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+            'created_at' => now(),
+        ]);
+
         return back()->with('success', __('Receipt approved.'));
     }
 
     public function rejectReceipt(Request $request, Event $event, TripReceipt $receipt): RedirectResponse
     {
         $this->authorizeBureau();
+        abort_unless($receipt->event_id === $event->id, 404);
+        abort_unless($event->settlement_status === 'open', 403);
 
         $receipt->update([
             'status' => 'rejected',
@@ -140,12 +162,24 @@ class TripSettlementController extends Controller
             'reviewed_at' => now(),
         ]);
 
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'trip_receipt_reject',
+            'model_type' => TripReceipt::class,
+            'model_id' => $receipt->id,
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+            'created_at' => now(),
+        ]);
+
         return back()->with('success', __('Receipt rejected.'));
     }
 
     public function updateParticipant(UpdateParticipantRequest $request, Event $event, TripParticipant $participant): JsonResponse|RedirectResponse
     {
         $this->authorizeBureau();
+        abort_unless($participant->event_id === $event->id, 404);
+        abort_unless($event->settlement_status === 'open', 403);
 
         $data = $request->validated();
 
@@ -179,8 +213,9 @@ class TripSettlementController extends Controller
         $isThirdParty = (bool) $request->input('is_third_party');
 
         $userId = ! empty($data['user_id']) ? (int) $data['user_id'] : null;
+        abort_if($userId === auth()->id(), 403, __('You cannot add a pre-approved expense for yourself.'));
 
-        TripReceipt::create([
+        $receipt = TripReceipt::create([
             'event_id' => $event->id,
             'user_id' => $userId,
             'amount' => $data['amount'],
@@ -191,6 +226,17 @@ class TripSettlementController extends Controller
             'status' => 'approved',
             'reviewed_by' => auth()->id(),
             'reviewed_at' => now(),
+        ]);
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'trip_receipt_bureau_create',
+            'model_type' => TripReceipt::class,
+            'model_id' => $receipt->id,
+            'new_values' => ['amount' => $data['amount'], 'category' => $data['category'], 'user_id' => $userId],
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+            'created_at' => now(),
         ]);
 
         if ($data['category'] === 'individual') {
@@ -221,6 +267,7 @@ class TripSettlementController extends Controller
     public function updateReceipt(Request $request, Event $event, TripReceipt $receipt): RedirectResponse
     {
         $this->authorizeBureau();
+        abort_unless($receipt->event_id === $event->id, 404);
         abort_unless($event->settlement_status === 'open', 403);
 
         $participantIds = $event->tripParticipants()->pluck('user_id')->toArray();
@@ -251,6 +298,7 @@ class TripSettlementController extends Controller
     public function destroyReceipt(Event $event, TripReceipt $receipt): RedirectResponse
     {
         $this->authorizeBureau();
+        abort_unless($receipt->event_id === $event->id, 404);
         abort_unless($event->settlement_status === 'open', 403);
 
         if ($receipt->image_path) {
@@ -279,6 +327,16 @@ class TripSettlementController extends Controller
 
         $event->update(['settlement_status' => 'closed']);
 
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'trip_settlement_close',
+            'model_type' => Event::class,
+            'model_id' => $event->id,
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+            'created_at' => now(),
+        ]);
+
         return back()->with('success', __('Ledger closed. No further changes allowed.'));
     }
 
@@ -286,6 +344,16 @@ class TripSettlementController extends Controller
     {
         $this->authorizeBureau();
         $event->update(['settlement_status' => 'open']);
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'trip_settlement_reopen',
+            'model_type' => Event::class,
+            'model_id' => $event->id,
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+            'created_at' => now(),
+        ]);
 
         return back()->with('success', __('Ledger reopened.'));
     }
@@ -317,6 +385,7 @@ class TripSettlementController extends Controller
     {
         $this->authorizeBureau();
         abort_unless($event->hasTripSettlement(), 404);
+        abort_unless($event->settlement_status === 'open', 403);
 
         $tp = TripParticipant::where('event_id', $event->id)->findOrFail($request->validated('participant_id'));
         $amount = (float) $request->validated('amount');
@@ -336,6 +405,17 @@ class TripSettlementController extends Controller
         } else {
             $tp->update(['prepaid_amount' => $amount]);
         }
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'trip_settlement_prepayment',
+            'model_type' => TripParticipant::class,
+            'model_id' => $tp->id,
+            'new_values' => ['amount' => $amount],
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+            'created_at' => now(),
+        ]);
 
         if ($request->ajax()) {
             return response()->json(['ok' => true]);
@@ -616,6 +696,7 @@ class TripSettlementController extends Controller
     {
         $this->authorizeBureau();
         abort_unless($event->hasTripSettlement(), 404);
+        abort_unless($event->settlement_status === 'open', 403);
 
         $event->update($request->validated());
 
@@ -677,8 +758,14 @@ class TripSettlementController extends Controller
         }
     }
 
+    /**
+     * isBureau() alone let bureau_technical (who PermissionSeeder's matrix
+     * never grants "manage payments") fully manage trip-settlement money —
+     * every treasurer method below goes through here, so narrowing this one
+     * check covers all of them.
+     */
     private function authorizeBureau(): void
     {
-        abort_unless(auth()->user()->isBureau(), 403);
+        abort_unless(auth()->user()?->can('manage payments'), 403);
     }
 }

@@ -183,6 +183,13 @@ class LedgerControllerTest extends TestCase
         $tx->refresh();
         $this->assertNotNull($tx->confirmed_at);
         $this->assertSame($bureau->id, $tx->confirmed_by);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'ledger_transaction_confirm',
+            'model_type' => LedgerTransaction::class,
+            'model_id' => $tx->id,
+            'user_id' => $bureau->id,
+        ]);
     }
 
     /**
