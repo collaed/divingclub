@@ -17,6 +17,8 @@ class BackupController extends Controller
 
     public function index(): BinaryFileResponse|RedirectResponse|View
     {
+        abort_unless(auth()->user()?->can('manage backups'), 403);
+
         return view('admin.backups.index', [
             'backups' => $this->backup->list(),
         ]);
@@ -24,6 +26,8 @@ class BackupController extends Controller
 
     public function create(Request $request): BinaryFileResponse|RedirectResponse|View
     {
+        abort_unless(auth()->user()?->can('manage backups'), 403);
+
         $includeFiles = $request->boolean('include_files', true);
         $includePrivate = $request->boolean('include_private', true);
 
@@ -42,6 +46,8 @@ class BackupController extends Controller
 
     public function show(string $filename): BinaryFileResponse|RedirectResponse|View
     {
+        abort_unless(auth()->user()?->can('manage backups'), 403);
+
         $filename = basename($filename);
         $path = storage_path("app/backups/{$filename}");
         abort_unless(file_exists($path), 404);
@@ -57,6 +63,8 @@ class BackupController extends Controller
 
     public function download(string $filename): BinaryFileResponse|RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage backups'), 403);
+
         $filename = basename($filename);
         $path = storage_path("app/backups/{$filename}");
         abort_unless(file_exists($path), 404);
@@ -66,6 +74,8 @@ class BackupController extends Controller
 
     public function destroy(string $filename): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage backups'), 403);
+
         $this->backup->delete(basename($filename));
 
         return back()->with('success', __('Backup deleted.'));

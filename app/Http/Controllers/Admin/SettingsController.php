@@ -47,6 +47,8 @@ class SettingsController extends Controller
     // --- Member Statuses ---
     public function storeStatus(Request $request): RedirectResponse|JsonResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $v = $request->validate(['name' => 'required|string|max:100', 'slug' => 'required|string|max:50|unique:member_statuses', 'description' => 'nullable|string']);
         $status = MemberStatus::create($v);
 
@@ -59,6 +61,8 @@ class SettingsController extends Controller
 
     public function updateStatus(Request $request, MemberStatus $status): RedirectResponse|JsonResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $v = $request->validate(['name' => 'required|string|max:100', 'description' => 'nullable|string']);
         $status->update($v);
 
@@ -78,6 +82,8 @@ class SettingsController extends Controller
      */
     public function destroyStatus(Request $request, MemberStatus $status): RedirectResponse|JsonResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $reason = null;
 
         if (in_array($status->slug, MemberStatus::inactiveSlugs(), true)) {
@@ -110,6 +116,8 @@ class SettingsController extends Controller
     // --- Status Sets (eligibility base categories) ---
     public function storeStatusSet(Request $request): RedirectResponse|JsonResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $v = $request->validate([
             'name' => 'required|string|max:100',
             'slug' => 'required|string|max:50|unique:status_sets,slug',
@@ -126,6 +134,8 @@ class SettingsController extends Controller
 
     public function updateStatusSet(Request $request, StatusSet $statusSet): RedirectResponse|JsonResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $v = $request->validate([
             'name' => 'sometimes|required|string|max:100',
             'description' => 'sometimes|nullable|string',
@@ -154,6 +164,8 @@ class SettingsController extends Controller
 
     public function destroyStatusSet(StatusSet $statusSet): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $statusSet->delete();
 
         return back()->with('success', __('Status set deleted.'));
@@ -170,6 +182,8 @@ class SettingsController extends Controller
     /** Save every medical-rule row in one submit. */
     public function bulkUpdateMedicalRules(Request $request): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $rows = $request->validate([
             'rule' => 'array',
             'rule.*.federation_id' => 'required|exists:federations,id',
@@ -188,6 +202,8 @@ class SettingsController extends Controller
 
     public function destroyMedicalRule(MedicalComplianceRule $rule): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $rule->delete();
 
         return back()->with('success', __('Medical rule deleted.'));
@@ -206,6 +222,8 @@ class SettingsController extends Controller
     /** Save every maintenance-rule row in one submit. */
     public function bulkUpdateMaintenanceRules(Request $request): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage equipment'), 403);
+
         $rows = $request->validate([
             'rule' => 'array',
             'rule.*.equipment_type' => 'required|string|max:100',
@@ -225,6 +243,8 @@ class SettingsController extends Controller
 
     public function destroyMaintenanceRule(EquipmentMaintenanceRule $rule): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage equipment'), 403);
+
         $rule->delete();
 
         return back()->with('success', __('Maintenance rule deleted.'));
@@ -244,6 +264,8 @@ class SettingsController extends Controller
 
     public function destroyMembershipFee(MembershipFee $fee): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage payments'), 403);
+
         $fee->delete();
 
         return back()->with('success', __('Membership fee deleted.'));
@@ -251,6 +273,8 @@ class SettingsController extends Controller
 
     public function updateTheme(Request $request): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $allowed = ['primary_color', 'secondary_color', 'accent_color', 'header_gradient_start', 'header_gradient_end', 'footer_bg', 'body_bg', 'body_color', 'logo_text', 'logo_emoji', 'logo_accent_text', 'logo_plain_text', 'club_full_name', 'layout_width', 'card_style', 'header_bubbles', 'winter_mode', 'preset', 'club_iban', 'club_bic', 'club_email', 'club_address', 'club_phone', 'club_country', 'club_bank_name', 'dues_cutoff_grace_days', 'fee_taper_reference_date', 'warehouse_address', 'warehouse_lat', 'warehouse_lon', 'club_short_code', 'social_auto_publish', 'fb_group_is_closed', 'fb_group_id', 'fb_publish_enabled', 'ig_publish_enabled', 'ig_account_id', 'license_key', 'ui_style', 'ui_show_icons', 'training_locations', 'social_facebook', 'social_instagram', 'social_youtube', 'social_tiktok', 'social_whatsapp', 'social_x', 'newsletter_article_base_url', 'newsletter_font', 'default_locale', 'site_layout', 'landing_cta_text', 'landing_cta_url', 'landing_cta_until', 'mail_from_address', 'mail_from_name', 'mail_reply_to', 'mail_inbound_address', 'mail_bare_aliases', 'mail_personal_alias_cc'];
 
         // Handle enabled_locales checkbox array separately
@@ -289,6 +313,8 @@ class SettingsController extends Controller
 
     public function applyPreset(Request $request): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $presets = ThemeService::presets();
         $name = $request->input('preset');
         if (! isset($presets[$name])) {
@@ -306,6 +332,8 @@ class SettingsController extends Controller
 
     public function uploadLogo(Request $request): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $request->validate(['logo' => 'required|image|max:2048']);
         $path = $request->file('logo')->store('theme', 'public');
         ThemeSetting::set('logo_image', $path);
@@ -317,6 +345,8 @@ class SettingsController extends Controller
     // --- Mail Forwarding Rules ---
     public function storeForwardingRule(Request $request): RedirectResponse|JsonResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $v = $request->validate([
             'from_address' => 'required|email|max:255|unique:mail_forwarding_rules,from_address',
             'to_addresses' => 'required|string|max:1000',
@@ -333,6 +363,8 @@ class SettingsController extends Controller
 
     public function updateForwardingRule(Request $request, MailForwardingRule $rule): RedirectResponse|JsonResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $v = $request->validate([
             'to_addresses' => 'required|string|max:1000',
             'label' => 'nullable|string|max:255',
@@ -349,6 +381,8 @@ class SettingsController extends Controller
 
     public function destroyForwardingRule(Request $request, MailForwardingRule $rule): RedirectResponse|JsonResponse
     {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
         $rule->delete();
 
         if ($request->expectsJson()) {
