@@ -34,22 +34,24 @@ trait SeedsRoles
         SpatieRole::findOrCreate('instructor_apnea', 'web');
         SpatieRole::findOrCreate('member', 'web');
 
-        // Give bureau_master all permissions used in admin tests. Deliberately
-        // NOT the full real-world set — MenuItemControllerTest relies on
-        // bureau_master's fixture excluding 'manage articles' specifically,
-        // to get a role that clears the route gate but should still be
-        // denied by a controller's own authorize() check.
-        $permissions = ['manage seasons', 'manage events', 'manage members', 'manage settings', 'send email', 'view finances', 'manage federations', 'manage equipment', 'view analytics', 'manage partnerships', 'manage dive groups', 'manage roles', 'impersonate users', 'manage payments', 'manage backups'];
+        // Give bureau_master every permission used in admin tests — matches
+        // reality (bureau_master has every permission on the real deployed
+        // database, confirmed against staging). A test that wants a
+        // bureau_master-shaped user missing one specific permission (e.g.
+        // MenuItemControllerTest) revokes it from the role locally, within
+        // its own test method, rather than this shared fixture omitting it
+        // for everyone.
+        $permissions = [
+            'manage seasons', 'manage events', 'manage members', 'manage settings', 'send email',
+            'view finances', 'manage federations', 'manage equipment', 'view analytics', 'manage partnerships',
+            'manage dive groups', 'manage roles', 'impersonate users', 'manage payments', 'manage backups',
+            'manage articles', 'manage dive sites', 'manage votes', 'send newsletters', 'verify documents',
+            'view audit logs', 'view email stats',
+        ];
         foreach ($permissions as $p) {
             Permission::findOrCreate($p, 'web');
         }
         $bureauRole->syncPermissions($permissions);
-
-        // Permission rows referenced by bureau_finance/bureau_technical below
-        // only — kept out of bureau_master's own sync above (see comment there).
-        foreach (['manage articles', 'manage dive sites', 'manage votes', 'send newsletters', 'verify documents', 'view audit logs', 'view email stats'] as $p) {
-            Permission::findOrCreate($p, 'web');
-        }
 
         // A data migration (migrate_roles_to_spatie_permissions) grants these
         // two roles a much broader permission set than PermissionSeeder's

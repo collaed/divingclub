@@ -108,6 +108,8 @@ class VoteController extends Controller
 
             $url = route('vote.show', $voteToken->token);
 
+            $status = (config('app.staging_mode') && ! config('app.staging_use_smtp')) ? 'staging_captured' : 'queued';
+
             EmailLog::create([
                 'event_id' => null,
                 'user_id' => $user->id,
@@ -117,7 +119,7 @@ class VoteController extends Controller
                 'subject' => __('Your voting link: :title', ['title' => $vote->title]),
                 'body' => view('emails.vote-token', ['vote' => $vote, 'url' => $url, 'user' => $user])->render(),
                 'template_slug' => 'vote-token-'.$vote->id,
-                'status' => 'queued',
+                'status' => $status,
                 'direction' => 'out',
                 'authorized' => true,
                 'created_at' => now(),
