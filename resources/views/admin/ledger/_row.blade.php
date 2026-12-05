@@ -25,7 +25,7 @@
         <div class="small text-muted">{{ $tx->communication() ?: '—' }}</div>
         @if($tx->state_reason)<div class="small text-muted fst-italic">{{ $tx->state_reason }}</div>@endif
     </td>
-    <td class="lg-num {{ $tx->amount >= 0 ? 'lg-in' : 'lg-out' }}">{{ $tx->amount >= 0 ? '+' : '−' }}{{ number_format(abs((float) $tx->amount), 2, ',', ' ') }}</td>
+    <td class="lg-num {{ $tx->amount >= 0 ? 'lg-in' : 'lg-out' }}">{{ $tx->amount >= 0 ? '+' : '−' }}@money(abs((float) $tx->amount))</td>
     <td><span class="lg-pill {{ $class }}">{{ $label }}</span></td>
     <td>@if($tx->category)<span class="lg-chip" title="{{ config('ledger.categories')[$tx->category] ?? '' }}">{{ $tx->category }}</span>@endif</td>
     <td>

@@ -223,7 +223,8 @@ class HomeController extends Controller
         $stats = $this->memberStats();
         /** @phpstan-ignore-next-line */
         $faces = MemberDetail::whereHas('user', fn (Builder $q) => $q->role(['bureau_master', 'bureau_technical', 'bureau_finance', 'instructor']))
-            ->whereHas('user.documents', fn ($q) => $q->where('category', 'medical')->where('is_current', true)->where('expiry_date', '>', now()))
+            /** @phpstan-ignore-next-line */
+            ->whereHas('user.documents', fn ($q) => $q->currentMedical()->where('expiry_date', '>', now()))
             ->with('user')->get()->unique('user_id');
 
         $landingArticle = SystemContent::article(SystemContent::HOME_LANDING);

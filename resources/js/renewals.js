@@ -9,8 +9,6 @@
 (function () {
     'use strict';
 
-    const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
-
     function message(row, text, ok) {
         const box = row.querySelector('[data-renewal-message]');
         box.className = 'small mt-1 ' + (ok ? 'text-success' : 'text-danger');
@@ -27,9 +25,8 @@
         let res;
         let data = {};
         try {
-            res = await fetch(action === 'override' ? row.dataset.overrideUrl : row.dataset.url, {
+            res = await window.ajax(action === 'override' ? row.dataset.overrideUrl : row.dataset.url, {
                 method: 'POST',
-                headers: { 'X-CSRF-TOKEN': csrf(), Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 body,
             });
             data = await res.json();

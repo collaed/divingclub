@@ -607,7 +607,7 @@ class SyncOldEvents extends Command
             $storagePath = self::legacyMedicalCertPath((int) $user->id, $f['name']);
             Storage::disk('local')->put($storagePath, $content);
 
-            Document::where('user_id', $user->id)->where('category', 'medical')->where('is_current', true)->update(['is_current' => false]);
+            Document::where('user_id', $user->id)->currentMedical()->update(['is_current' => false]);
             $doc = Document::create([
                 'user_id' => $user->id,
                 'category' => 'medical',

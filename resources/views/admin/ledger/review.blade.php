@@ -78,9 +78,9 @@
 
 @if($hasFilter)
     <div class="row g-2 mb-3">
-        <div class="col-4"><div class="card dc-card text-center p-3"><div class="small text-muted">{{ __('In') }}</div><div class="h5 mb-0 lg-in">+{{ number_format($totalIn, 2, ',', ' ') }}</div></div></div>
-        <div class="col-4"><div class="card dc-card text-center p-3"><div class="small text-muted">{{ __('Out') }}</div><div class="h5 mb-0 lg-out">{{ number_format($totalOut, 2, ',', ' ') }}</div></div></div>
-        <div class="col-4"><div class="card dc-card text-center p-3"><div class="small text-muted">{{ __('Net') }}</div><div class="h5 mb-0 {{ abs($net) < 1 ? 'text-success' : ($net >= 0 ? 'lg-in' : 'lg-out') }}">{{ number_format($net, 2, ',', ' ') }}</div></div></div>
+        <div class="col-4"><div class="card dc-card text-center p-3"><div class="small text-muted">{{ __('In') }}</div><div class="h5 mb-0 lg-in">+@money($totalIn)</div></div></div>
+        <div class="col-4"><div class="card dc-card text-center p-3"><div class="small text-muted">{{ __('Out') }}</div><div class="h5 mb-0 lg-out">@money($totalOut)</div></div></div>
+        <div class="col-4"><div class="card dc-card text-center p-3"><div class="small text-muted">{{ __('Net') }}</div><div class="h5 mb-0 {{ abs($net) < 1 ? 'text-success' : ($net >= 0 ? 'lg-in' : 'lg-out') }}">@money($net)</div></div></div>
     </div>
 
     <div class="card dc-card">
@@ -92,7 +92,7 @@
                     <tr>
                         <td class="small">{{ $tx->transaction_date->format('d/m/Y') }}</td>
                         <td>{{ $tx->counterparty?->name ?? $tx->counterparty_name ?? __('Unknown') }}</td>
-                        <td class="lg-num {{ $tx->amount >= 0 ? 'lg-in' : 'lg-out' }}">{{ $tx->amount >= 0 ? '+' : '−' }}{{ number_format(abs((float) $tx->amount), 2, ',', ' ') }}</td>
+                        <td class="lg-num {{ $tx->amount >= 0 ? 'lg-in' : 'lg-out' }}">{{ $tx->amount >= 0 ? '+' : '−' }}@money(abs((float) $tx->amount))</td>
                         <td>@foreach($tx->tags as $t)<span class="lg-chip">#{{ $t->label }}</span> @endforeach</td>
                         <td>@foreach($tx->operations as $op)<span class="lg-chip">{{ $op->name }}</span> @endforeach</td>
                         <td>{{ $tx->confirmed_at ? '✓' : '—' }}</td>

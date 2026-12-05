@@ -33,8 +33,7 @@ class MedicalComplianceService
         // earlier ones up front so this also runs when no federation rules
         // match and the method returns early below.
         Document::where('user_id', $document->user_id)
-            ->where('category', 'medical')
-            ->where('is_current', true)
+            ->currentMedical()
             ->where('id', '!=', $document->id)
             ->update(['is_current' => false, 'superseded_by' => $document->id]);
 
@@ -123,8 +122,7 @@ class MedicalComplianceService
         $date = $atDate ?? now();
 
         return $user->documents()
-            ->where('category', 'medical')
-            ->where('is_current', true)
+            ->currentMedical()
             ->where(fn ($q) => $q->whereNull('expiry_date')->orWhere('expiry_date', '>', $date))
             ->exists();
     }
@@ -137,8 +135,7 @@ class MedicalComplianceService
         $date = $atDate ?? now();
 
         $cert = $user->documents()
-            ->where('category', 'medical')
-            ->where('is_current', true)
+            ->currentMedical()
             ->first();
 
         if (! $cert) {

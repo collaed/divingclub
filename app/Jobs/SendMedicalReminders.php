@@ -25,8 +25,7 @@ class SendMedicalReminders implements ShouldQueue
             $targetDate = $today->copy()->addDays($days);
             $sentColumn = "reminder_{$days}_sent_at";
 
-            $certs = Document::where('category', 'medical')
-                ->where('is_current', true)
+            $certs = Document::currentMedical()
                 ->whereNotNull('expiry_date')
                 ->whereDate('expiry_date', $targetDate)
                 ->whereNull($sentColumn)

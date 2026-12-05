@@ -18,7 +18,7 @@
             @foreach($accountEntries as $entry)
                 <tr>
                     <td class="small">{{ $entry->created_at->format('d/m/Y') }}</td>
-                    <td class="small {{ (float) $entry->amount >= 0 ? 'text-success' : 'text-danger' }}">€{{ number_format((float) $entry->amount, 2, ',', ' ') }}</td>
+                    <td class="small {{ (float) $entry->amount >= 0 ? 'text-success' : 'text-danger' }}">€@money($entry->amount)</td>
                     <td class="small">{{ $entry->reason }}</td>
                 </tr>
             @endforeach

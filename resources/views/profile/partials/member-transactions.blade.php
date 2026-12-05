@@ -18,7 +18,7 @@
                 @php $pe = $tx->matchedPayment; @endphp
                 <tr>
                     <td class="small">{{ $tx->transaction_date->format('d/m/Y') }}</td>
-                    <td class="small">€{{ number_format((float) $tx->amount, 2, ',', ' ') }}</td>
+                    <td class="small">€@money($tx->amount)</td>
                     <td class="small">
                         @if($pe?->type === 'membership')
                             {{ __('Membership') }} {{ $pe->season_year }}
@@ -26,7 +26,7 @@
                                 @foreach($fees->labelComponents($pe->components, (float) $pe->amount_due) as $line)
                                     <tr class="{{ $line['muted'] ?? false ? 'text-muted' : '' }}">
                                         <td class="py-0 {{ $line['bold'] ?? false ? 'fw-bold' : '' }}">{{ $line['label'] }}</td>
-                                        <td class="py-0 text-end {{ $line['bold'] ?? false ? 'fw-bold' : '' }}" style="width:6rem">€{{ number_format($line['amount'], 2, ',', ' ') }}</td>
+                                        <td class="py-0 text-end {{ $line['bold'] ?? false ? 'fw-bold' : '' }}" style="width:6rem">€@money($line['amount'])</td>
                                     </tr>
                                 @endforeach
                             </table>
@@ -36,12 +36,12 @@
                                 @foreach($pe->components as $line)
                                     <tr>
                                         <td class="py-0">{{ $line['label'] }}</td>
-                                        <td class="py-0 text-end" style="width:6rem">€{{ number_format((float) $line['amount'], 2, ',', ' ') }}</td>
+                                        <td class="py-0 text-end" style="width:6rem">€@money($line['amount'])</td>
                                     </tr>
                                 @endforeach
                                 <tr class="fw-bold">
                                     <td class="py-0">{{ __('Total') }}</td>
-                                    <td class="py-0 text-end">€{{ number_format((float) $pe->amount_due, 2, ',', ' ') }}</td>
+                                    <td class="py-0 text-end">€@money($pe->amount_due)</td>
                                 </tr>
                             </table>
                         @else
@@ -68,7 +68,7 @@
             @foreach($suspectedTransactions as $tx)
                 <tr>
                     <td class="small">{{ $tx->transaction_date->format('d/m/Y') }}</td>
-                    <td class="small">€{{ number_format((float) $tx->amount, 2, ',', ' ') }}</td>
+                    <td class="small">€@money($tx->amount)</td>
                     <td class="small"><a href="{{ route('admin.payments.transactions.show', $tx) }}">{{ Str::limit($tx->communication, 50) }}</a></td>
                     <td class="small">
                         <span @if($tx->match_reason) title="{{ $tx->match_reason }}" style="cursor:help" @endif>{{ $tx->match_score }}%{{ $tx->match_reason ? ' 🤖' : '' }}</span>

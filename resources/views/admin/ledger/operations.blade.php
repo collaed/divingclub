@@ -18,7 +18,7 @@
         <div class="small text-muted mb-2">{{ $op->transactions_count }} {{ __('line(s)') }} @if($op->budget_amount) · {{ __('budget') }} €{{ number_format((float) $op->budget_amount, 2) }} @endif</div>
         <div class="d-flex justify-content-between fw-semibold">
             <span>{{ __('Net') }}</span>
-            <span class="{{ abs($net) < 1 ? 'text-success' : ($net >= 0 ? 'text-success' : 'text-danger') }}">{{ number_format($net, 2, ',', ' ') }}</span>
+            <span class="{{ abs($net) < 1 ? 'text-success' : ($net >= 0 ? 'text-success' : 'text-danger') }}">@money($net)</span>
         </div>
     </div></div></div>
 @empty

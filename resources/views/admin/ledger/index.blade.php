@@ -130,7 +130,7 @@
             <tbody>
             @foreach($statements as $s)
                 <tr><td class="small text-muted">{{ $s->source_file }}</td><td>{{ $s->statement_no }}</td><td class="small">{{ \Illuminate\Support\Carbon::parse($s->mn)->format('d/m/Y') }} – {{ \Illuminate\Support\Carbon::parse($s->mx)->format('d/m/Y') }}</td>
-                    <td class="lg-num">{{ $s->c }}</td><td class="lg-num {{ $s->net >= 0 ? 'lg-in' : 'lg-out' }}">{{ number_format((float) $s->net, 2, ',', ' ') }}</td></tr>
+                    <td class="lg-num">{{ $s->c }}</td><td class="lg-num {{ $s->net >= 0 ? 'lg-in' : 'lg-out' }}">@money((float) $s->net)</td></tr>
             @endforeach
             </tbody>
         </table>

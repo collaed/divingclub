@@ -23,7 +23,7 @@ class MemberExportService
         $members = User::query()
             ->with([
                 'detail', 'roles', 'status', 'statusSet', 'licences.federation', 'certificationLevels',
-                'documents' => fn ($q) => $q->where('category', 'medical')->where('is_current', true),
+                'documents' => fn ($q) => $q->currentMedical(),
             ])
             ->orderBy('id')
             ->get();

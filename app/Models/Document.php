@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Traits\Auditable;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -63,6 +64,20 @@ class Document extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * A member has at most one current medical certificate — this is the
+     * single source of truth for "what counts as the active one", used
+     * everywhere a query needs to find it instead of each call site
+     * re-deriving the same two conditions.
+     *
+     * @param  Builder<Document>  $query
+     * @return Builder<Document>
+     */
+    public function scopeCurrentMedical(Builder $query): Builder
+    {
+        return $query->where('category', 'medical')->where('is_current', true);
     }
 
     /** @return BelongsTo<User, $this> */

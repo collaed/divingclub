@@ -238,7 +238,7 @@
             @endphp
             <tr>
                 <td class="small">{{ $tx->transaction_date->format('d/m/Y') }}</td>
-                <td class="small">{{ number_format((float) $tx->amount, 2, ',', ' ') }}</td>
+                <td class="small">@money($tx->amount)</td>
                 <td class="small">{{ $tx->communication() ?: $tx->counterparty_name }}</td>
                 <td class="small">
                     @if($derived['categoryLabel'] || $derived['insuranceLabel'])
