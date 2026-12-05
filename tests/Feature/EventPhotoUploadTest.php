@@ -111,6 +111,33 @@ class EventPhotoUploadTest extends TestCase
         unlink($zipPath);
     }
 
+    /**
+     * SafeZipExtractor must refuse to extract an archive with a traversal
+     * entry name at all, rather than let ZipArchive silently neutralize just
+     * that one entry — belt-and-suspenders against zip-slip.
+     */
+    public function test_zip_with_traversal_entry_is_rejected_entirely(): void
+    {
+        $zipPath = tempnam(sys_get_temp_dir(), 'test_zip_');
+        $zip = new \ZipArchive;
+        $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip->addFromString('photo1.jpg', $this->createMinimalJpeg());
+        $zip->addFromString('../../../../tmp/evil.txt', 'payload');
+        $zip->close();
+
+        $response = $this->actingAs($this->user)->post(
+            route('events.photo.upload', $this->event),
+            [
+                'photos' => [new UploadedFile($zipPath, 'photos.zip', 'application/zip', null, true)],
+                'gdpr_consent' => '1',
+            ]
+        );
+
+        $response->assertRedirect();
+        $this->assertDatabaseCount('event_photos', 0);
+        unlink($zipPath);
+    }
+
     public function test_duplicate_files_are_skipped(): void
     {
         $file = UploadedFile::fake()->image('dive.jpg', 800, 600);

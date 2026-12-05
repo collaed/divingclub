@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Helpers\SafeZipExtractor;
 use App\Models\Event;
 use App\Models\EventPhoto;
 use App\Models\LibraryFile;
@@ -84,12 +85,8 @@ class DocumentBrowserController extends Controller
             $mime = $file->getMimeType();
 
             if ($mime === 'application/zip' || $file->getClientOriginalExtension() === 'zip') {
-                $tempDir = sys_get_temp_dir().'/gallery_zip_'.uniqid();
-                mkdir($tempDir, 0755, true);
-                $zip = new \ZipArchive;
-                if ($zip->open($file->getRealPath()) === true) {
-                    $zip->extractTo($tempDir);
-                    $zip->close();
+                $tempDir = SafeZipExtractor::extract($file->getRealPath(), 'gallery_zip');
+                if ($tempDir !== null) {
                     $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($tempDir, \FilesystemIterator::SKIP_DOTS));
                     foreach ($files as $f) {
                         if (! $f->isFile() || str_contains($f->getPathname(), '__MACOSX')) {
@@ -105,13 +102,13 @@ class DocumentBrowserController extends Controller
                         $this->createScoredPhoto($event, $path, $fMime, str_starts_with($fMime, 'image/') ? $f->getPathname() : null);
                         $stored++;
                     }
+                    // Cleanup
+                    $items = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($tempDir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+                    foreach ($items as $item) {
+                        $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+                    }
+                    rmdir($tempDir);
                 }
-                // Cleanup
-                $items = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($tempDir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
-                foreach ($items as $item) {
-                    $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
-                }
-                rmdir($tempDir);
             } else {
                 $path = $file->store('event-photos/'.$event->id, 'public');
                 $this->createScoredPhoto($event, $path, $mime, str_starts_with($mime, 'image/') ? $file->getRealPath() : null);
