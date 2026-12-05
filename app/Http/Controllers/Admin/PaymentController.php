@@ -19,6 +19,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -303,8 +304,6 @@ class PaymentController extends Controller
      */
     public function splitPayment(Request $request, BankTransaction $transaction): RedirectResponse|JsonResponse
     {
-        abort_if($transaction->status === 'confirmed', 403);
-
         $validated = $request->validate([
             'user_ids' => ['required', 'array', 'min:1'],
             'user_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
@@ -323,30 +322,41 @@ class PaymentController extends Controller
             return $this->splitResponse($request, false, __('Confirm you are aware the pending share is not linked to a member account yet.'));
         }
 
-        // Resuming an already-partially-assigned transaction: the amount
-        // still to account for is what was left pending last time, not the
-        // transaction's full amount (already accounted for by the earlier
-        // split).
-        $target = $transaction->status === 'partially_assigned' ? (float) $transaction->pending_amount : (float) $transaction->amount;
-        $total = array_sum($validated['amounts']) + ($pendingAmount ?? 0.0);
-        if (abs($total - $target) > 0.01) {
-            return $this->splitResponse($request, false, __('The shares (€:total) don\'t add up to the amount still to account for (€:amount).', [
-                'total' => number_format($total, 2, ',', ' '),
-                'amount' => number_format($target, 2, ',', ' '),
-            ]));
-        }
-
         $users = User::whereIn('id', $validated['user_ids'])->get()->keyBy('id');
         $rows = [];
         foreach ($validated['user_ids'] as $i => $userId) {
             $rows[] = ['user' => $users[$userId], 'amount' => (float) $validated['amounts'][$i]];
         }
 
-        app(BankReconciliationService::class)->splitAcrossMembers($transaction, $rows, $pendingAmount, $validated['pending_note'] ?? null);
+        // Locked for the whole read-check-write: two near-simultaneous
+        // submits against the same transaction (double-click, two open
+        // tabs) must not both pass the status check before either writes —
+        // that would double-confirm/double-split the same bank transfer.
+        return DB::transaction(function () use ($request, $transaction, $rows, $validated, $pendingAmount): RedirectResponse|JsonResponse {
+            /** @var BankTransaction $locked */
+            $locked = BankTransaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
 
-        return $this->splitResponse($request, true, $pendingAmount !== null
-            ? __('Payment split across :count people — €:amount still pending.', ['count' => count($rows), 'amount' => number_format($pendingAmount, 2, ',', ' ')])
-            : __('Payment split across :count people and confirmed.', ['count' => count($rows)]));
+            abort_if($locked->status === 'confirmed', 403);
+
+            // Resuming an already-partially-assigned transaction: the amount
+            // still to account for is what was left pending last time, not
+            // the transaction's full amount (already accounted for by the
+            // earlier split).
+            $target = $locked->status === 'partially_assigned' ? (float) $locked->pending_amount : (float) $locked->amount;
+            $total = array_sum($validated['amounts']) + ($pendingAmount ?? 0.0);
+            if (abs($total - $target) > 0.01) {
+                return $this->splitResponse($request, false, __('The shares (€:total) don\'t add up to the amount still to account for (€:amount).', [
+                    'total' => number_format($total, 2, ',', ' '),
+                    'amount' => number_format($target, 2, ',', ' '),
+                ]));
+            }
+
+            app(BankReconciliationService::class)->splitAcrossMembers($locked, $rows, $pendingAmount, $validated['pending_note'] ?? null);
+
+            return $this->splitResponse($request, true, $pendingAmount !== null
+                ? __('Payment split across :count people — €:amount still pending.', ['count' => count($rows), 'amount' => number_format($pendingAmount, 2, ',', ' ')])
+                : __('Payment split across :count people and confirmed.', ['count' => count($rows)]));
+        });
     }
 
     /**

@@ -11,7 +11,7 @@ class UpdateDivePricingRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return auth()->user()?->isBureau() ?? false;
+        return auth()->user()?->can('manage payments') ?? false;
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */

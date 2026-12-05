@@ -33,6 +33,11 @@ class ManualAccountAdjustmentTest extends TestCase
         $this->assertDatabaseHas('member_account_entries', [
             'user_id' => $member->id, 'amount' => -5.0, 'reason' => 'Bank fee passed on', 'created_by' => $bureau->id,
         ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'member_account_entry_create',
+            'model_type' => MemberAccountEntry::class,
+            'user_id' => $bureau->id,
+        ]);
     }
 
     public function test_a_plain_member_cannot_record_an_adjustment(): void

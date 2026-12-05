@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Concerns\PaginatesFromRequest;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ImportLedgerStatementRequest;
+use App\Models\AuditLog;
 use App\Models\LedgerCounterparty;
 use App\Models\LedgerOperation;
 use App\Models\LedgerTag;
@@ -172,6 +173,16 @@ class LedgerController extends Controller
 
         $transaction->update(['confirmed_at' => now(), 'confirmed_by' => $request->user()->id]);
 
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'action' => 'ledger_transaction_confirm',
+            'model_type' => LedgerTransaction::class,
+            'model_id' => $transaction->id,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
+
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'removed' => true, 'id' => $transaction->id, 'stateCounts' => $this->stateCounts()]);
         }
@@ -202,6 +213,19 @@ class LedgerController extends Controller
             ->whereIn('state', [LedgerTransaction::STATE_EXPECTED, LedgerTransaction::STATE_RECOGNISED, LedgerTransaction::STATE_LOOP])
             ->pluck('id');
         LedgerTransaction::whereIn('id', $eligible)->update(['confirmed_at' => now(), 'confirmed_by' => $request->user()->id]);
+
+        if ($eligible->isNotEmpty()) {
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'ledger_transaction_bulk_confirm',
+                'model_type' => LedgerTransaction::class,
+                'model_id' => null,
+                'new_values' => ['ids' => $eligible->values()->all()],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+        }
 
         $count = $eligible->count();
         $skipped = count($v['ids']) - $count;
