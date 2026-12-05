@@ -179,16 +179,23 @@ drifted — fixed same day) plus 5 more patterns:
   (`.kiro/steering/in-place-ajax.md`) instead of a shared helper — `window.showToast`
   already does this correctly (defined once, reused everywhere); the
   fetch-wrapper half of the same convention didn't have an equivalent.
-  **Partially fixed:** `window.ajax(url, opts)` added in `layout.blade.php`,
-  mirroring `showToast`'s own pattern; `resources/js/renewals.js` migrated to
-  it as the first proven consumer. The other ~20 Blade files with the same
-  inline pattern still need migrating one at a time (each is a page that
-  needs a real click-through, not a blind find/replace) — tracked here as
-  the remaining work on this item.
+  **Fixed:** `window.ajax(url, opts)` added in `layout.blade.php`, mirroring
+  `showToast`'s own pattern; every hand-rolled `fetch()` with its own
+  `X-CSRF-TOKEN` header across `app.js`, `renewals.js`, and all ~20 Blade
+  files (admin articles/ledger/library/mail-aliases/mail-list-contacts/
+  members/menu-items/payments/seasons/settings, availability, photo-gallery,
+  rich-editor, events dive-groups/show, home, kanban, profile private tab)
+  migrated to it. Left untouched on purpose: the three `_token` hidden-input
+  constructions in `admin/library/index.blade.php` (real form POSTs, not
+  fetch) and the dive-groups member-move fetch that already carries its
+  token via a `FormData` field instead of a header.
 - *(Lower priority, cosmetic rather than behavioral)*: EUR currency
   formatting (`number_format($x, 2, ',', ' ')`) repeated 26×.
   **Fixed:** `@money()` Blade directive / `App\Helpers\MoneyFormatter`; all
   26 call sites migrated.
+
+**Status:** All 5 patterns now fully shipped (commits `1b87b3f4`, `f2449fc2`,
+and the `window.ajax` migration sweep that followed), full suite green.
 
 **Status:** Shipped to staging (commit `1b87b3f4`), full suite green. Open
 follow-up: migrating the remaining ~20 Blade files to `window.ajax()`.

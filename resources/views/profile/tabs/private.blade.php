@@ -36,12 +36,11 @@
 <script>
 (function () {
     const toggle = document.getElementById('personalAliasEnabled');
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
-    if (!toggle || !csrf) { return; }
+    if (!toggle) { return; }
     toggle.addEventListener('change', function () {
-        fetch(toggle.dataset.url, {
+        window.ajax(toggle.dataset.url, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ enabled: toggle.checked, to_addresses: @json($personalAlias?->to_addresses) }),
         }).catch(function () { if (typeof showToast === 'function') { showToast('{{ __('Save failed') }}', 'danger'); } });
     });

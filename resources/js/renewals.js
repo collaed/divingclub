@@ -199,13 +199,8 @@
             body.append('federation', federation);
 
             try {
-                const res = await fetch(btn.dataset.clearUrl, {
+                const res = await window.ajax(btn.dataset.clearUrl, {
                     method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-                        Accept: 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
                     body,
                 });
                 if (!res.ok) {
@@ -268,13 +263,8 @@
         btn.disabled = true;
 
         try {
-            const res = await fetch(btn.dataset.clearUrl, {
+            const res = await window.ajax(btn.dataset.clearUrl, {
                 method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
                 body,
             });
             if (!res.ok) {
@@ -310,13 +300,8 @@
         const body = new FormData();
         body.append('registered', box.checked ? '1' : '0');
         try {
-            const res = await fetch(row.dataset.url, {
+            const res = await window.ajax(row.dataset.url, {
                 method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
                 body,
             });
             if (!res.ok) {

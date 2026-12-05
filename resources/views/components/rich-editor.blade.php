@@ -44,12 +44,8 @@ tinymce.init({
         return new Promise(function (resolve, reject) {
             var data = new FormData();
             data.append('file', blobInfo.blob(), blobInfo.filename());
-            fetch('{{ $uploadUrl }}', {
+            window.ajax('{{ $uploadUrl }}', {
                 method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    'Accept': 'application/json',
-                },
                 body: data,
             }).then(function (res) {
                 if (!res.ok) { throw new Error('HTTP ' + res.status); }

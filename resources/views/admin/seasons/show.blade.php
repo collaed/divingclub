@@ -271,8 +271,7 @@
 
     @push('scripts')
     <script>
-    const csrf = '{{ csrf_token() }}';
-    const headers = {'Content-Type':'application/json','X-CSRF-TOKEN':csrf,'Accept':'application/json','X-Requested-With':'XMLHttpRequest'};
+    const headers = {'Content-Type':'application/json'};
     const days = [@foreach(['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] as $d)'{{ __($d) }}',@endforeach];
 
     // AJAX add pattern
@@ -280,7 +279,7 @@
         e.preventDefault();
         const fd = new FormData(this);
         const data = Object.fromEntries(fd);
-        const res = await fetch('{{ route("admin.seasons.pattern.store", $season) }}', {method:'POST', headers, body:JSON.stringify(data)});
+        const res = await window.ajax('{{ route("admin.seasons.pattern.store", $season) }}', {method:'POST', headers, body:JSON.stringify(data)});
         if (res.ok) {
             const p = await res.json();
             const div = document.createElement('div');
@@ -297,7 +296,7 @@
         e.preventDefault();
         const fd = new FormData(this);
         const data = Object.fromEntries(fd);
-        const res = await fetch('{{ route("admin.seasons.holiday.store", $season) }}', {method:'POST', headers, body:JSON.stringify(data)});
+        const res = await window.ajax('{{ route("admin.seasons.holiday.store", $season) }}', {method:'POST', headers, body:JSON.stringify(data)});
         if (res.ok) {
             const h = await res.json();
             const div = document.createElement('div');
@@ -316,7 +315,7 @@
         const btn = e.target.closest('.btn-del-pattern,.btn-del-holiday');
         if (!btn) return;
         if (!await new Promise(r=>{dcConfirm('{{ __("Delete?") }}','{{ __("Delete") }}','danger',r)})) return;
-        const res = await fetch(btn.dataset.url, {method:'DELETE', headers});
+        const res = await window.ajax(btn.dataset.url, {method:'DELETE', headers});
         if (res.ok) btn.closest('[data-id]').remove();
     });
 
@@ -385,7 +384,7 @@
         // Ensure propagate is sent as boolean-like
         data.propagate = fd.get('propagate') === '1' ? 1 : 0;
 
-        const res = await fetch(editUrl, {method:'PUT', headers, body:JSON.stringify(data)});
+        const res = await window.ajax(editUrl, {method:'PUT', headers, body:JSON.stringify(data)});
         if (res.ok) {
             const result = await res.json();
             getEditModal().hide();

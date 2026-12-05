@@ -771,13 +771,9 @@
         btn.disabled = true;
         errorBox.classList.add('d-none');
 
-        fetch(@json(route('events.gear', $event)), {
+        window.ajax(@json(route('events.gear', $event)), {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-                Accept: 'application/json',
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ registration_id: row.dataset.registrationId, text: text }),
         })
             .then((r) => r.json().then((d) => ({ ok: r.ok, d: d })))

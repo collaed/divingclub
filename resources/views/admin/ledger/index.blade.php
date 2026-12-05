@@ -174,9 +174,8 @@
             }
         }
 
-        fetch(form.getAttribute('action'), {
+        window.ajax(form.getAttribute('action'), {
             method: 'POST',
-            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
             body: body,
         })
             .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })

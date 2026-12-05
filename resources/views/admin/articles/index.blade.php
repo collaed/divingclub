@@ -88,14 +88,7 @@ document.addEventListener('change', function(e) {
     if (!el) return;
     e.stopPropagation();
     const url = el.dataset.url;
-    fetch(url, {
-        method: 'PATCH',
-        headers: {
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-            'Accept': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest'
-        }
-    }).then(function(res) {
+    window.ajax(url, { method: 'PATCH' }).then(function(res) {
         if (!res.ok) throw new Error('Failed');
         return res.json();
     }).then(function(data) {

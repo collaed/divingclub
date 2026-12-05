@@ -305,9 +305,9 @@ function bulkDelete() {
     if (!ids.length) return;
     dcConfirm('Delete ' + ids.length + ' files?', '{{ __("Delete") }}', 'danger', function(ok) {
         if (!ok) return;
-        fetch('{{ route("admin.library.bulk-delete") }}', {
+        window.ajax('{{ route("admin.library.bulk-delete") }}', {
             method: 'POST',
-            headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}'},
+            headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({ids: ids})
         }).then(r => { if(r.ok) location.reload(); });
     });
