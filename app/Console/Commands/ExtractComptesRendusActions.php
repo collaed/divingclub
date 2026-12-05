@@ -48,6 +48,26 @@ class ExtractComptesRendusActions extends Command
             return self::SUCCESS;
         }
 
+        // Same document re-uploaded under a different library folder (seen in
+        // practice when a compte-rendu gets re-filed by re-uploading instead
+        // of using the library's "move" action) — re-extracting it would
+        // duplicate every action card, resetting any progress already made
+        // on the first batch.
+        $isDuplicate = LibraryFile::query()
+            ->whereKeyNot($file->id)
+            ->where('original_name', $file->original_name)
+            ->where('size', $file->size)
+            ->whereNotNull('kanban_processed_at')
+            ->exists();
+
+        if ($isDuplicate) {
+            $file->update(['kanban_processed_at' => now(), 'kanban_skip_reason' => 'Duplicate upload of an already-processed compte-rendu.']);
+            $this->info("Skipped {$file->original_name}: duplicate of an already-processed file.");
+            ScheduleHeartbeat::beat('compte-rendus-extraction');
+
+            return self::SUCCESS;
+        }
+
         $text = $extractor->textFor($file);
         if ($text === null || mb_strlen(trim($text)) < 50) {
             $file->update(['kanban_processed_at' => now(), 'kanban_skip_reason' => 'Could not extract text (unsupported format or missing file).']);

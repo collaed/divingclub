@@ -34,13 +34,13 @@ class ExtractComptesRendusActionsTest extends TestCase
         $this->seedRoles();
     }
 
-    private function libraryFile(string $name, ?Carbon $uploadedAt = null, string $mime = 'application/pdf'): LibraryFile
+    private function libraryFile(string $name, ?Carbon $uploadedAt = null, string $mime = 'application/pdf', ?int $size = null): LibraryFile
     {
         $uploader = User::factory()->create();
-        $file = LibraryFile::create([
+        $file = LibraryFile::create(array_filter([
             'filename' => $name, 'original_name' => $name, 'path' => "library/{$name}",
-            'mime_type' => $mime, 'uploaded_by' => $uploader->id,
-        ]);
+            'mime_type' => $mime, 'uploaded_by' => $uploader->id, 'size' => $size,
+        ], fn ($v) => $v !== null));
         if ($uploadedAt) {
             $file->forceFill(['created_at' => $uploadedAt])->save();
         }
@@ -155,6 +155,35 @@ class ExtractComptesRendusActionsTest extends TestCase
 
         $this->assertNotNull($file->fresh()->kanban_processed_at);
         $this->assertNull($file->fresh()->kanban_skip_reason);
+    }
+
+    public function test_a_second_upload_of_an_already_processed_document_is_skipped_as_a_duplicate(): void
+    {
+        $original = $this->libraryFile('CR CEP - 03-09-2026.pdf', now()->subMonth(), size: 268144);
+        $original->update(['kanban_processed_at' => now()->subMonth()]);
+        $reupload = $this->libraryFile('CR CEP - 03-09-2026.pdf', now(), size: 268144);
+
+        Artisan::call('compte-rendus:extract-actions');
+
+        $reupload->refresh();
+        $this->assertNotNull($reupload->kanban_processed_at);
+        $this->assertSame('Duplicate upload of an already-processed compte-rendu.', $reupload->kanban_skip_reason);
+        $this->assertDatabaseCount('kanban_cards', 0);
+    }
+
+    public function test_a_same_named_document_with_a_different_size_is_not_treated_as_a_duplicate(): void
+    {
+        $original = $this->libraryFile('CR CEP - 03-09-2026.pdf', now()->subMonth(), size: 268144);
+        $original->update(['kanban_processed_at' => now()->subMonth()]);
+        $this->libraryFile('CR CEP - 03-09-2026.pdf', now(), size: 999999);
+        $this->mock(ComptesRendusActionExtractionService::class, function ($m) {
+            $m->shouldReceive('textFor')->once()->andReturn(str_repeat('text ', 20));
+            $m->shouldReceive('extractActions')->once()->andReturn([]);
+        });
+
+        Artisan::call('compte-rendus:extract-actions');
+
+        $this->assertNotSame('Duplicate upload of an already-processed compte-rendu.', LibraryFile::query()->where('size', 999999)->first()->kanban_skip_reason);
     }
 
     public function test_a_filename_without_a_recognisable_date_falls_back_to_the_upload_date(): void
