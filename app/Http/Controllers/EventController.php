@@ -20,6 +20,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Helpers\HtmlSanitizer;
+use App\Helpers\SafeZipExtractor;
 use App\Http\Requests\StoreEventRequest;
 use App\Http\Requests\UpdateEventGearRequest;
 use App\Http\Requests\UploadEventPhotoRequest;
@@ -454,35 +455,32 @@ class EventController extends Controller
     {
         $stored = 0;
         $dupes = 0;
-        $tempDir = sys_get_temp_dir().'/event_zip_'.uniqid();
-        mkdir($tempDir, 0755, true);
 
-        $zip = new \ZipArchive;
-        if ($zip->open($zipFile->getRealPath()) === true) {
-            $zip->extractTo($tempDir);
-            $zip->close();
+        $tempDir = SafeZipExtractor::extract($zipFile->getRealPath(), 'event_zip');
+        if ($tempDir === null) {
+            return [$stored, $dupes];
+        }
 
-            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($tempDir, \FilesystemIterator::SKIP_DOTS));
-            foreach ($files as $file) {
-                if (! $file->isFile()) {
-                    continue;
-                }
-                // Skip macOS resource fork files
-                if (str_contains($file->getPathname(), '__MACOSX')) {
-                    continue;
-                }
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($tempDir, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if (! $file->isFile()) {
+                continue;
+            }
+            // Skip macOS resource fork files
+            if (str_contains($file->getPathname(), '__MACOSX')) {
+                continue;
+            }
 
-                $mime = mime_content_type($file->getPathname());
-                if (! str_starts_with($mime, 'image/') && ! str_starts_with($mime, 'video/')) {
-                    continue;
-                }
+            $mime = mime_content_type($file->getPathname());
+            if (! str_starts_with($mime, 'image/') && ! str_starts_with($mime, 'video/')) {
+                continue;
+            }
 
-                $result = $this->processMediaFile($file->getPathname(), $mime, $event, $caption);
-                if ($result === 'dupe') {
-                    $dupes++;
-                } elseif ($result === 'stored') {
-                    $stored++;
-                }
+            $result = $this->processMediaFile($file->getPathname(), $mime, $event, $caption);
+            if ($result === 'dupe') {
+                $dupes++;
+            } elseif ($result === 'stored') {
+                $stored++;
             }
         }
 
