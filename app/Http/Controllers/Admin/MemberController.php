@@ -236,6 +236,8 @@ class MemberController extends Controller
 
     public function impersonate(User $user): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('impersonate users'), 403);
+
         AuditLog::create([
             'user_id' => auth()->id(),
             'action' => 'impersonate_start',

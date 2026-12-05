@@ -35,7 +35,7 @@ trait SeedsRoles
         SpatieRole::findOrCreate('member', 'web');
 
         // Give bureau_master all permissions used in admin tests
-        $permissions = ['manage seasons', 'manage events', 'manage members', 'manage settings', 'send email', 'view finances', 'manage federations', 'manage equipment', 'view analytics', 'manage partnerships', 'manage dive groups'];
+        $permissions = ['manage seasons', 'manage events', 'manage members', 'manage settings', 'send email', 'view finances', 'manage federations', 'manage equipment', 'view analytics', 'manage partnerships', 'manage dive groups', 'manage roles', 'impersonate users'];
         foreach ($permissions as $p) {
             Permission::findOrCreate($p, 'web');
         }
