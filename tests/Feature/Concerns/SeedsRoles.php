@@ -34,12 +34,43 @@ trait SeedsRoles
         SpatieRole::findOrCreate('instructor_apnea', 'web');
         SpatieRole::findOrCreate('member', 'web');
 
-        // Give bureau_master all permissions used in admin tests
-        $permissions = ['manage seasons', 'manage events', 'manage members', 'manage settings', 'send email', 'view finances', 'manage federations', 'manage equipment', 'view analytics', 'manage partnerships', 'manage dive groups', 'manage roles', 'impersonate users'];
+        // Give bureau_master all permissions used in admin tests. Deliberately
+        // NOT the full real-world set — MenuItemControllerTest relies on
+        // bureau_master's fixture excluding 'manage articles' specifically,
+        // to get a role that clears the route gate but should still be
+        // denied by a controller's own authorize() check.
+        $permissions = ['manage seasons', 'manage events', 'manage members', 'manage settings', 'send email', 'view finances', 'manage federations', 'manage equipment', 'view analytics', 'manage partnerships', 'manage dive groups', 'manage roles', 'impersonate users', 'manage payments', 'manage backups'];
         foreach ($permissions as $p) {
             Permission::findOrCreate($p, 'web');
         }
         $bureauRole->syncPermissions($permissions);
+
+        // Permission rows referenced by bureau_finance/bureau_technical below
+        // only — kept out of bureau_master's own sync above (see comment there).
+        foreach (['manage articles', 'manage dive sites', 'manage votes', 'send newsletters', 'verify documents', 'view audit logs', 'view email stats'] as $p) {
+            Permission::findOrCreate($p, 'web');
+        }
+
+        // A data migration (migrate_roles_to_spatie_permissions) grants these
+        // two roles a much broader permission set than PermissionSeeder's
+        // matrix — on a real deploy, PermissionSeeder's syncPermissions()
+        // overwrites that (confirmed against staging), but tests never run
+        // PermissionSeeder, so without this they'd test against stale,
+        // over-permissive roles that don't match production. Base values
+        // copied from database/seeders/PermissionSeeder.php's matrix, plus
+        // 'manage dive groups' for both roles — granted on top by a later,
+        // deliberate migration (grant_bureau_dive_group_planner_access) that
+        // PermissionSeeder's matrix hasn't caught up with yet.
+        SpatieRole::findByName('bureau_finance', 'web')->syncPermissions([
+            'manage members', 'manage payments', 'send email', 'view email stats',
+            'view audit logs', 'verify documents', 'view finances', 'manage dive groups',
+        ]);
+        SpatieRole::findByName('bureau_technical', 'web')->syncPermissions([
+            'manage members', 'manage events', 'manage equipment', 'manage articles',
+            'manage dive sites', 'manage votes', 'send email', 'send newsletters',
+            'verify documents', 'manage seasons', 'view email stats', 'view audit logs',
+            'manage partnerships', 'view analytics', 'manage dive groups',
+        ]);
     }
 
     /**

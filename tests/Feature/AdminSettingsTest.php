@@ -7,6 +7,7 @@ use App\Models\MailForwardingRule;
 use App\Models\ThemeSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role as SpatieRole;
 use Tests\Feature\Concerns\SeedsRoles;
 use Tests\TestCase;
 
@@ -189,5 +190,48 @@ class AdminSettingsTest extends TestCase
             ->assertSessionHasErrors('from_address');
 
         $this->assertSame(1, MailForwardingRule::where('from_address', 'info@example.com')->count());
+    }
+
+    /**
+     * Every mutating settings endpoint except storeMedicalRule/
+     * storeMaintenanceRule/storeMembershipFee sat only behind the generic
+     * bureau route wall — bureau_finance/bureau_technical could rewrite
+     * member statuses, theme, and mail-forwarding rules despite
+     * PermissionSeeder reserving "manage settings" for bureau_master only.
+     */
+    public function test_bureau_finance_cannot_mutate_settings_reserved_for_bureau_master(): void
+    {
+        SpatieRole::findOrCreate('bureau_finance', 'web');
+        $finance = $this->createBureauUser();
+        $finance->syncRoles(['bureau_finance']);
+
+        $this->actingAs($finance)
+            ->post(route('admin.settings.status.store'), ['name' => 'X', 'slug' => 'x'])
+            ->assertStatus(403);
+
+        $this->actingAs($finance)
+            ->post(route('admin.settings.theme.update'), ['logo_text' => 'Hacked'])
+            ->assertStatus(403);
+
+        $this->actingAs($finance)
+            ->post(route('admin.settings.forwarding-rule.store'), ['from_address' => 'a@b.com', 'to_addresses' => 'c@d.com'])
+            ->assertStatus(403);
+    }
+
+    /**
+     * Maintenance-rule mutations deliberately stay scoped to "manage
+     * equipment" (matching storeMaintenanceRule's own FormRequest), not
+     * "manage settings" — bureau_technical legitimately manages equipment
+     * maintenance rules and must not be locked out by this fix.
+     */
+    public function test_bureau_technical_can_still_manage_maintenance_rules(): void
+    {
+        SpatieRole::findOrCreate('bureau_technical', 'web');
+        $technical = $this->createBureauUser();
+        $technical->syncRoles(['bureau_technical']);
+
+        $this->actingAs($technical)
+            ->put(route('admin.settings.maintenance-rules.bulk-update'), ['rule' => []])
+            ->assertRedirect();
     }
 }

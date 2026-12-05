@@ -241,36 +241,41 @@ Route::post('/system/update', [DashboardController::class, 'systemUpdate'])->nam
 Route::get('/guide', [GuideController::class, 'index'])->name('guide.index');
 Route::get('/guide/{section}', [GuideController::class, 'show'])->name('guide.show');
 
-// Payments
-Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
-Route::get('/payments/renewals', [RenewalController::class, 'index'])->name('payments.renewals');
-Route::get('/payments/insurance', [RenewalController::class, 'insurance'])->name('payments.insurance');
-Route::post('/payments/insurance/{payment}/registered', [RenewalController::class, 'insuranceRegistered'])->name('payments.insurance.registered');
-Route::get('/payments/licence-renewals', [RenewalController::class, 'licences'])->name('payments.licence-renewals');
-Route::post('/payments/licence-renewals/clear', [RenewalController::class, 'clearLicencePending'])->name('payments.licence-renewals.clear');
-Route::post('/payments/renewals/{user}/received', [RenewalController::class, 'received'])->name('payments.renewals.received');
-Route::post('/payments/renewals/{user}/override', [RenewalController::class, 'override'])->name('payments.renewals.override');
-Route::get('/payments/components', [PaymentController::class, 'components'])->name('payments.components');
-Route::post('/payments/components', [PaymentController::class, 'storeComponent'])->name('payments.component.store');
-Route::match(['put', 'patch'], '/payments/components/{component}', [PaymentController::class, 'updateComponent'])->name('payments.component.update');
-Route::delete('/payments/components/{component}', [PaymentController::class, 'destroyComponent'])->name('payments.component.destroy');
-Route::post('/payments/{user}/calculate', [PaymentController::class, 'calculateFee'])->name('payments.calculate');
-Route::post('/payments/{user}/generate', [PaymentController::class, 'generateFee'])->name('payments.generate');
-Route::post('/payments/generate-bulk', [PaymentController::class, 'generateBulkFees'])->name('payments.generate-bulk');
-Route::put('/payments/{payment}/adjust', [PaymentController::class, 'adjustComponents'])->name('payments.adjust');
-Route::get('/payments/reconciliation', [PaymentController::class, 'reconciliation'])->name('payments.reconciliation');
-Route::post('/payments/import-statement', [PaymentController::class, 'importStatement'])->name('payments.import-statement');
-Route::post('/payments/suggest-matches', [PaymentController::class, 'suggestMatches'])->name('payments.suggest-matches');
-Route::post('/payments/confirm/{transaction}', [PaymentController::class, 'confirmMatch'])->name('payments.confirm-match');
-Route::post('/payments/ignore/{transaction}', [PaymentController::class, 'ignoreTransaction'])->name('payments.ignore');
-Route::get('/payments/transactions/{transaction}', [PaymentController::class, 'showTransaction'])->name('payments.transactions.show');
-Route::post('/payments/transactions/{transaction}/match', [PaymentController::class, 'manualMatchTransaction'])->name('payments.transactions.match');
-Route::post('/payments/transactions/{transaction}/backfill', [PaymentController::class, 'backfillFromTransaction'])->name('payments.backfill-match');
-Route::post('/payments/transactions/{transaction}/backfill-family', [PaymentController::class, 'backfillFamilyMatch'])->name('payments.backfill-family-match');
-Route::post('/payments/transactions/{transaction}/identify', [PaymentController::class, 'identifyCounterparty'])->name('payments.transactions.identify');
-Route::post('/payments/transactions/{transaction}/split', [PaymentController::class, 'splitPayment'])->name('payments.transactions.split');
-Route::post('/payments/transactions/{transaction}/unlink', [PaymentController::class, 'unlinkMatch'])->name('payments.transactions.unlink');
-Route::get('/payments/checklist', [RenewalController::class, 'checklist'])->name('payments.checklist');
+// Payments — bureau_master/bureau_finance only (manage payments), narrower
+// than the bureau_master/bureau_finance/bureau_technical group this file is
+// already wrapped in (see routes/web.php) — bureau_technical has no
+// business matching bank statements or overriding what a member owes.
+Route::middleware('can:manage payments')->group(function (): void {
+    Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
+    Route::get('/payments/renewals', [RenewalController::class, 'index'])->name('payments.renewals');
+    Route::get('/payments/insurance', [RenewalController::class, 'insurance'])->name('payments.insurance');
+    Route::post('/payments/insurance/{payment}/registered', [RenewalController::class, 'insuranceRegistered'])->name('payments.insurance.registered');
+    Route::get('/payments/licence-renewals', [RenewalController::class, 'licences'])->name('payments.licence-renewals');
+    Route::post('/payments/licence-renewals/clear', [RenewalController::class, 'clearLicencePending'])->name('payments.licence-renewals.clear');
+    Route::post('/payments/renewals/{user}/received', [RenewalController::class, 'received'])->name('payments.renewals.received');
+    Route::post('/payments/renewals/{user}/override', [RenewalController::class, 'override'])->name('payments.renewals.override');
+    Route::get('/payments/components', [PaymentController::class, 'components'])->name('payments.components');
+    Route::post('/payments/components', [PaymentController::class, 'storeComponent'])->name('payments.component.store');
+    Route::match(['put', 'patch'], '/payments/components/{component}', [PaymentController::class, 'updateComponent'])->name('payments.component.update');
+    Route::delete('/payments/components/{component}', [PaymentController::class, 'destroyComponent'])->name('payments.component.destroy');
+    Route::post('/payments/{user}/calculate', [PaymentController::class, 'calculateFee'])->name('payments.calculate');
+    Route::post('/payments/{user}/generate', [PaymentController::class, 'generateFee'])->name('payments.generate');
+    Route::post('/payments/generate-bulk', [PaymentController::class, 'generateBulkFees'])->name('payments.generate-bulk');
+    Route::put('/payments/{payment}/adjust', [PaymentController::class, 'adjustComponents'])->name('payments.adjust');
+    Route::get('/payments/reconciliation', [PaymentController::class, 'reconciliation'])->name('payments.reconciliation');
+    Route::post('/payments/import-statement', [PaymentController::class, 'importStatement'])->name('payments.import-statement');
+    Route::post('/payments/suggest-matches', [PaymentController::class, 'suggestMatches'])->name('payments.suggest-matches');
+    Route::post('/payments/confirm/{transaction}', [PaymentController::class, 'confirmMatch'])->name('payments.confirm-match');
+    Route::post('/payments/ignore/{transaction}', [PaymentController::class, 'ignoreTransaction'])->name('payments.ignore');
+    Route::get('/payments/transactions/{transaction}', [PaymentController::class, 'showTransaction'])->name('payments.transactions.show');
+    Route::post('/payments/transactions/{transaction}/match', [PaymentController::class, 'manualMatchTransaction'])->name('payments.transactions.match');
+    Route::post('/payments/transactions/{transaction}/backfill', [PaymentController::class, 'backfillFromTransaction'])->name('payments.backfill-match');
+    Route::post('/payments/transactions/{transaction}/backfill-family', [PaymentController::class, 'backfillFamilyMatch'])->name('payments.backfill-family-match');
+    Route::post('/payments/transactions/{transaction}/identify', [PaymentController::class, 'identifyCounterparty'])->name('payments.transactions.identify');
+    Route::post('/payments/transactions/{transaction}/split', [PaymentController::class, 'splitPayment'])->name('payments.transactions.split');
+    Route::post('/payments/transactions/{transaction}/unlink', [PaymentController::class, 'unlinkMatch'])->name('payments.transactions.unlink');
+    Route::get('/payments/checklist', [RenewalController::class, 'checklist'])->name('payments.checklist');
+});
 
 // Ledger (bank movements): import, classify, tag, group — bureau_master only,
 // narrower than the bureau_master/bureau_finance/bureau_technical group this

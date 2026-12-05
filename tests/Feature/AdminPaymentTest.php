@@ -7,6 +7,7 @@ use App\Models\MemberStatus;
 use App\Models\PaymentExpected;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role as SpatieRole;
 use Tests\Feature\Concerns\SeedsRoles;
 use Tests\TestCase;
 
@@ -97,5 +98,22 @@ class AdminPaymentTest extends TestCase
 
         $this->assertFalse(PaymentExpected::where('user_id', $formerMember->id)->exists());
         $this->assertFalse(PaymentExpected::where('user_id', $honoraireMember->id)->exists());
+    }
+
+    /**
+     * Every /admin/payments/* route sat only behind the generic bureau route
+     * wall — bureau_technical (whom PermissionSeeder's matrix never grants
+     * "manage payments") could reach bank reconciliation, fee generation,
+     * and renewal overrides.
+     */
+    public function test_bureau_technical_cannot_access_payments(): void
+    {
+        SpatieRole::findOrCreate('bureau_technical', 'web');
+        $technical = User::factory()->create(['email_verified_at' => now()]);
+        $technical->assignRole('bureau_technical');
+
+        $this->actingAs($technical)->get(route('admin.payments.index'))->assertStatus(403);
+        $this->actingAs($technical)->get(route('admin.payments.reconciliation'))->assertStatus(403);
+        $this->actingAs($technical)->post(route('admin.payments.generate-bulk'), ['season' => '2027'])->assertStatus(403);
     }
 }
