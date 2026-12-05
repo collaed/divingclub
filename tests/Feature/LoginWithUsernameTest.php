@@ -127,7 +127,19 @@ class LoginWithUsernameTest extends TestCase
 
     public function test_ambiguous_case_variant_username_fails_closed(): void
     {
-        // The unique index is case-sensitive, so both can exist.
+        // Postgres's users_username_unique (plain btree on varchar, no citext)
+        // is case-sensitive, so both rows coexist there (confirmed against the
+        // real staging DB) — the scenario DivingClubUserProvider defends
+        // against. MySQL's default utf8mb4_unicode_ci collation makes the
+        // same column case-INsensitive, so the second insert below would
+        // collide with a real unique-constraint violation before this test's
+        // login assertion ever runs — not a bug in the test, a genuine
+        // cross-database difference. Same pattern as
+        // AdminMemberControllerTest::test_bureau_can_search_members (ILIKE).
+        if (config('database.default') === 'mysql') {
+            $this->markTestSkipped('users.username is case-insensitive on MySQL (utf8mb4_unicode_ci) — both rows can only coexist on PostgreSQL, used in CI.');
+        }
+
         $this->member(['username' => 'Michel B']);
         $this->member(['username' => 'michel b']);
 
