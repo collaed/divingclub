@@ -104,6 +104,8 @@ reads the same way everywhere. Live on staging and production.
 - Decision: Use SFTP drop-box (ecb.pm) instead for now (more control, simpler ops)
 - If revisited: Use rclone + Google Drive API with incremental syncs
 
+**Status:** Deferred. Current approach: SFTP to ecb.pm drop-box.
+
 ## Consistent payment-status color coding (deferred)
 
 **Idea:** Payment/reconciliation statuses across Renewals, Reconciliation,
@@ -129,4 +131,108 @@ partially-assigned split feature, when "Partially assigned" ended up `info`
 
 **Status:** Deferred, not started.
 
-**Status:** Deferred. Current approach: SFTP to ecb.pm drop-box.
+## Remaining dependency advisories (deferred)
+
+**Idea:** A 2026-12-04/05 cybersecurity review pass ran `composer audit` and
+fixed the two advisories with a confirmed CVE and a trivial upgrade path
+(`laravel/framework` → 12.75.0, `dompdf` → 3.1.6, both live on staging).
+57 more advisories remain, all in transitive dependencies, none with a
+same-day fix as clear-cut:
+- `web-token/jwt-framework` (pulled in via `minishlink/web-push`, used for
+  browser push notifications) — several algorithm-confusion/padding-oracle/
+  timing-side-channel advisories in JOSE/JWE/JWS handling. Relevant only if
+  push-notification payloads are ever treated as security-sensitive tokens
+  rather than opaque VAPID payloads — worth a focused look before dismissing.
+- `phpseclib/phpseclib` and `Spomky-Labs/pki-framework` — transitive via
+  `laravel/socialite`/`web-token`. Mostly unscored/low advisories.
+- `squizlabs/php_codesniffer` (Pint's own dependency) is dev-tooling only,
+  not runtime-exposed.
+
+**Status:** Deferred, not started.
+
+## Duplication audit: 4 remaining patterns (deferred)
+
+**Idea:** A 2026-12-05 duplication audit (prompted by "do we have many cases
+of the same code being repeated instead of functions being invoked?") found
+one real bug from duplication (two vote controllers' email-sending logic had
+drifted — fixed same day) plus 5 more patterns, 4 of which are still just
+findings:
+- **The same "current medical document" query fragment
+  (`category = medical AND is_current = true`) reimplemented ~15 times**
+  across `DashboardController` (6 of the 15), `MedicalExportController`,
+  `MedicalReviewController`, `EmailController`, `DocumentDispatchController`,
+  `HomeController`, `ProfileController`, `SendMedicalReminders`, even
+  `MedicalComplianceService` itself (3 times) and `MemberExportService`.
+  Fix: a `Document::scopeCurrentMedical()` (or a `User::currentMedicalDocument()`
+  relation) as the single source of truth.
+- **CSV-export streaming boilerplate duplicated 3×**
+  (`AuditLogController`, `DashboardController::exportCsv`,
+  `MedicalExportController`) — `fopen('php://output')`/`fputcsv`/headers
+  ceremony, only the header row and row-mapping actually differ. Fix: a small
+  `CsvStreamer` helper.
+- **XLSX "styled header + freeze pane + autosize" block duplicated
+  near-verbatim** in `MemberExportController` and
+  `EventController::exportParticipants` (same shape of duplicate as the
+  zip-extraction one already fixed into `SafeZipExtractor` — same fix
+  pattern applies: a `SpreadsheetExportHelper` in `app/Helpers/`).
+- **~20 Blade files hand-roll the same CSRF-header/fetch-wrapper pair**
+  for the project's "in-place AJAX" convention
+  (`.kiro/steering/in-place-ajax.md`) instead of a shared helper — `window.showToast`
+  already does this correctly (defined once, reused everywhere); the
+  fetch-wrapper half of the same convention doesn't have an equivalent yet.
+  Fix: a small `window.ajax(url, opts)` global in `app.js`, mirroring
+  `showToast`'s own pattern.
+- *(Lower priority, cosmetic rather than behavioral — not urgent)*: EUR
+  currency formatting (`number_format($x, 2, ',', ' ')`) repeated 26× with
+  no `money()` helper or `@money` Blade directive.
+
+**Status:** Deferred, not started (the vote-controller bug itself is fixed —
+see CHANGELOG-equivalent staging notes; this entry is just the remaining 4
+patterns).
+
+## Trip-settlement hardening: 5 findings from an adversarial QA pass (deferred)
+
+**Idea:** A 2026-12-05 adversarial ("play dumb, try to crash it") QA pass
+against staging's trip-settlement system — on top of the same day's earlier
+fix for the self-dealing/permission/IDOR/audit-trail gaps already shipped —
+found 5 more real gaps, all documented with exact repro + DB confirmation in
+`docs/reconciliation-qa-notes.md`'s "Adversarial / chaos pass" section:
+1. Any logged-in member (not just non-participants deliberately testing it)
+   can submit — and have approved — an expense claim for a trip they were
+   never registered for (`storeReceipt`/`show` never check
+   `TripParticipant` membership).
+2. The settlement overview table shows every participant's real name and
+   €-balance to any logged-in member who knows/guesses the event ID,
+   participant or not (may be an intentional "whole trip sees shared
+   balances" design — needs a decision, not just a fix).
+3. The receipt category `<select>` only offering `general`/`transit` is
+   cosmetic; the backend's validation whitelist accepts
+   `diving`/`individual`/`memo` from a raw POST too, including orphaned
+   `memo` rows the auto-sync logic doesn't recognize as its own.
+4. No state-machine guard on approve/reject: an already-rejected receipt can
+   be approved (or vice versa) via direct POST, silently overwriting the
+   prior decision with no dedup trail. Smaller asymmetry: `rejectReceipt`
+   has no self-action guard (`approveReceipt` does, fixed same day).
+5. `deleteReceipt` is the one mutating action that doesn't check
+   `settlement_status === 'open'` — a member can delete their own pending
+   receipt even after the bureau closes the ledger.
+
+**Status:** Deferred, not started — explicitly "report only for now" per
+the user.
+
+## Infra/deployment config review (deferred)
+
+**Idea:** Candidate next pass of the 2026-12-04/05 cybersecurity review,
+never started. Known, already-documented risks worth a dedicated look:
+- Staging and production share one Redis instance with no `REDIS_DB` or
+  key-prefix separation — a job dispatched by one env's queue can run on the
+  other's Horizon workers (see `.kiro/steering/deployment.md`).
+- `MAIL_WHITELIST` on staging still has ~38 real email addresses that bypass
+  the staging mail-safety redirect (`config('app.staging_mode')`) — the user
+  confirmed clearing it on 2026-12-04/05 but the `.env` edit was never
+  actually made. One real staging user email also never got anonymized in
+  the earlier prod→staging data-refresh pass (user #324) — everyone else is
+  `eddy.collart+uXXX@gmail.com` or an `@example.test` QA fixture.
+- Backup exposure / retention — not yet audited this round.
+
+**Status:** Deferred, not started.
