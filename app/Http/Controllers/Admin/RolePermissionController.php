@@ -17,6 +17,8 @@ class RolePermissionController extends Controller
 {
     public function index(): RedirectResponse|View
     {
+        abort_unless(auth()->user()?->can('manage roles'), 403);
+
         $roles = Role::with('permissions')->orderBy('name')->get();
         $permissions = Permission::orderBy('name')->get();
 
@@ -25,6 +27,8 @@ class RolePermissionController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage roles'), 403);
+
         $request->validate([
             'roles' => 'required|array',
             'roles.*' => 'array',
@@ -46,6 +50,8 @@ class RolePermissionController extends Controller
 
     public function members(Role $role): View
     {
+        abort_unless(auth()->user()?->can('manage roles'), 403);
+
         $role->load('users.detail');
         $availableUsers = User::whereDoesntHave('roles', fn ($q) => $q->where('id', $role->id))
             ->with('detail')
@@ -57,6 +63,8 @@ class RolePermissionController extends Controller
 
     public function addMember(Request $request, Role $role): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage roles'), 403);
+
         $request->validate(['user_id' => 'required|integer|exists:users,id']);
         $user = User::findOrFail($request->user_id);
         $user->assignRole($role);
@@ -66,6 +74,8 @@ class RolePermissionController extends Controller
 
     public function removeMember(Role $role, User $user): RedirectResponse
     {
+        abort_unless(auth()->user()?->can('manage roles'), 403);
+
         $user->removeRole($role);
 
         return back()->with('success', __(':name removed from :role.', ['name' => $user->detail?->first_name.' '.$user->detail?->last_name, 'role' => $role->name]));
