@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Helpers\CsvStreamer;
 use App\Http\Controllers\Controller;
 use App\Models\BankTransaction;
 use App\Models\CloudflareAiUsageStat;
@@ -44,7 +45,7 @@ class DashboardController extends Controller
             'events_count' => Event::whereYear('event_date', $season)->count(),
             'avg_attendance' => round(Event::whereYear('event_date', $season)->withCount('confirmedRegistrations')->get()->avg('confirmed_registrations_count') ?? 0, 1),
             'equipment_by_status' => Equipment::selectRaw('status, count(*) as cnt')->groupBy('status')->pluck('cnt', 'status'),
-            'certs_expiring_30d' => Document::where('category', 'medical')->where('is_current', true)->whereBetween('expiry_date', [now(), now()->addDays(30)])->count(),
+            'certs_expiring_30d' => Document::currentMedical()->whereBetween('expiry_date', [now(), now()->addDays(30)])->count(),
             'revenue' => PaymentExpected::where('status', 'paid')->where('season_year', $season)->sum('amount_paid'),
             'outstanding' => PaymentExpected::where('status', 'pending')->where('season_year', $season)->sum('amount_due'),
             'upcoming_birthdays' => MemberDetail::whereNotNull('date_of_birth')
@@ -67,12 +68,13 @@ class DashboardController extends Controller
         // Bureau worklist: pending actions
         $currentStatus = fn ($q) => $q->whereNull('status_id')->orWhereNotIn('status_id', MemberStatus::inactiveIds()->all());
         $worklist = [
-            'unverified_certs' => Document::where('category', 'medical')->where('is_current', true)->whereNull('verified_at')->whereNull('rejected_at')->count(),
-            'expiring_certs' => Document::where('category', 'medical')->where('is_current', true)->whereBetween('expiry_date', [now(), now()->addDays(30)])->count(),
+            'unverified_certs' => Document::currentMedical()->whereNull('verified_at')->whereNull('rejected_at')->count(),
+            'expiring_certs' => Document::currentMedical()->whereBetween('expiry_date', [now(), now()->addDays(30)])->count(),
             'pending_payments' => PaymentExpected::where('status', 'pending')->where('season_year', $season)->count(),
             'pending_external_regs' => ExternalRegistration::where('status', 'pending')->count(),
             'unverified_emails' => User::whereNull('email_verified_at')->count(),
-            'missing_medical' => User::whereDoesntHave('documents', fn ($q) => $q->where('category', 'medical')->where('is_current', true))->where($currentStatus)->count(),
+            /** @phpstan-ignore-next-line */
+            'missing_medical' => User::whereDoesntHave('documents', fn ($q) => $q->currentMedical())->where($currentStatus)->count(),
             'missing_iban' => User::whereHas('detail', fn ($q) => $q->whereNull('iban'))->where($currentStatus)->count(),
             'new_members_unconfirmed' => User::whereNull('status_id')->whereNotNull('email_verified_at')->count(),
             'unmatched_transactions' => BankTransaction::where('status', 'unmatched')->count(),
@@ -82,7 +84,8 @@ class DashboardController extends Controller
             'minors_no_guardian' => User::whereHas('detail', fn ($q) => $q->whereNotNull('date_of_birth')
                 ->where('date_of_birth', '>', now()->subYears(18)))
                 ->whereDoesntHave('guardians')->count(),
-            'pending_flassa' => User::whereHas('documents', fn ($q) => $q->where('category', 'medical')->where('is_current', true)->where('expiry_date', '>', now()))
+            /** @phpstan-ignore-next-line */
+            'pending_flassa' => User::whereHas('documents', fn ($q) => $q->currentMedical()->where('expiry_date', '>', now()))
                 ->whereHas('licences', fn ($q) => $q->whereHas('federation', fn ($f) => $f->where('acronym', 'FFESSM')))
                 ->whereDoesntHave('licences', fn ($q) => $q->whereHas('federation', fn ($f) => $f->where('acronym', 'FLASSA')))
                 ->count(),
@@ -108,31 +111,31 @@ class DashboardController extends Controller
     {
         $type = $request->get('type', 'members');
 
-        $headers = ['Content-Type' => 'text/csv', 'Content-Disposition' => "attachment; filename={$type}-export.csv"];
-
-        $callback = function () use ($type): void {
-            $out = fopen('php://output', 'w');
-
-            if ($type === 'members') {
-                fputcsv($out, ['ID', 'First Name', 'Last Name', 'Email', 'Status', 'Role', 'Cert Level', 'Member Since']);
-                User::with(['detail', 'status', 'roles'])->chunk(100, function ($users) use ($out): void {
-                    foreach ($users as $u) {
-                        fputcsv($out, [$u->id, $u->detail?->first_name, $u->detail?->last_name, $u->primary_email, $u->status?->name, $u->roles->first()?->name ?? '—', $u->detail?->certification_level, $u->detail?->adhesion_year]);
+        if ($type === 'members') {
+            return CsvStreamer::download(
+                'members-export.csv',
+                ['ID', 'First Name', 'Last Name', 'Email', 'Status', 'Role', 'Cert Level', 'Member Since'],
+                (function () {
+                    foreach (User::with(['detail', 'status', 'roles'])->cursor() as $u) {
+                        yield [$u->id, $u->detail?->first_name, $u->detail?->last_name, $u->primary_email, $u->status?->name, $u->roles->first()?->name ?? '—', $u->detail?->certification_level, $u->detail?->adhesion_year];
                     }
-                });
-            } elseif ($type === 'payments') {
-                fputcsv($out, ['ID', 'Member', 'Type', 'Amount Due', 'Amount Paid', 'Status', 'Communication']);
-                PaymentExpected::with('user.detail')->chunk(100, function ($payments) use ($out): void {
-                    foreach ($payments as $p) {
-                        fputcsv($out, [$p->id, $p->user?->name, $p->type, $p->amount_due, $p->amount_paid, $p->status, $p->communication]);
+                })(),
+            );
+        }
+
+        if ($type === 'payments') {
+            return CsvStreamer::download(
+                'payments-export.csv',
+                ['ID', 'Member', 'Type', 'Amount Due', 'Amount Paid', 'Status', 'Communication'],
+                (function () {
+                    foreach (PaymentExpected::with('user.detail')->cursor() as $p) {
+                        yield [$p->id, $p->user?->name, $p->type, $p->amount_due, $p->amount_paid, $p->status, $p->communication];
                     }
-                });
-            }
+                })(),
+            );
+        }
 
-            fclose($out);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return response('', 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => "attachment; filename={$type}-export.csv"]);
     }
 
     public function systemUpdate(): RedirectResponse
@@ -146,7 +149,8 @@ class DashboardController extends Controller
     public function worklistBrowse(string $type): RedirectResponse
     {
         $ids = match ($type) {
-            'flassa' => User::whereHas('documents', fn ($q) => $q->where('category', 'medical')->where('is_current', true)->where('expiry_date', '>', now()))
+            /** @phpstan-ignore-next-line */
+            'flassa' => User::whereHas('documents', fn ($q) => $q->currentMedical()->where('expiry_date', '>', now()))
                 ->whereHas('licences', fn ($q) => $q->whereHas('federation', fn ($f) => $f->where('acronym', 'FFESSM')))
                 ->whereDoesntHave('licences', fn ($q) => $q->whereHas('federation', fn ($f) => $f->where('acronym', 'FLASSA')))
                 ->pluck('id')->toArray(),
@@ -154,9 +158,11 @@ class DashboardController extends Controller
                 ->whereIn('user_id', User::active()->pluck('id'))
                 ->get()->filter(fn ($d) => $d->date_of_birth->isBirthday() || ($d->date_of_birth->copy()->year(now()->year)->between(now(), now()->addDays(14))))
                 ->pluck('user_id')->toArray(),
-            'no_medical' => User::whereDoesntHave('documents', fn ($q) => $q->where('category', 'medical')->where('is_current', true))
+            /** @phpstan-ignore-next-line */
+            'no_medical' => User::whereDoesntHave('documents', fn ($q) => $q->currentMedical())
                 ->whereHas('detail')->pluck('id')->toArray(),
-            'unverified' => User::whereHas('documents', fn ($q) => $q->where('category', 'medical')->where('is_current', true)->whereNull('verified_at'))
+            /** @phpstan-ignore-next-line */
+            'unverified' => User::whereHas('documents', fn ($q) => $q->currentMedical()->whereNull('verified_at'))
                 ->pluck('id')->toArray(),
             default => [],
         };

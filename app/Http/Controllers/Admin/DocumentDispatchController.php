@@ -32,7 +32,7 @@ class DocumentDispatchController extends Controller
         $members = User::query()
             ->with([
                 'detail', 'status', 'roles',
-                'documents' => fn ($q) => $q->where('category', 'medical')->where('is_current', true),
+                'documents' => fn ($q) => $q->currentMedical(),
                 'paymentsExpected' => fn ($q) => $q->where('status', 'pending'),
             ])
             ->whereNotNull('primary_email')

@@ -21,6 +21,7 @@ namespace App\Http\Controllers;
 
 use App\Helpers\HtmlSanitizer;
 use App\Helpers\SafeZipExtractor;
+use App\Helpers\SpreadsheetExportHelper;
 use App\Http\Requests\StoreEventRequest;
 use App\Http\Requests\UpdateEventGearRequest;
 use App\Http\Requests\UploadEventPhotoRequest;
@@ -50,10 +51,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
-use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EventController extends Controller
@@ -383,25 +381,9 @@ class EventController extends Controller
         $sheet->fromArray($data['headers'], null, 'A1');
         $sheet->fromArray($data['rows'], null, 'A2');
 
-        $lastColumn = Coordinate::stringFromColumnIndex(count($data['headers']));
-        $sheet->getStyle("A1:{$lastColumn}1")->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '003366']],
-        ]);
-        $sheet->freezePane('A2');
-        foreach (range(1, count($data['headers'])) as $columnIndex) {
-            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($columnIndex))->setAutoSize(true);
-        }
+        SpreadsheetExportHelper::styleHeader($sheet, $data['headers']);
 
-        $filename = 'participants-'.$event->id.'-'.now()->format('Y-m-d').'.xlsx';
-        $writer = new Xlsx($spreadsheet);
-
-        return response()->streamDownload(function () use ($writer): void {
-            $writer->save('php://output');
-        }, $filename, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Cache-Control' => 'no-store, no-cache',
-        ]);
+        return SpreadsheetExportHelper::download($spreadsheet, 'participants-'.$event->id.'-'.now()->format('Y-m-d').'.xlsx');
     }
 
     // ─── Photo Gallery (GDPR-gated) ──────────────────────────

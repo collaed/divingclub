@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Helpers\CsvStreamer;
 use App\Http\Controllers\Controller;
 use App\Models\Document;
 use App\Models\Federation;
@@ -23,7 +24,7 @@ class MedicalExportController extends Controller
     {
         $federationId = $request->get('federation_id');
 
-        $query = User::with(['detail', 'documents' => fn ($q) => $q->where('category', 'medical')->where('is_current', true)])
+        $query = User::with(['detail', 'documents' => fn ($q) => $q->currentMedical()])
             ->whereHas('detail')
             ->role(['member', 'instructor', 'bureau_finance', 'bureau_technical', 'bureau_master'])
             ->orderBy('id');
@@ -35,42 +36,35 @@ class MedicalExportController extends Controller
         $members = $query->get();
         $fedName = $federationId ? Federation::find($federationId)?->acronym : 'all';
 
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename=medical-'.$fedName.'-'.date('Y-m-d').'.csv',
-        ];
-
-        $callback = function () use ($members): void {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-
-            fputcsv($out, [
+        return CsvStreamer::download(
+            'medical-'.$fedName.'-'.date('Y-m-d').'.csv',
+            [
                 'Date Demande', 'NOM', 'Prénom', 'Date de naissance', 'sexe',
                 'n°, Rue', 'Pays', 'CP', 'Localité', 'Date Examen Médical',
-            ], ';');
+            ],
+            (function () use ($members) {
+                foreach ($members as $member) {
+                    $d = $member->detail;
+                    $medCert = $member->documents->first();
 
-            foreach ($members as $member) {
-                $d = $member->detail;
-                $medCert = $member->documents->first();
-
-                fputcsv($out, [
-                    '',
-                    strtoupper($d->last_name ?? ''),
-                    $d->first_name ?? '',
-                    $d->date_of_birth?->format('d/m/Y') ?? '',
-                    $d->sex ?? '',
-                    $d->address_line1 ?? '',
-                    $d->country ?? '',
-                    $d->postal_code ?? '',
-                    $d->city ?? '',
-                    $medCert?->date_established?->format('d/m/Y') ?? '',
-                ], ';');
-            }
-
-            fclose($out);
-        };
-
-        return response()->stream($callback, 200, $headers);
+                    yield [
+                        '',
+                        strtoupper($d->last_name ?? ''),
+                        $d->first_name ?? '',
+                        $d->date_of_birth?->format('d/m/Y') ?? '',
+                        $d->sex ?? '',
+                        $d->address_line1 ?? '',
+                        $d->country ?? '',
+                        $d->postal_code ?? '',
+                        $d->city ?? '',
+                        $medCert?->date_established?->format('d/m/Y') ?? '',
+                    ];
+                }
+            })(),
+            delimiter: ';',
+            bom: true,
+            contentType: 'text/csv; charset=UTF-8',
+        );
     }
 
     /**

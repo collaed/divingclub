@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Helpers\CsvStreamer;
 use App\Http\Controllers\Concerns\PaginatesFromRequest;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
@@ -88,14 +89,13 @@ class AuditLogController extends Controller
         }
 
         $filename = 'audit_log_'.now()->format('Y-m-d_His').'.csv';
-        $headers = ['Content-Type' => 'text/csv', 'Content-Disposition' => "attachment; filename=\"$filename\""];
 
-        return response()->stream(function () use ($query): void {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, ['Time', 'User', 'Action', 'Model', 'Model ID', 'IP', 'Old Values', 'New Values']);
-            $query->chunk(500, function ($logs) use ($out): void {
-                foreach ($logs as $log) {
-                    fputcsv($out, [
+        return CsvStreamer::download(
+            $filename,
+            ['Time', 'User', 'Action', 'Model', 'Model ID', 'IP', 'Old Values', 'New Values'],
+            (function () use ($query) {
+                foreach ($query->cursor() as $log) {
+                    yield [
                         $log->created_at->toIso8601String(),
                         $log->user?->name ?? $log->user_id,
                         $log->action,
@@ -104,10 +104,9 @@ class AuditLogController extends Controller
                         $log->ip_address,
                         $log->old_values ? json_encode($log->old_values) : '',
                         $log->new_values ? json_encode($log->new_values) : '',
-                    ]);
+                    ];
                 }
-            });
-            fclose($out);
-        }, 200, $headers);
+            })(),
+        );
     }
 }

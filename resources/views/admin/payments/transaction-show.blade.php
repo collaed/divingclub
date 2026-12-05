@@ -18,7 +18,7 @@
                 <dt class="col-sm-3">{{ __('Date') }}</dt>
                 <dd class="col-sm-9">{{ $transaction->transaction_date->format('d/m/Y') }}</dd>
                 <dt class="col-sm-3">{{ __('Amount') }}</dt>
-                <dd class="col-sm-9">€{{ number_format((float) $transaction->amount, 2, ',', ' ') }}</dd>
+                <dd class="col-sm-9">€@money($transaction->amount)</dd>
                 <dt class="col-sm-3">{{ __('Communication') }}</dt>
                 <dd class="col-sm-9">{{ $transaction->communication ?: '—' }}</dd>
                 <dt class="col-sm-3">{{ __('Counterparty') }}</dt>
@@ -33,7 +33,7 @@
                 </dd>
                 @if($transaction->status === 'partially_assigned')
                     <dt class="col-sm-3">{{ __('Still pending') }}</dt>
-                    <dd class="col-sm-9">€{{ number_format((float) $transaction->pending_amount, 2, ',', ' ') }} — {{ $transaction->pending_note }}</dd>
+                    <dd class="col-sm-9">€@money($transaction->pending_amount) — {{ $transaction->pending_note }}</dd>
                 @endif
                 @if($transaction->match_score || $transaction->match_reason)
                     <dt class="col-sm-3">{{ __('Match') }}</dt>
@@ -54,7 +54,7 @@
         <div class="card-header">{{ __('Currently linked to') }}</div>
         <div class="card-body">
             @if(! $pe && $backfill && $backfill['clean_match'])
-                <p class="mb-2">{{ __('No payment on file, but this matches :name\'s cotisation: :communication (€:amount).', ['name' => $backfill['user']->name, 'communication' => $backfill['communication'], 'amount' => number_format($backfill['amount_due'], 2, ',', ' ')]) }}</p>
+                <p class="mb-2">{{ __('No payment on file, but this matches :name\'s cotisation: :communication (€:amount).', ['name' => $backfill['user']->name, 'communication' => $backfill['communication'], 'amount' => \App\Helpers\MoneyFormatter::format($backfill['amount_due'])]) }}</p>
                 <form method="POST" action="{{ route('admin.payments.backfill-match', $transaction) }}">@csrf <button class="btn btn-sm btn-success">{{ __('Create & confirm') }}</button></form>
             @elseif(! $pe && $familyProposal)
                 <p class="mb-2">{{ __('No single-member match, but this could be a family lump payment — review each option below (always requires your confirmation, even at 100%).') }}</p>
@@ -73,14 +73,14 @@
                                 <tr>
                                     <td class="py-0">{{ $row['user']->name }}</td>
                                     <td class="py-0 text-muted">{{ $row['label'] }}</td>
-                                    <td class="py-0 text-end" style="width:6rem">€{{ number_format($row['amount'], 2, ',', ' ') }}</td>
+                                    <td class="py-0 text-end" style="width:6rem">€@money($row['amount'])</td>
                                 </tr>
                             @endforeach
                         </table>
                     </div>
                 @endforeach
             @elseif(! $pe && $backfill)
-                <p class="text-warning mb-0">{{ __('Looks like :name, but paid €:paid instead of the expected €:due — review manually.', ['name' => $backfill['user']->name, 'paid' => number_format((float) $transaction->amount, 2, ',', ' '), 'due' => number_format($backfill['amount_due'], 2, ',', ' ')]) }}</p>
+                <p class="text-warning mb-0">{{ __('Looks like :name, but paid €:paid instead of the expected €:due — review manually.', ['name' => $backfill['user']->name, 'paid' => \App\Helpers\MoneyFormatter::format($transaction->amount), 'due' => \App\Helpers\MoneyFormatter::format($backfill['amount_due'])]) }}</p>
             @elseif(! $pe)
                 <p class="text-muted mb-0">{{ __('Nothing linked yet — search below.') }}</p>
             @elseif($transaction->splitPayments->count() > 1)
@@ -88,7 +88,7 @@
                     <p class="mb-2">
                         <strong>{{ $split->user?->name }}</strong>
                         — {{ $split->type === 'membership' ? __('Membership').' '.$split->season_year : ucfirst((string) $split->type) }}
-                        <span class="text-muted">(€{{ number_format((float) $split->amount_paid, 2, ',', ' ') }})</span>
+                        <span class="text-muted">(€@money($split->amount_paid))</span>
                     </p>
                 @endforeach
                 <div class="mt-3">
@@ -100,14 +100,14 @@
                 <p>
                     <strong>{{ $pe->user?->name }}</strong>
                     — {{ $pe->type === 'membership' ? __('Membership').' '.$pe->season_year : ($pe->type === 'event' ? __('Event').($pe->event ? ' — '.$pe->event->title : '') : ucfirst($pe->type)) }}
-                    <span class="text-muted">(€{{ number_format((float) $pe->amount_paid, 2, ',', ' ') }} / €{{ number_format((float) $pe->amount_due, 2, ',', ' ') }})</span>
+                    <span class="text-muted">(€@money($pe->amount_paid) / €@money($pe->amount_due))</span>
                 </p>
                 @if($pe->type === 'membership')
                     <table class="table table-sm table-borderless mb-0" style="max-width:24rem">
                         @foreach($fees->labelComponents($pe->components, (float) $pe->amount_due) as $line)
                             <tr class="{{ $line['muted'] ?? false ? 'text-muted' : '' }}">
                                 <td class="py-0 {{ $line['bold'] ?? false ? 'fw-bold' : '' }}">{{ $line['label'] }}</td>
-                                <td class="py-0 text-end {{ $line['bold'] ?? false ? 'fw-bold' : '' }}" style="width:6rem">€{{ number_format($line['amount'], 2, ',', ' ') }}</td>
+                                <td class="py-0 text-end {{ $line['bold'] ?? false ? 'fw-bold' : '' }}" style="width:6rem">€@money($line['amount'])</td>
                             </tr>
                         @endforeach
                     </table>
@@ -116,7 +116,7 @@
                         @foreach($pe->components as $line)
                             <tr>
                                 <td class="py-0">{{ $line['label'] }}</td>
-                                <td class="py-0 text-end" style="width:6rem">€{{ number_format((float) $line['amount'], 2, ',', ' ') }}</td>
+                                <td class="py-0 text-end" style="width:6rem">€@money($line['amount'])</td>
                             </tr>
                         @endforeach
                     </table>
@@ -159,7 +159,7 @@
                                 <tr class="{{ $pe && $pe->id === $candidate->id ? 'table-active' : '' }}">
                                     <td class="small">{{ $candidate->user?->name }}</td>
                                     <td class="small">{{ $candidate->type === 'membership' ? __('Membership').' '.$candidate->season_year : ($candidate->type === 'event' ? __('Event') : ucfirst((string) $candidate->type)) }}</td>
-                                    <td class="small">€{{ number_format((float) $candidate->amount_due, 2, ',', ' ') }}</td>
+                                    <td class="small">€@money($candidate->amount_due)</td>
                                     <td class="small">{{ Str::limit($candidate->communication, 30) }}</td>
                                     <td>
                                         <form method="POST" action="{{ route('admin.payments.transactions.match', $transaction) }}">
@@ -197,7 +197,7 @@
             <div class="card-body">
                 <p class="small text-muted mb-2">
                     @if($transaction->status === 'partially_assigned')
-                        {{ __('Finish accounting for the €:amount still pending (:note).', ['amount' => number_format($splitTarget, 2, ',', ' '), 'note' => $transaction->pending_note]) }}
+                        {{ __('Finish accounting for the €:amount still pending (:note).', ['amount' => \App\Helpers\MoneyFormatter::format($splitTarget), 'note' => $transaction->pending_note]) }}
                     @else
                         {{ __('One transfer covering several people\'s dues at once (e.g. a parent paying for themselves and two others in one go) — not limited to a registered family. Each share must add up to the transaction\'s own amount.') }}
                     @endif

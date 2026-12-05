@@ -237,7 +237,8 @@ class EmailController extends Controller
             'active' => User::with('detail')->active(),
             'instructors' => User::with('detail')->role('instructor'),
             'bureau' => User::with('detail')->role(['bureau_master', 'bureau_finance', 'bureau_technical']),
-            'expiring_certs' => User::with('detail')->whereHas('documents', fn ($q) => $q->where('category', 'medical')->where('is_current', true)->whereBetween('expiry_date', [now(), now()->addDays(30)])),
+            /** @phpstan-ignore-next-line */
+            'expiring_certs' => User::with('detail')->whereHas('documents', fn ($q) => $q->currentMedical()->whereBetween('expiry_date', [now(), now()->addDays(30)])),
             'unpaid' => User::with('detail')->whereHas('paymentsExpected', fn ($q) => $q->where('status', 'pending')),
             'event' => $eventId ? User::with('detail')->whereHas('eventRegistrations', fn ($q) => $q->where('event_id', $eventId)->where('status', 'confirmed')) : User::query()->whereIn('id', []),
             default => User::query()->whereIn('id', []),

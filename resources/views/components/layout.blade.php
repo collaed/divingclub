@@ -53,6 +53,23 @@
     window.showToast = function (msg, type) {
         dcToast(msg, type === 'danger' ? 'error' : type);
     };
+
+    // Shared fetch wrapper for the project's in-place-AJAX convention
+    // (.kiro/steering/in-place-ajax.md): always sends the CSRF token and the
+    // headers expectsJson() looks for, so a per-page <script> only needs its
+    // own URL/body — not another hand-rolled copy of these three headers.
+    // `opts.headers` can still add/override anything page-specific.
+    window.ajax = function (url, opts) {
+        opts = opts || {};
+        var csrf = document.querySelector('meta[name="csrf-token"]');
+        return fetch(url, Object.assign({}, opts, {
+            headers: Object.assign({
+                'X-CSRF-TOKEN': csrf ? csrf.content : '',
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            }, opts.headers || {}),
+        }));
+    };
     </script>
 
     @php

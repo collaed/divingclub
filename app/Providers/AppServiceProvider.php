@@ -251,5 +251,12 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('icon', function (string $expression) {
             return "<?php echo \App\Helpers\IconHelper::render({$expression}); ?>";
         });
+
+        // @money($amount) — the club's LU/FR convention (comma decimal, space
+        // thousands), instead of number_format($x, 2, ',', ' ') spelled out
+        // in each view.
+        Blade::directive('money', function (string $expression) {
+            return "<?php echo \App\Helpers\MoneyFormatter::format({$expression}); ?>";
+        });
     }
 }
