@@ -110,15 +110,14 @@ class MembershipRenewalTest extends TestCase
     }
 
     /**
-     * Three flavors of "still outstanding", each its own row colour: nothing
-     * at all (red), committed to an amount but nothing received (yellow),
-     * and a bank-reconciliation suggestion sitting unconfirmed (blue) — the
-     * only thing that actually marks a PaymentExpected 'paid' is
-     * BankReconciliationService::confirmMatch(), so a 'matched' (not yet
-     * 'confirmed') transaction means money arrived but a human hasn't
-     * signed off on it landing against this season yet.
+     * Three flavors of "still outstanding", each its own tab: nothing at all,
+     * committed to an amount but nothing received, and a bank-reconciliation
+     * suggestion sitting unconfirmed — the only thing that actually marks a
+     * PaymentExpected 'paid' is BankReconciliationService::confirmMatch(), so
+     * a 'matched' (not yet 'confirmed') transaction means money arrived but
+     * a human hasn't signed off on it landing against this season yet.
      */
-    public function test_rows_are_colour_coded_by_how_outstanding_they_are(): void
+    public function test_rows_are_split_into_tabs_by_how_outstanding_they_are(): void
     {
         $nothing = $this->member('externe', last: 'Nothing');
         $committed = $this->member('externe', last: 'Committed');
@@ -136,12 +135,26 @@ class MembershipRenewalTest extends TestCase
             'matched_payment_id' => $payment->id, 'status' => 'matched',
         ]);
 
-        $response = $this->actingAs($this->admin)->get(route('admin.payments.renewals'))->assertOk();
-        $html = $response->getContent();
+        $html = $this->actingAs($this->admin)->get(route('admin.payments.renewals'))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/data-year="2027"[^>]*class="table-danger"[^>]*>(?:(?!<\/tr>).)*Nothing/s', $html);
-        $this->assertMatchesRegularExpression('/data-year="2027"[^>]*class="table-warning"[^>]*>(?:(?!<\/tr>).)*Committed/s', $html);
-        $this->assertMatchesRegularExpression('/data-year="2027"[^>]*class="table-info"[^>]*>(?:(?!<\/tr>).)*Unconfirmed/s', $html);
+        // Each tab-pane renders in a fixed order (no-commitment, committed,
+        // unconfirmed-match); slicing the HTML between each pane's own id
+        // and the next one's confirms a member landed in the right one,
+        // without being tripped up by the row markup's own nested divs.
+        $noCommitmentPane = substr($html, (int) strpos($html, 'id="tab-no-commitment"'), strpos($html, 'id="tab-committed"') - strpos($html, 'id="tab-no-commitment"'));
+        $committedPane = substr($html, (int) strpos($html, 'id="tab-committed"'), strpos($html, 'id="tab-unconfirmed-match"') - strpos($html, 'id="tab-committed"'));
+        $unconfirmedPane = substr($html, (int) strpos($html, 'id="tab-unconfirmed-match"'));
+
+        $this->assertStringContainsString('Nothing', $noCommitmentPane);
+        $this->assertStringNotContainsString('Committed', $noCommitmentPane);
+        $this->assertStringNotContainsString('Unconfirmed', $noCommitmentPane);
+
+        $this->assertStringContainsString('Committed', $committedPane);
+        $this->assertStringNotContainsString('Nothing', $committedPane);
+        $this->assertStringNotContainsString('Unconfirmed', $committedPane);
+
+        $this->assertStringContainsString('Unconfirmed', $unconfirmedPane);
+        $this->assertStringNotContainsString('Nothing', $unconfirmedPane);
     }
 
     public function test_last_seasons_insurance_is_kept_in_the_proposal(): void
