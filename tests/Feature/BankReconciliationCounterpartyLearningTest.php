@@ -88,6 +88,75 @@ class BankReconciliationCounterpartyLearningTest extends TestCase
     }
 
     /**
+     * One bank account commonly pays for more than one family member (a
+     * parent paying their own dues and a child's). Before this fix,
+     * learnCounterparty() reassigned the shared account's member_id to
+     * whoever was linked most recently — the earlier family member then
+     * silently lost the "known account" benefit for anything they paid
+     * from it afterwards.
+     */
+    public function test_learning_the_same_account_for_a_second_family_member_does_not_reassign_it(): void
+    {
+        $parent = $this->createMemberUser();
+        $child = $this->createMemberUser();
+        $parent->detail->update(['family_id' => $parent->id]);
+        $child->detail->update(['family_id' => $parent->id]);
+
+        $parentDue = $this->pendingDue($parent, 100.0);
+        $parentTx = BankTransaction::create([
+            'transaction_date' => now(), 'amount' => 100.0, 'communication' => 'x',
+            'counterparty' => 'FAMILY ACCOUNT', 'matched_payment_id' => $parentDue->id, 'status' => 'suggested',
+        ]);
+        app(BankReconciliationService::class)->confirmMatch($parentTx);
+
+        $childDue = $this->pendingDue($child, 50.0);
+        $childTx = BankTransaction::create([
+            'transaction_date' => now(), 'amount' => 50.0, 'communication' => 'x',
+            'counterparty' => 'FAMILY ACCOUNT', 'matched_payment_id' => $childDue->id, 'status' => 'suggested',
+        ]);
+        app(BankReconciliationService::class)->confirmMatch($childTx);
+
+        $this->assertSame(1, LedgerCounterparty::where('name', 'FAMILY ACCOUNT')->count());
+        $this->assertSame($parent->id, LedgerCounterparty::where('name', 'FAMILY ACCOUNT')->first()->member_id);
+    }
+
+    /**
+     * Companion to the test above: the "known account" scoring bonus must
+     * reach every member of the family, not just whoever member_id happens
+     * to point at right now.
+     */
+    public function test_an_unmatched_transaction_is_suggested_for_a_family_member_even_though_the_account_is_known_under_a_sibling(): void
+    {
+        $parent = $this->createMemberUser();
+        $child = $this->createMemberUser();
+        $parent->detail->update(['family_id' => $parent->id]);
+        $child->detail->update(['family_id' => $parent->id]);
+
+        $parentDue = $this->pendingDue($parent, 100.0);
+        $parentTx = BankTransaction::create([
+            'transaction_date' => now(), 'amount' => 100.0, 'communication' => 'x',
+            'counterparty' => 'LU98 7654 3210 9876 5432', 'matched_payment_id' => $parentDue->id, 'status' => 'suggested',
+        ]);
+        app(BankReconciliationService::class)->confirmMatch($parentTx);
+
+        // The account is now known under the parent's member_id. A new due
+        // for the child, unrelated text — an exact amount match alone (20)
+        // isn't enough to clear the 60 threshold; needs the family-aware
+        // "known account" bonus (50) on top.
+        $childDue = $this->pendingDue($child, 53.0);
+        $childTx = BankTransaction::create([
+            'transaction_date' => now(), 'amount' => 53.0, 'communication' => 'no reference at all',
+            'counterparty' => 'LU98 7654 3210 9876 5432', 'status' => 'unmatched',
+        ]);
+
+        app(BankReconciliationService::class)->suggestMatches();
+
+        $childTx->refresh();
+        $this->assertSame('suggested', $childTx->status);
+        $this->assertSame($childDue->id, $childTx->matched_payment_id);
+    }
+
+    /**
      * If a member's season was already settled through another path (the
      * Renewals page) while a bank-reconciliation suggestion for the same
      * payment sat unconfirmed, confirming it afterwards must not add to the

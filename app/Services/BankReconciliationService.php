@@ -960,6 +960,26 @@ class BankReconciliationService
         $counterparty = $looksLikeIban
             ? LedgerCounterparty::whereRaw('UPPER(REPLACE(iban, \' \', \'\')) = ?', [$normalizedIban])->first()
             : LedgerCounterparty::whereRaw('LOWER(name) = ?', [mb_strtolower($tx->counterparty)])->first();
+
+        // Same account, a different member of the same family (e.g. a
+        // parent's account that also pays for their child) — keep whoever
+        // is already recorded as member_id instead of reassigning the
+        // whole account to whoever was linked most recently. Family
+        // membership is always checked live, never cached on this row, so
+        // it can't go stale the way a stored copy would.
+        if ($counterparty?->member_id && $counterparty->member_id !== $user->id) {
+            $existingFamilyId = $counterparty->member?->detail?->family_id;
+            $newFamilyId = $user->detail?->family_id;
+            if ($existingFamilyId !== null && $existingFamilyId === $newFamilyId) {
+                $counterparty->fill([
+                    'name' => $looksLikeIban ? ($counterparty->name ?: $counterparty->member?->name) : $tx->counterparty,
+                    'iban' => $looksLikeIban ? $normalizedIban : $counterparty->iban,
+                ])->save();
+
+                return;
+            }
+        }
+
         $counterparty ??= LedgerCounterparty::firstOrNew(['member_id' => $user->id, 'kind' => LedgerCounterparty::KIND_MEMBER]);
 
         $counterparty->fill([
@@ -1010,15 +1030,23 @@ class BankReconciliationService
         }
 
         // Known account: a previously confirmed transaction from this same
-        // IBAN or name was linked to this member (see learnCounterparty()).
+        // IBAN or name was linked to this member, or to another member of
+        // their family (see learnCounterparty()) — one bank account often
+        // pays for several family members, and LedgerCounterparty.member_id
+        // only ever holds one of them at a time.
         if ($tx->counterparty && $pe->user_id) {
             $normalizedCounterparty = $this->normalizeIban($tx->counterparty);
-            $known = LedgerCounterparty::where('member_id', $pe->user_id)
+            $knownCounterparty = LedgerCounterparty::with('member.detail')
                 ->where(fn ($q) => $q->whereRaw('UPPER(REPLACE(iban, \' \', \'\')) = ?', [$normalizedCounterparty])
                     ->orWhereRaw('LOWER(name) = ?', [mb_strtolower($tx->counterparty)]))
-                ->exists();
-            if ($known) {
-                $score += 50;
+                ->first();
+
+            if ($knownCounterparty) {
+                $familyId = $pe->user?->detail?->family_id;
+                $sameFamily = $familyId !== null && $knownCounterparty->member?->detail?->family_id === $familyId;
+                if ($knownCounterparty->member_id === $pe->user_id || $sameFamily) {
+                    $score += 50;
+                }
             }
         }
 

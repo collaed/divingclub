@@ -383,6 +383,7 @@ migrates, health-checks, and auto-rolls-back on failure. Full ops detail in
 | `config/app.php` | App name, timezone, locale |
 | `database/seeders/DatabaseSeeder.php` | Default data (roles, statuses, certifications) |
 | `database/seeders/SampleDataSeeder.php` | 20 fake members for development |
+| `database/seeders/FlassaLicenceDemoSeeder.php` | ~80 fake members with FLASSA licences + medical certs |
 
 ---
 
