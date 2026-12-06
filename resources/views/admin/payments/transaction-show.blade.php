@@ -177,6 +177,37 @@
             </div>
         </div>
 
+        @if($settledCandidates->isNotEmpty())
+            <div class="card dc-card mt-3">
+                <div class="card-header">{{ __('Already settled elsewhere') }}</div>
+                <div class="card-body">
+                    <p class="small text-muted">{{ __('These dues are already marked paid (e.g. recorded directly on Renewals) — linking here only records that this transaction was the money for it; nothing about the payment itself changes.') }}</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead><tr><th>{{ __('Member') }}</th><th>{{ __('For') }}</th><th>{{ __('Paid') }}</th><th>{{ __('Communication') }}</th><th></th></tr></thead>
+                            <tbody>
+                            @foreach($settledCandidates as $candidate)
+                                <tr>
+                                    <td class="small">{{ $candidate->user?->name }}</td>
+                                    <td class="small">{{ $candidate->type === 'membership' ? __('Membership').' '.$candidate->season_year : ($candidate->type === 'event' ? __('Event') : ucfirst((string) $candidate->type)) }}</td>
+                                    <td class="small">€@money($candidate->amount_paid)</td>
+                                    <td class="small">{{ Str::limit($candidate->communication, 30) }}</td>
+                                    <td>
+                                        <form method="POST" action="{{ route('admin.payments.transactions.link-settled', $transaction) }}">
+                                            @csrf
+                                            <input type="hidden" name="payment_id" value="{{ $candidate->id }}">
+                                            <button class="btn btn-sm btn-outline-primary">{{ __('Link') }}</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <div class="card dc-card mt-3">
             <div class="card-header">{{ __('Recognize this person') }}</div>
             <div class="card-body">

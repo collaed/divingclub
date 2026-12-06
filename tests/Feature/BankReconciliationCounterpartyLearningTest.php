@@ -86,4 +86,29 @@ class BankReconciliationCounterpartyLearningTest extends TestCase
         $this->assertSame('suggested', $secondTx->status);
         $this->assertSame($secondDue->id, $secondTx->matched_payment_id);
     }
+
+    /**
+     * If a member's season was already settled through another path (the
+     * Renewals page) while a bank-reconciliation suggestion for the same
+     * payment sat unconfirmed, confirming it afterwards must not add to the
+     * already-paid amount_paid — that would double-count the payment and
+     * fabricate an overpayment credit. The transaction itself is left as is
+     * so the bureau notices it and resolves it by hand.
+     */
+    public function test_confirming_a_match_already_settled_elsewhere_is_a_no_op(): void
+    {
+        $member = $this->createMemberUser();
+        $pe = $this->pendingDue($member, 100.0);
+        $pe->update(['status' => 'paid', 'amount_paid' => 100.0, 'paid_at' => now()]);
+        $tx = BankTransaction::create([
+            'transaction_date' => now(), 'amount' => 100.0, 'communication' => 'x',
+            'counterparty' => 'x', 'matched_payment_id' => $pe->id, 'status' => 'suggested',
+        ]);
+
+        $confirmed = app(BankReconciliationService::class)->confirmMatch($tx);
+
+        $this->assertFalse($confirmed);
+        $this->assertSame('suggested', $tx->fresh()->status);
+        $this->assertEqualsWithDelta(100.0, $pe->fresh()->amount_paid, 0.001);
+    }
 }

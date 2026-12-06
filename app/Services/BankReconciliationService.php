@@ -471,13 +471,17 @@ class BankReconciliationService
     }
 
     /**
-     * Confirm a match — mark payment as paid.
+     * Confirm a match — mark payment as paid. Returns false (no-op, nothing
+     * changed) when there is no matched payment, or when it was already
+     * settled through another path (e.g. the Renewals page) while this
+     * transaction sat unconfirmed — adding to an already-paid amount_paid
+     * would double-count the payment.
      */
-    public function confirmMatch(BankTransaction $tx): void
+    public function confirmMatch(BankTransaction $tx): bool
     {
         $payment = $tx->matchedPayment;
-        if (! $payment) {
-            return;
+        if (! $payment || $payment->status === 'paid') {
+            return false;
         }
 
         $payment->update([
@@ -508,6 +512,8 @@ class BankReconciliationService
             'amount_paid' => $payment->amount_paid,
             'amount_due' => $payment->amount_due,
         ]);
+
+        return true;
     }
 
     /**

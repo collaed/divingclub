@@ -4,18 +4,25 @@
 <tr data-renewal-row data-url="{{ route('admin.payments.renewals.received', $u) }}" data-override-url="{{ route('admin.payments.renewals.override', $u) }}" data-year="{{ $year }}">
     <td>
         <a href="{{ route('admin.profile.show', $u) }}">{{ $u->detail?->last_name }} {{ $u->detail?->first_name }}</a>
+        <a href="{{ route('admin.profile.show', $u) }}?tab=renewal#member-transactions" class="small text-muted d-block" title="{{ __('Their last bank transactions') }}">{{ __('Transactions') }}</a>
     </td>
     <td>{{ $u->status?->name ?? '—' }}</td>
     <td>{{ $row['lastPaid'] ?? '—' }}</td>
+    <td class="small">{{ $row['lastYearInsuranceLabel'] ?? '—' }}</td>
+    <td class="small">{{ $row['thisYearInsuranceLabel'] ?? '—' }}</td>
     <td class="text-end">
         <strong>€{{ number_format($p['amount'], 2) }}</strong>
         <div class="small text-muted">
             @if($p['source'] === 'committed') <span class="badge bg-warning text-dark">{{ __('They committed to this amount') }}</span>
             @else {{ __('Same options as last season') }} @endif
-            @if($p['insurance']) · {{ $p['insurance'] }} @endif
         </div>
+    </td>
+    <td class="text-end">€{{ number_format($row['paidSoFar'], 2) }}</td>
+    <td class="text-end">
         @if($balance > 0.005)
-            <div class="small text-success">{{ __('€:amount credit available', ['amount' => number_format($balance, 2)]) }}</div>
+            <span class="text-success">€{{ number_format($balance, 2) }}</span>
+        @else
+            €0.00
         @endif
     </td>
     <td style="min-width:20rem">

@@ -130,6 +130,66 @@ class BankTransactionManualMatchTest extends TestCase
         $this->assertSame(0.0, MemberAccountEntry::balanceFor($member->id));
     }
 
+    private function paidDue(User $user, float $amountDue, float $amountPaid): PaymentExpected
+    {
+        return PaymentExpected::create([
+            'user_id' => $user->id, 'type' => 'membership', 'season_year' => '2027',
+            'amount_due' => $amountDue, 'amount_paid' => $amountPaid,
+            'communication' => 'CEP-2027-'.$user->id, 'components' => ['membership' => $amountDue, 'status' => 'Test'],
+            'status' => 'paid', 'paid_at' => now(), 'reconciled_by' => 'Someone Else',
+        ]);
+    }
+
+    public function test_an_already_paid_due_is_offered_under_already_settled_elsewhere(): void
+    {
+        $bureau = $this->createBureauUser();
+        $member = $this->createMemberUser();
+        $this->paidDue($member, 174.50, 174.50);
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 174.50, 'communication' => 'x', 'status' => 'unmatched']);
+
+        $this->actingAs($bureau)->get(route('admin.payments.transactions.show', $tx))
+            ->assertSee($member->name)
+            ->assertSee('Already settled elsewhere');
+    }
+
+    public function test_linking_to_an_already_settled_due_confirms_the_transaction_without_touching_the_payment(): void
+    {
+        $bureau = $this->createBureauUser();
+        $member = $this->createMemberUser();
+        $pe = $this->paidDue($member, 174.50, 174.50);
+        $tx = BankTransaction::create([
+            'transaction_date' => now(), 'amount' => 174.50, 'communication' => 'cotisation for member',
+            'counterparty' => 'MEMBER NAME', 'status' => 'unmatched',
+        ]);
+
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.link-settled', $tx), ['payment_id' => $pe->id])
+            ->assertRedirect(route('admin.payments.transactions.show', $tx));
+
+        $tx->refresh();
+        $this->assertSame('confirmed', $tx->status);
+        $this->assertSame($pe->id, $tx->matched_payment_id);
+
+        $pe->refresh();
+        $this->assertSame('paid', $pe->status);
+        $this->assertSame(174.50, (float) $pe->amount_paid);
+        $this->assertSame('Someone Else', $pe->reconciled_by);
+        $this->assertSame($tx->id, $pe->bank_transaction_id);
+    }
+
+    public function test_cannot_link_a_pending_due_to_the_settled_only_action(): void
+    {
+        $bureau = $this->createBureauUser();
+        $member = $this->createMemberUser();
+        $pe = $this->pendingDue($member, 100.0);
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 100.0, 'communication' => 'x', 'status' => 'unmatched']);
+
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.link-settled', $tx), ['payment_id' => $pe->id])
+            ->assertRedirect();
+
+        $this->assertSame('unmatched', $tx->fresh()->status);
+        $this->assertNull($tx->fresh()->matched_payment_id);
+    }
+
     public function test_non_bureau_viewer_cannot_reach_the_detail_page(): void
     {
         $member = $this->createMemberUser();

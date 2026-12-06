@@ -1,9 +1,10 @@
 @php
+    $isSelf = $viewer->id === $target->id;
     $familyMembers = $target->familyMembers();
     $incoming = \App\Models\FamilyInvite::where('invitee_id', $target->id)->where('status', 'pending')->with('requester.detail')->get();
     $outgoing = \App\Models\FamilyInvite::where('requester_id', $target->id)->where('status', 'pending')->with('invitee.detail')->get();
 
-    if (! $target->isMinor()) {
+    if ($isSelf && ! $target->isMinor()) {
         $excludeIds = $familyMembers->pluck('id')->push($target->id)
             ->merge($incoming->pluck('requester_id'))->merge($outgoing->pluck('invitee_id'));
         // The full membership (no cap — a short-list heuristic here would just
@@ -19,28 +20,30 @@
     @icon('ℹ️') {{ __('Family members can register each other for events, upload a medical certificate for each other, and preview each other\'s cotisation — see the quick-select on those screens.') }}
 </p>
 
-<h6>{{ __('Your Family') }}</h6>
+<h6>{{ $isSelf ? __('Your Family') : __(":name's Family", ['name' => $target->name]) }}</h6>
 @if($familyMembers->isEmpty())
-    <p class="text-muted">{{ __('You are not part of a family yet.') }}</p>
+    <p class="text-muted">{{ $isSelf ? __('You are not part of a family yet.') : __('Not part of a family.') }}</p>
 @else
     <table class="table table-sm">
         <tbody>
         @foreach($familyMembers as $member)
             <tr>
                 <td>{{ $member->name }}</td>
-                <td class="text-end">
-                    <form method="POST" action="{{ route('family.leave') }}" onsubmit="return confirm('{{ __('Remove yourself from this family?') }}')" class="d-inline">
-                        @csrf
-                        <button class="btn btn-sm btn-outline-danger">{{ __('Leave') }}</button>
-                    </form>
-                </td>
+                @if($isSelf)
+                    <td class="text-end">
+                        <form method="POST" action="{{ route('family.leave') }}" onsubmit="return confirm('{{ __('Remove yourself from this family?') }}')" class="d-inline">
+                            @csrf
+                            <button class="btn btn-sm btn-outline-danger">{{ __('Leave') }}</button>
+                        </form>
+                    </td>
+                @endif
             </tr>
         @endforeach
         </tbody>
     </table>
 @endif
 
-@if($incoming->isNotEmpty())
+@if($isSelf && $incoming->isNotEmpty())
     <h6 class="mt-3">{{ __('Pending — waiting on you') }}</h6>
     @foreach($incoming as $invite)
         <div class="d-flex justify-content-between align-items-center mb-1">
@@ -53,14 +56,14 @@
     @endforeach
 @endif
 
-@if($outgoing->isNotEmpty())
+@if($isSelf && $outgoing->isNotEmpty())
     <h6 class="mt-3">{{ __('Pending — waiting on them') }}</h6>
     @foreach($outgoing as $invite)
         <div>{{ __('Invited :name — waiting for them to confirm.', ['name' => $invite->invitee->name]) }}</div>
     @endforeach
 @endif
 
-@if(! $target->isMinor())
+@if($isSelf && ! $target->isMinor())
     <h6 class="mt-3">{{ __('Add a Family Member') }}</h6>
     <p class="small text-muted">{{ __('For a child, you need an existing guardian link first (see Minors & Consent) — once that exists, adding them here is immediate, no confirmation needed from them.') }}</p>
     <form method="POST" action="{{ route('family.propose') }}" class="row g-2 align-items-end" data-family-propose-form>

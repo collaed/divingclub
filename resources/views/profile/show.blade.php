@@ -147,7 +147,7 @@
             if ($tierSensitive) {
                 $tabs['equipment'] = __('Equipment on Loan');
             }
-            if ($isSelf) {
+            if ($isSelf || $viewer->isBureau()) {
                 $tabs['family'] = __('Family');
             }
             $activeTab = old('tab', $tab);

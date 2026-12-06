@@ -33,13 +33,21 @@ class RenewalController extends Controller
         $users = $this->renewals->outstanding($year);
         $unconfirmedUserIds = $this->unconfirmedMatchUserIds($users, $year);
 
-        $rows = $users->map(fn (User $u): array => [
-            'user' => $u,
-            'proposal' => $this->renewals->proposal($u, $year),
-            'lastPaid' => collect($u->detail?->cotisation_years ?? [])->map(fn ($y): string => (string) $y)->sort()->last(),
-            'hasUnconfirmedMatch' => $unconfirmedUserIds->contains($u->id),
-            'balance' => MemberAccountEntry::balanceFor($u->id),
-        ]);
+        $rows = $users->map(function (User $u) use ($year, $unconfirmedUserIds): array {
+            $committed = PaymentExpected::where('user_id', $u->id)->where('type', 'membership')->where('season_year', $year)->first();
+            $proposal = $this->renewals->proposal($u, $year);
+
+            return [
+                'user' => $u,
+                'proposal' => $proposal,
+                'lastPaid' => collect($u->detail?->cotisation_years ?? [])->map(fn ($y): string => (string) $y)->sort()->last(),
+                'hasUnconfirmedMatch' => $unconfirmedUserIds->contains($u->id),
+                'balance' => MemberAccountEntry::balanceFor($u->id),
+                'paidSoFar' => (float) ($committed?->amount_paid ?? 0),
+                'lastYearInsuranceLabel' => $this->renewals->insuranceLabelForSlug($this->renewals->lastInsuranceSlug($u, $year)),
+                'thisYearInsuranceLabel' => $this->renewals->insuranceLabelForSlug($proposal['insurance']),
+            ];
+        });
 
         return view('admin.payments.renewals', [
             'year' => $year,
@@ -50,11 +58,12 @@ class RenewalController extends Controller
 
     /**
      * Which of these (still-outstanding) users already have money sitting
-     * against their season's dues as a bank-reconciliation suggestion the
-     * bureau hasn't confirmed yet — "matched" rather than "confirmed" (see
-     * BankReconciliationService::confirmMatch(), the only place a
-     * PaymentExpected actually turns 'paid'). Distinct from merely having
-     * committed to an amount with nothing paid at all.
+     * against their season's dues via bank reconciliation that the bureau
+     * hasn't confirmed yet — status 'suggested' (auto-matched) or
+     * 'partially_assigned' (a split awaiting confirmation), never
+     * 'confirmed' (see BankReconciliationService::confirmMatch(), the only
+     * place a PaymentExpected actually turns 'paid'). Distinct from merely
+     * having committed to an amount with nothing paid at all.
      *
      * @param  Collection<int, User>  $users
      */
@@ -68,7 +77,7 @@ class RenewalController extends Controller
             return collect();
         }
 
-        return BankTransaction::where('status', 'matched')
+        return BankTransaction::whereIn('status', ['suggested', 'partially_assigned'])
             ->whereIn('matched_payment_id', $paymentIdsByUser->keys())
             ->pluck('matched_payment_id')
             ->map(fn (int $paymentId): ?int => $paymentIdsByUser->get($paymentId))
@@ -85,6 +94,11 @@ class RenewalController extends Controller
     public function received(ReceiveRenewalRequest $request, User $user): JsonResponse
     {
         $year = (string) $request->input('season_year');
+
+        if ($already = $this->alreadyPaidResponse($user, $year)) {
+            return $already;
+        }
+
         $proposal = $this->renewals->proposal($user, $year);
         $amount = $request->filled('amount') ? round((float) $request->input('amount'), 2) : $proposal['amount'];
 
@@ -164,6 +178,11 @@ class RenewalController extends Controller
     public function override(OverrideRenewalRequest $request, User $user): JsonResponse
     {
         $year = (string) $request->input('season_year');
+
+        if ($already = $this->alreadyPaidResponse($user, $year)) {
+            return $already;
+        }
+
         $proposal = $this->renewals->proposal($user, $year);
         $received = $request->filled('amount') ? round((float) $request->input('amount'), 2) : $proposal['amount'];
 
@@ -289,5 +308,28 @@ class RenewalController extends Controller
     private function paid(float $amount): JsonResponse
     {
         return response()->json(['ok' => true, 'message' => __('Received €:amount — season marked as paid.', ['amount' => number_format($amount, 2)])]);
+    }
+
+    /**
+     * Guards against double-processing a season that was just settled
+     * through another path (another bureau member's stale page, or a bank
+     * match confirmed in the meantime) — without this, markPaid()/
+     * markPaidManually() would silently overwrite the existing paid record.
+     */
+    private function alreadyPaidResponse(User $user, string $year): ?JsonResponse
+    {
+        $existing = PaymentExpected::where('user_id', $user->id)->where('type', 'membership')->where('season_year', $year)->first();
+        if ($existing?->status !== 'paid') {
+            return null;
+        }
+
+        return response()->json([
+            'ok' => false,
+            'already_paid' => true,
+            'message' => __('Already marked paid by :who on :date — not recorded again. Refresh the page.', [
+                'who' => $existing->reconciled_by ?? __('someone'),
+                'date' => $existing->paid_at?->format('d/m/Y H:i') ?? '?',
+            ]),
+        ], 409);
     }
 }

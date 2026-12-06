@@ -51,7 +51,11 @@
                                     <th>{{ __('Member') }}</th>
                                     <th>{{ __('Status') }}</th>
                                     <th>{{ __('Last paid season') }}</th>
+                                    <th>{{ __('Insurance last season') }}</th>
+                                    <th>{{ __('Insurance this season') }}</th>
                                     <th class="text-end">{{ __('Expected') }}</th>
+                                    <th class="text-end">{{ __('Paid so far') }}</th>
+                                    <th class="text-end">{{ __('Balance') }}</th>
                                     <th>{{ __('Received') }}</th>
                                 </tr>
                             </thead>
@@ -59,7 +63,7 @@
                             @forelse($tab['rows'] as $row)
                                 @include('admin.payments._renewal-row', ['row' => $row, 'year' => $year])
                             @empty
-                                <tr><td colspan="5" class="text-center text-muted py-4">{{ __('Nothing here.') }}</td></tr>
+                                <tr><td colspan="9" class="text-center text-muted py-4">{{ __('Nothing here.') }}</td></tr>
                             @endforelse
                             </tbody>
                         </table>

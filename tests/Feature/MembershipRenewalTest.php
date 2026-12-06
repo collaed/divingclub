@@ -109,13 +109,32 @@ class MembershipRenewalTest extends TestCase
             ->assertOk()->assertSee('215.00')->assertSee('They committed to this amount');
     }
 
+    public function test_the_table_shows_last_years_insurance_paid_so_far_and_balance(): void
+    {
+        $user = $this->member('externe');
+        $federation = Federation::create(['acronym' => 'FFESSM', 'full_name' => 'Fédération', 'visibility' => 'active']);
+        $user->licences()->create(['federation_id' => $federation->id, 'insurance_type' => 'Loisir 1', 'season' => '2025-2026']);
+        PaymentExpected::create([
+            'user_id' => $user->id, 'type' => 'membership', 'season_year' => '2027',
+            'amount_due' => 190, 'amount_paid' => 100, 'status' => 'partial',
+        ]);
+        MemberAccountEntry::create(['user_id' => $user->id, 'amount' => 10, 'reason' => 'test credit']);
+
+        $this->actingAs($this->admin)->get(route('admin.payments.renewals'))
+            ->assertOk()
+            ->assertSee('Loisir 1') // last season's insurance tier
+            ->assertSee('€100.00') // paid so far
+            ->assertSee('€10.00'); // balance
+    }
+
     /**
      * Three flavors of "still outstanding", each its own tab: nothing at all,
      * committed to an amount but nothing received, and a bank-reconciliation
      * suggestion sitting unconfirmed — the only thing that actually marks a
      * PaymentExpected 'paid' is BankReconciliationService::confirmMatch(), so
-     * a 'matched' (not yet 'confirmed') transaction means money arrived but
-     * a human hasn't signed off on it landing against this season yet.
+     * a 'suggested' (auto-matched, not yet 'confirmed') transaction means
+     * money arrived but a human hasn't signed off on it landing against this
+     * season yet.
      */
     public function test_rows_are_split_into_tabs_by_how_outstanding_they_are(): void
     {
@@ -132,7 +151,7 @@ class MembershipRenewalTest extends TestCase
         ]);
         BankTransaction::create([
             'transaction_date' => now(), 'amount' => 190, 'communication' => 'x', 'counterparty' => 'x',
-            'matched_payment_id' => $payment->id, 'status' => 'matched',
+            'matched_payment_id' => $payment->id, 'status' => 'suggested',
         ]);
 
         $html = $this->actingAs($this->admin)->get(route('admin.payments.renewals'))->assertOk()->getContent();
@@ -180,6 +199,49 @@ class MembershipRenewalTest extends TestCase
             'user_id' => $user->id, 'season_year' => '2027', 'status' => 'paid', 'amount_paid' => 190,
         ]);
         $this->assertSame(0, app(MembershipRenewalService::class)->outstanding('2027')->where('id', $user->id)->count());
+    }
+
+    /**
+     * A member already marked paid by another bureau session (or a bank
+     * match confirmed in the meantime) must not be processed again by
+     * received() — updateOrCreate() would otherwise silently overwrite the
+     * existing paid record (amount, paid_at, reconciled_by) with this
+     * second, redundant one.
+     */
+    public function test_received_refuses_to_reprocess_an_already_paid_season(): void
+    {
+        $user = $this->member('externe');
+        PaymentExpected::create([
+            'user_id' => $user->id, 'type' => 'membership', 'season_year' => '2027',
+            'amount_due' => 190, 'amount_paid' => 190, 'status' => 'paid',
+            'paid_at' => '2026-12-01', 'reconciled_by' => 'Someone Else',
+        ]);
+
+        $this->received($user)
+            ->assertStatus(409)
+            ->assertJson(['ok' => false, 'already_paid' => true]);
+
+        $this->assertDatabaseHas('payment_expected', [
+            'user_id' => $user->id, 'season_year' => '2027', 'reconciled_by' => 'Someone Else',
+        ]);
+    }
+
+    public function test_override_refuses_to_reprocess_an_already_paid_season(): void
+    {
+        $user = $this->member('externe');
+        PaymentExpected::create([
+            'user_id' => $user->id, 'type' => 'membership', 'season_year' => '2027',
+            'amount_due' => 190, 'amount_paid' => 190, 'status' => 'paid',
+            'paid_at' => '2026-12-01', 'reconciled_by' => 'Someone Else',
+        ]);
+
+        $this->actingAs($this->admin)->postJson(route('admin.payments.renewals.override', $user), [
+            'season_year' => '2027', 'method' => 'cash',
+        ])->assertStatus(409)->assertJson(['ok' => false, 'already_paid' => true]);
+
+        $this->assertDatabaseHas('payment_expected', [
+            'user_id' => $user->id, 'season_year' => '2027', 'reconciled_by' => 'Someone Else',
+        ]);
     }
 
     public function test_a_first_payment_fills_in_the_blank_adhesion_year(): void

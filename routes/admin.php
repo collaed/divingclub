@@ -288,6 +288,7 @@ Route::middleware('can:manage payments')->group(function (): void {
     Route::post('/payments/transactions/{transaction}/backfill', [PaymentController::class, 'backfillFromTransaction'])->name('payments.backfill-match');
     Route::post('/payments/transactions/{transaction}/backfill-family', [PaymentController::class, 'backfillFamilyMatch'])->name('payments.backfill-family-match');
     Route::post('/payments/transactions/{transaction}/identify', [PaymentController::class, 'identifyCounterparty'])->name('payments.transactions.identify');
+    Route::post('/payments/transactions/{transaction}/link-settled', [PaymentController::class, 'linkToSettledPayment'])->name('payments.transactions.link-settled');
     Route::post('/payments/transactions/{transaction}/split', [PaymentController::class, 'splitPayment'])->name('payments.transactions.split');
     Route::post('/payments/transactions/{transaction}/unlink', [PaymentController::class, 'unlinkMatch'])->name('payments.transactions.unlink');
     Route::get('/payments/checklist', [RenewalController::class, 'checklist'])->name('payments.checklist');

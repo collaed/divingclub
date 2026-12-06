@@ -29,7 +29,7 @@ class AuditorController extends Controller
             'total_due' => PaymentExpected::sum('amount_due'),
             'total_paid' => PaymentExpected::where('status', 'paid')->sum('amount_paid'),
             'outstanding' => PaymentExpected::where('status', 'pending')->sum('amount_due'),
-            'matched_tx' => BankTransaction::where('status', 'matched')->count(),
+            'matched_tx' => BankTransaction::whereIn('status', ['suggested', 'partially_assigned', 'confirmed'])->count(),
             'unmatched_tx' => BankTransaction::where('status', 'unmatched')->count(),
             'payment_count' => PaymentExpected::count(),
             'paid_count' => PaymentExpected::where('status', 'paid')->count(),

@@ -3,7 +3,7 @@
      bureau_master-only like the Ledger "Cotisation bank payments" block below. --}}
 @php $fees = app(\App\Services\FeeCalculationService::class); @endphp
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+<div id="member-transactions" class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
     <h6 class="mb-0">{{ __('Identified payments') }}</h6>
     <a href="{{ route('admin.payments.reconciliation') }}" class="small">{{ __('Open reconciliation') }}</a>
 </div>
@@ -71,7 +71,11 @@
                     <td class="small">€@money($tx->amount)</td>
                     <td class="small"><a href="{{ route('admin.payments.transactions.show', $tx) }}">{{ Str::limit($tx->communication, 50) }}</a></td>
                     <td class="small">
-                        <span @if($tx->match_reason) title="{{ $tx->match_reason }}" style="cursor:help" @endif>{{ $tx->match_score }}%{{ $tx->match_reason ? ' 🤖' : '' }}</span>
+                        @if($tx->match_score !== null)
+                            <span @if($tx->match_reason) title="{{ $tx->match_reason }}" style="cursor:help" @endif>{{ $tx->match_score }}%{{ $tx->match_reason ? ' 🤖' : '' }}</span>
+                        @else
+                            <span class="badge bg-info text-dark">{{ __('Partially assigned') }}</span>
+                        @endif
                     </td>
                     <td class="text-nowrap">
                         <form method="POST" action="{{ route('admin.payments.confirm-match', $tx) }}" class="d-inline">@csrf <button class="btn btn-sm btn-success">✓</button></form>

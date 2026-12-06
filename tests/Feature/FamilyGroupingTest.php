@@ -180,4 +180,21 @@ class FamilyGroupingTest extends TestCase
 
         $this->assertStringContainsString('Demonnaz', $html);
     }
+
+    public function test_bureau_sees_a_members_family_read_only_on_their_profile(): void
+    {
+        $bureau = $this->createBureauUser();
+        $a = $this->createMemberUser();
+        $b = $this->createMemberUser();
+        $a->detail->update(['last_name' => 'Alpha']);
+        $b->detail->update(['last_name' => 'Beta']);
+        $familyId = $a->id;
+        $a->detail->update(['family_id' => $familyId]);
+        $b->detail->update(['family_id' => $familyId]);
+
+        $bureauHtml = $this->actingAs($bureau)->get(route('admin.profile.show', $a).'?tab=family')->getContent();
+        $this->assertStringContainsString('Beta', $bureauHtml);
+        $this->assertStringNotContainsString('Leave', $bureauHtml);
+        $this->assertStringNotContainsString('Add a Family Member', $bureauHtml);
+    }
 }

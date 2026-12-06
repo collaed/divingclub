@@ -106,13 +106,13 @@ class ProfileController extends Controller
                 ->whereHas('matchedPayment', fn ($q) => $q->where('user_id', $target->id))
                 ->where('status', 'confirmed')
                 ->orderByDesc('transaction_date')
-                ->limit(10)->get();
+                ->limit(15)->get();
 
             $suspectedTransactions = BankTransaction::with('matchedPayment')
                 ->whereHas('matchedPayment', fn ($q) => $q->where('user_id', $target->id))
-                ->where('status', 'suggested')
+                ->whereIn('status', ['suggested', 'partially_assigned'])
                 ->orderByDesc('match_score')
-                ->limit(10)->get();
+                ->limit(15)->get();
         }
 
         $accountEntries = collect();

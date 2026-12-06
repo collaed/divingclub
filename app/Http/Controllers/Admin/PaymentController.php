@@ -163,7 +163,7 @@ class PaymentController extends Controller
         $transactions = BankTransaction::with('matchedPayment.user.detail')->orderByDesc('transaction_date')->paginate(50);
         $summary = [
             'unmatched' => BankTransaction::where('status', 'unmatched')->count(),
-            'matched' => BankTransaction::where('status', 'matched')->count(),
+            'suggested' => BankTransaction::where('status', 'suggested')->count(),
             'partially_assigned' => BankTransaction::where('status', 'partially_assigned')->count(),
             'confirmed' => BankTransaction::where('status', 'confirmed')->count(),
         ];
@@ -230,7 +230,11 @@ class PaymentController extends Controller
 
     public function confirmMatch(BankTransaction $transaction): RedirectResponse
     {
-        app(BankReconciliationService::class)->confirmMatch($transaction);
+        $confirmed = app(BankReconciliationService::class)->confirmMatch($transaction);
+
+        if (! $confirmed) {
+            return back()->with('warning', __('Nothing changed — this payment was already settled elsewhere. Review this transaction manually.'));
+        }
 
         return back()->with('success', __('Match confirmed.'));
     }
@@ -406,7 +410,25 @@ class PaymentController extends Controller
         // other way, ...) — covers the whole membership, not just candidates.
         $allMembers = User::with('detail')->whereHas('detail')->get()->sortBy(fn (User $u): string => mb_strtolower(($u->detail?->last_name ?? '').' '.($u->detail?->first_name ?? '')))->values();
 
-        return view('admin.payments.transaction-show', compact('transaction', 'candidates', 'search', 'allMembers'));
+        // Dues already paid through another path (typically Renewals)
+        // never show up in $candidates above — this is the only way back
+        // to connect such a transaction for the record, see
+        // linkToSettledPayment().
+        $settledCandidates = PaymentExpected::where('status', 'paid')
+            ->with('user.detail')
+            ->when($search !== '', function ($q) use ($search, $like): void {
+                $q->where(function ($q2) use ($search, $like): void {
+                    $q2->orWhere('communication', $like, "%{$search}%")
+                        ->orWhereHas('user.detail', function ($q3) use ($search, $like): void {
+                            $q3->where('first_name', $like, "%{$search}%")->orWhere('last_name', $like, "%{$search}%");
+                        });
+                });
+            })
+            ->orderByRaw('ABS(amount_paid - ?) ASC', [$transaction->amount])
+            ->limit(10)
+            ->get();
+
+        return view('admin.payments.transaction-show', compact('transaction', 'candidates', 'search', 'allMembers', 'settledCandidates'));
     }
 
     /**
@@ -440,6 +462,46 @@ class PaymentController extends Controller
             : __('Looks like :name, but this transaction has no counterparty account/name on file — there\'s nothing to remember for next time. The amount also doesn\'t match a season fee, so link it to a specific due below or resolve it manually.', ['name' => $user->name]);
 
         return redirect()->route('admin.payments.transactions.show', $transaction)->with('success', $message);
+    }
+
+    /**
+     * The due this money was for is already marked paid through another
+     * path (most often the Renewals page) — showTransaction()'s normal
+     * candidate search only offers pending/partial dues, so without this
+     * there is no way back to record the connection once that happens.
+     * Purely a bookkeeping link: the payment's amount/status/credit are
+     * untouched, only the transaction gets confirmed and the counterparty
+     * is remembered for next time.
+     */
+    public function linkToSettledPayment(Request $request, BankTransaction $transaction): RedirectResponse
+    {
+        if ($transaction->status === 'confirmed') {
+            return back()->with('error', __('This transaction is already confirmed and can no longer be relinked.'));
+        }
+
+        $request->validate(['payment_id' => 'required|exists:payment_expected,id']);
+        $payment = PaymentExpected::findOrFail($request->integer('payment_id'));
+
+        if ($payment->status !== 'paid') {
+            return back()->with('error', __('That due isn\'t paid yet — use the normal link/confirm flow instead.'));
+        }
+
+        $transaction->update([
+            'matched_payment_id' => $payment->id,
+            'match_score' => null,
+            'match_reason' => __('Linked to an already-settled due by :name.', ['name' => auth()->user()?->name]),
+            'status' => 'confirmed',
+            'confirmed_by' => auth()->id(),
+        ]);
+
+        if (! $payment->bank_transaction_id) {
+            $payment->update(['bank_transaction_id' => $transaction->id]);
+        }
+
+        app(BankReconciliationService::class)->learnCounterparty($transaction, $payment->user);
+
+        return redirect()->route('admin.payments.transactions.show', $transaction)
+            ->with('success', __(':name\'s due was already settled — linked for the record, nothing else changes.', ['name' => $payment->user?->name]));
     }
 
     public function manualMatchTransaction(Request $request, BankTransaction $transaction): RedirectResponse

@@ -376,7 +376,7 @@ class MembershipRenewalService
      * insurance) is always respected and never defaulted, even when
      * $recommendDefault is set.
      */
-    private function lastInsuranceSlug(User $user, string $year, bool $recommendDefault = false): ?string
+    public function lastInsuranceSlug(User $user, string $year, bool $recommendDefault = false): ?string
     {
         $previous = PaymentExpected::where('user_id', $user->id)->where('type', 'membership')
             ->where('status', 'paid')->where('season_year', '<', $year)->orderByDesc('season_year')->first();
