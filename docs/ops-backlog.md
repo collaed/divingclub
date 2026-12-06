@@ -258,19 +258,22 @@ page type — `statuts` (slug) and `reglement-interieur`. Linked from the
 "About" nav dropdown via two new `MenuItem` rows (ids 29/30). Verified both
 render correctly (`Accept-Language: fr`) with headings/lists intact.
 
-Found in the process, not yet fixed: `HomeController::showArticle()` calls
-`ArticleTranslationService::translate()` synchronously when a visitor's
-locale has no translation row yet for that article — for any newly-created
-article viewed in a non-`fr` locale (the app's `APP_LOCALE` default is
-`en`), this blocks the request on a live AI API call with no apparent
-timeout; reproduced as a 15s+ hang against these two brand-new articles
-until French was forced via `Accept-Language`. Pre-existing, not caused by
-this change, but worth a timeout/queue fix since it'll hit the next new
-article the same way.
+Found in the process and fixed (`ba45ddd8`): `HomeController::showArticle()`
+called `ArticleTranslationService::translate()` synchronously when a
+visitor's locale had no translation row yet — for an HTML body, that
+service chunks the content and makes one provider HTTP call per text
+segment (`cloudflareTranslateHtml()`), which blocked the request for 15s+ in
+practice (reproduced against these two brand-new articles). Now queues the
+existing `TranslateArticle` job instead and lets the view's existing
+French-original fallback render immediately; confirmed on staging
+(0.28s vs 15s+ before). Pre-existing bug, not caused by adding these pages.
 
 Replicated to prod on 2026-12-06 after user review on staging — same two
 Articles (ids 66/67) and `MenuItem` rows (ids 29/30), verified rendering at
 `https://www.clubcep.eu/article/statuts` and `/article/reglement-interieur`.
 
-**Status:** Done, live on staging and prod. The synchronous-translation
-hang (see above) is a separate, still-open finding.
+The translation-hang fix (`ba45ddd8`) is a code change, deployed to staging
+only so far — not yet on prod pending the usual go-ahead.
+
+**Status:** Pages done, live on staging and prod. The translation-hang fix
+is done and deployed to staging; prod deploy still pending.
