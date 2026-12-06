@@ -244,16 +244,33 @@ never started. Known, already-documented risks worth a dedicated look:
 
 **Status:** Deferred, not started.
 
-## Public "Statuts" and "Règlement" pages (deferred)
+## Public "Statuts" and "Règlement" pages
 
 **Idea:** The club's bylaws (statuts) and internal regulations (règlement
-intérieur) have no page on the site — checked the Library and the CMS
+intérieur) had no page on the site — checked the Library and the CMS
 articles on prod on 2026-12-05 and found neither document there under any
-near-spelling of the name. Public pages already go through the CMS Article
-system (`/article/{slug}`, `HomeController::showArticle`, linkable from a
-menu item), so the natural shape is two Articles (or one page with both, if
-the actual documents turn out to be short) rather than a new page type.
-Needs the actual statuts/règlement text or source document from the user
-before this can be scoped further — not yet started.
+near-spelling of the name.
 
-**Status:** Deferred, not started.
+**Done (2026-12-06):** User supplied both texts in full. Created as two CMS
+Articles on staging (`article_type: regulation`, `is_published`/`is_public`
+true), reusing the existing `/article/{slug}` mechanism rather than a new
+page type — `statuts` (slug) and `reglement-interieur`. Linked from the
+"About" nav dropdown via two new `MenuItem` rows (ids 29/30). Verified both
+render correctly (`Accept-Language: fr`) with headings/lists intact.
+
+Found in the process, not yet fixed: `HomeController::showArticle()` calls
+`ArticleTranslationService::translate()` synchronously when a visitor's
+locale has no translation row yet for that article — for any newly-created
+article viewed in a non-`fr` locale (the app's `APP_LOCALE` default is
+`en`), this blocks the request on a live AI API call with no apparent
+timeout; reproduced as a 15s+ hang against these two brand-new articles
+until French was forced via `Accept-Language`. Pre-existing, not caused by
+this change, but worth a timeout/queue fix since it'll hit the next new
+article the same way.
+
+Not yet pushed to prod — these are data rows (articles + menu items), not a
+code change, so the usual "ask before touching prod" applies the same as
+any other prod write.
+
+**Status:** Done on staging. Awaiting go-ahead to replicate to prod; the
+synchronous-translation hang is a separate, still-open finding.
