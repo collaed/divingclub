@@ -115,6 +115,16 @@ class PaymentActionChecklistTest extends TestCase
         $response->assertSee('data-sort-value="0"', false);
     }
 
+    public function test_the_paid_on_column_sorts_by_timestamp_not_its_dmy_text(): void
+    {
+        $user = $this->member('Lambert');
+        $this->paidMembership($user, [])->update(['paid_at' => '2026-01-03']);
+
+        $response = $this->actingAs($this->admin)->get(route('admin.payments.checklist', ['season_year' => '2027', 'all' => 1]))->assertOk();
+
+        $response->assertSee('data-sort-value="'.Carbon::parse('2026-01-03')->timestamp.'"', false);
+    }
+
     public function test_a_fully_resolved_member_is_hidden_by_default_but_shown_with_the_all_toggle(): void
     {
         $user = $this->member('Lemoine');

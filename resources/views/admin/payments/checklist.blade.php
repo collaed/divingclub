@@ -19,7 +19,7 @@
             <table class="table table-sm align-middle mb-0" id="table-checklist">
                 <thead>
                     <tr>
-                        <th>{{ __('Paid on') }}</th>
+                        <th data-sort-col>{{ __('Paid on') }}</th>
                         <th>{{ __('Member') }}</th>
                         <th class="text-end">{{ __('Amount') }}</th>
                         <th data-sort-col>{{ __('Medical cert') }}</th>
@@ -31,7 +31,7 @@
                 @forelse($rows as $row)
                     @php $p = $row['payment']; $u = $row['user']; $cert = $row['cert']; @endphp
                     <tr data-checklist-row data-insurance-row data-user-id="{{ $u->id }}" data-url="{{ route('admin.payments.insurance.registered', $p) }}" class="{{ $row['allDone'] ? 'table-success' : '' }}">
-                        <td class="small">
+                        <td class="small" data-sort-value="{{ $p->paid_at?->timestamp ?? 0 }}">
                             {{ $p->paid_at?->format('d/m/Y') }}
                             <div class="text-muted">{{ $p->payment_method ? ucfirst($p->payment_method) : __('Bank') }}@if($p->bank_statement_ref) — {{ $p->bank_statement_ref }}@endif</div>
                         </td>
