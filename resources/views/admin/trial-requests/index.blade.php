@@ -4,15 +4,15 @@
     <div class="card dc-card">
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0">
-                <thead><tr><th>{{ __('Date') }}</th><th>{{ __('Name') }}</th><th>{{ __('Email') }}</th><th>{{ __('Phone') }}</th><th>{{ __('Preferred') }}</th><th>{{ __('Status') }}</th><th></th></tr></thead>
+                <thead><tr><th data-sort-col>{{ __('Date') }}</th><th data-sort-col>{{ __('Name') }}</th><th data-sort-col>{{ __('Email') }}</th><th data-sort-col>{{ __('Phone') }}</th><th data-sort-col>{{ __('Preferred') }}</th><th>{{ __('Status') }}</th><th></th></tr></thead>
                 <tbody>
                 @forelse($requests as $req)
                     <tr>
-                        <td class="small">{{ $req->created_at->format('d/m/Y') }}</td>
+                        <td class="small" data-sort-value="{{ $req->created_at->timestamp }}">{{ $req->created_at->format('d/m/Y') }}</td>
                         <td>{{ $req->first_name }} {{ $req->last_name }}</td>
                         <td class="small"><a href="mailto:{{ $req->email }}">{{ $req->email }}</a></td>
                         <td class="small">{{ $req->phone ?? '—' }}</td>
-                        <td class="small">{{ $req->preferred_date?->format('d/m/Y') ?? '—' }}</td>
+                        <td class="small" data-sort-value="{{ $req->preferred_date?->timestamp ?? 0 }}">{{ $req->preferred_date?->format('d/m/Y') ?? '—' }}</td>
                         <td>
                             <form method="POST" action="{{ route('admin.trial-requests.update', $req) }}" class="d-flex gap-1">
                                 @csrf @method('PUT')

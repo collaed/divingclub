@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Article;
+use App\Models\TrialRequest;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Mail;
@@ -126,5 +128,30 @@ class TrialRequestTest extends TestCase
     {
         $this->post('/trial', ['website' => '', '_ts' => time() - 5])
             ->assertSessionHasErrors(['first_name', 'last_name', 'email']);
+    }
+
+    /**
+     * The admin list's "Date"/"Preferred" columns are click-sortable
+     * (resources/js/table-utils.js) by their formatted d/m/Y text unless each
+     * cell also carries data-sort-value with the raw timestamp — without it,
+     * clicking the header sorts lexicographically (e.g. "3/1/2026" after
+     * "25/12/2025") instead of chronologically.
+     */
+    public function test_admin_index_marks_date_columns_sortable_by_timestamp(): void
+    {
+        $this->seedRoles();
+        $admin = User::factory()->create(['email_verified_at' => now()]);
+        $admin->assignRole('bureau_master');
+        $trial = TrialRequest::create([
+            'first_name' => 'Jane', 'last_name' => 'Diver', 'email' => 'jane@example.test',
+            'preferred_date' => '2026-12-25', 'status' => 'pending',
+        ]);
+
+        $response = $this->actingAs($admin)->get('/admin/trial-requests');
+
+        $response->assertOk()
+            ->assertSee('data-sort-col', false)
+            ->assertSee('data-sort-value="'.$trial->created_at->timestamp.'"', false)
+            ->assertSee('data-sort-value="'.$trial->preferred_date->timestamp.'"', false);
     }
 }
