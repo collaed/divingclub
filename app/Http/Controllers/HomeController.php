@@ -16,6 +16,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Helpers\SystemContent;
+use App\Jobs\TranslateArticle;
 use App\Models\Article;
 use App\Models\Document;
 use App\Models\Event;
@@ -125,16 +126,15 @@ class HomeController extends Controller
             $extra['memberStats'] = $this->memberStats();
         }
 
-        // Auto-translate: generate user's locale if missing, and refresh any stale translations
+        // Auto-translate: queue the missing locale in the background rather than
+        // translating inline. A large article's body can mean dozens of
+        // individual provider calls (ArticleTranslationService::cloudflareTranslateHtml
+        // chunks HTML and translates each text segment separately), which blocked
+        // this request for 15s+ in practice. The view already falls back to the
+        // French original when the current locale has no translation yet.
         $locale = app()->getLocale();
-        $svc = app(ArticleTranslationService::class);
-        try {
-            if ($locale !== 'fr' && ! $article->translations->contains('locale', $locale)) {
-                $svc->translate($article, $locale);
-            }
-            $article->load('translations');
-        } catch (\Throwable) {
-            // Translation API unavailable — show existing/original
+        if ($locale !== 'fr' && ! $article->translations->contains('locale', $locale)) {
+            TranslateArticle::dispatch($article->id, ArticleTranslationService::sourceHash($article));
         }
 
         // Dynamic bureau roster — replaces a hand-maintained avatar grid that

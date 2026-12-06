@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\TranslateArticle;
 use App\Models\Article;
+use App\Models\ArticleTranslation;
 use App\Models\MemberDetail;
 use App\Models\MemberStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role as SpatieRole;
@@ -85,6 +88,57 @@ class HomeControllerTest extends TestCase
     public function test_article_404_for_invalid_slug(): void
     {
         $this->get('/article/nonexistent-slug')->assertNotFound();
+    }
+
+    /**
+     * Translating a large article body can mean dozens of individual provider
+     * calls (see ArticleTranslationService::cloudflareTranslateHtml) — doing
+     * that inline blocked the request for 15s+ in practice. The missing
+     * locale must be queued instead, never translated synchronously.
+     */
+    public function test_article_show_queues_a_translation_job_instead_of_translating_inline(): void
+    {
+        Bus::fake();
+        $user = $this->createUser();
+        $article = Article::create([
+            'title' => 'Test Article',
+            'slug' => 'test-article',
+            'body' => '<p>Content</p>',
+            'article_type' => 'news',
+            'is_published' => true,
+            'is_public' => true,
+            'author_id' => $user->id,
+        ]);
+
+        // Testing's default locale ('en', see .env.testing) has no translation yet.
+        $this->get('/article/test-article')->assertOk();
+
+        Bus::assertDispatched(TranslateArticle::class, fn ($job): bool => $job->articleId === $article->id);
+    }
+
+    public function test_article_show_does_not_queue_a_translation_job_when_one_already_exists(): void
+    {
+        Bus::fake();
+        $user = $this->createUser();
+        $article = Article::create([
+            'title' => 'Test Article',
+            'slug' => 'test-article',
+            'body' => '<p>Content</p>',
+            'article_type' => 'news',
+            'is_published' => true,
+            'is_public' => true,
+            'author_id' => $user->id,
+        ]);
+        ArticleTranslation::create([
+            'article_id' => $article->id,
+            'locale' => 'en',
+            'title' => 'Translated title',
+            'body' => '<p>Translated content</p>',
+        ]);
+
+        $this->get('/article/test-article')->assertOk();
+
+        Bus::assertNotDispatched(TranslateArticle::class);
     }
 
     private function createUser(): User
