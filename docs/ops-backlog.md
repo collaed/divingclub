@@ -268,9 +268,9 @@ until French was forced via `Accept-Language`. Pre-existing, not caused by
 this change, but worth a timeout/queue fix since it'll hit the next new
 article the same way.
 
-Not yet pushed to prod — these are data rows (articles + menu items), not a
-code change, so the usual "ask before touching prod" applies the same as
-any other prod write.
+Replicated to prod on 2026-12-06 after user review on staging — same two
+Articles (ids 66/67) and `MenuItem` rows (ids 29/30), verified rendering at
+`https://www.clubcep.eu/article/statuts` and `/article/reglement-interieur`.
 
-**Status:** Done on staging. Awaiting go-ahead to replicate to prod; the
-synchronous-translation hang is a separate, still-open finding.
+**Status:** Done, live on staging and prod. The synchronous-translation
+hang (see above) is a separate, still-open finding.
