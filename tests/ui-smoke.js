@@ -6,10 +6,10 @@
 const puppeteer = require('puppeteer-core');
 
 const BASE = 'http://127.0.0.1';
-const BASIC_AUTH = 'REDACTED-BASIC-AUTH';
-const ADMIN_EMAIL = 'admin@example.com';
-const MEMBER_EMAIL = 'member@example.com';
-const PASSWORD = 'REDACTED-PASSWORD';
+const BASIC_AUTH = process.env.UI_SMOKE_BASIC_AUTH || 'user:pass';
+const ADMIN_EMAIL = process.env.UI_SMOKE_ADMIN_EMAIL || 'admin@example.com';
+const MEMBER_EMAIL = process.env.UI_SMOKE_MEMBER_EMAIL || 'member@example.com';
+const PASSWORD = process.env.UI_SMOKE_PASSWORD || 'changeme';
 const TIMEOUT = 10000;
 
 let browser, page;

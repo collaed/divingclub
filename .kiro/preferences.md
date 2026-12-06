@@ -16,15 +16,15 @@
 3. `php artisan test --compact` (filter when possible)
 4. `git add -A && git commit && git push origin main`
 5. SSH to Hetzner: `su - deploy -c "cd /opt/deploy/apps/divingclub && git pull"` then `php artisan optimize:clear`
-6. Quick smoke test: `curl -s -u REDACTED-BASIC-AUTH -o /dev/null -w "%{http_code}" http://REDACTED-IP/`
+6. Quick smoke test: `curl -s -u <staging-basic-auth> -o /dev/null -w "%{http_code}" https://test.clubcep.eu/`
 
 ## Infrastructure
 - **Local**: MySQL, PHP 8.3, `APP_DEBUG=true`
-- **Staging (Hetzner)**: `REDACTED-IP`, PostgreSQL 16, Caddy, `APP_DEBUG=false`, `MAIL_MAILER=log`
-- SSH: `ssh root@REDACTED-IP` (key auth, no sudo needed)
+- **Staging (Hetzner)**: `test.clubcep.eu`, PostgreSQL 16, Caddy, `APP_DEBUG=false`, `MAIL_MAILER=log`
+- SSH: `test.clubcep.eu` host alias (key auth)
 - App path on Hetzner: `/opt/deploy/apps/divingclub`
 - Code must be compatible with both MySQL and PostgreSQL (no `RAND()` vs `RANDOM()` issues, etc.)
-- Staging basic auth: `cep` / `REDACTED-PASSWORD`
+- Staging basic auth credentials: see local secrets, not committed here
 
 ## Domain & DNS
 - Domain: `clubcep.eu` — registrar Namecheap, NS via topdns.com

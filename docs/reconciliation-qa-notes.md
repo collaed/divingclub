@@ -197,8 +197,8 @@ every future transaction from it.
 All named `QaRecon*`, emails `qarecon.*@example.test`, status "Externe" (id 8),
 DOB 1990-01-01 unless noted. **Left in place intentionally** for inspection.
 
-**Bureau login created for this pass** (the account named in the task brief,
-`admin@example.com`, no longer exists on staging): `qarecon.bureau@example.test`,
+**Bureau login created for this pass** (the account named in the task brief
+no longer exists on staging): `qarecon.bureau@example.test`,
 user #341, Spatie role `bureau_master`. Password intentionally not recorded in
 this file; it was set ad hoc during this session — reset it via `tinker` (or
 create a fresh bureau_master test user the same way) if you need to log in as it.
