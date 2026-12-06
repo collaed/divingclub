@@ -16,6 +16,10 @@
 # Re-enable in root's crontab once trusted:
 #   0 1 * * * /opt/deploy/auto-deploy.sh >> /var/log/auto-deploy.log 2>&1
 #
+# Staging has its own sibling script, deploy/deploy-staging.sh — deliberately
+# a separate file, not a flag on this one, so a staging deploy can never
+# resolve to the prod path.
+#
 set -Eeuo pipefail
 
 APP_USER=clubcep

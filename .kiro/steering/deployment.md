@@ -19,7 +19,7 @@ Both run PHP-FPM as user `clubcep`. Always run artisan as `clubcep` (see below).
 | APP_ENV / DEBUG | staging / true | production / false |
 | Caddy log | `/var/log/caddy/access.log` | `/var/log/caddy/prod-access.log` |
 | Git | tracks `origin/main` (server pulls directly) | tracks `origin/main` (server pulls directly) |
-| Auto-deploy | **suspended** since 2026-09-05 (loose-deploy resets wiped changes) | nightly 01:00 via `/opt/deploy/auto-deploy.sh` |
+| Auto-deploy | manual, on-demand: `ssh test.clubcep.eu /opt/deploy/deploy-staging.sh` (not on a cron) | nightly 01:00 via `/opt/deploy/auto-deploy.sh` |
 | Scheduler cron | `clubcep` crontab runs `schedule:run` here | needs its **own** `schedule:run` line (see `devdocs/scheduled-tasks.md`) |
 | Queue | supervisor program `horizon` (`php artisan horizon`) | supervisor program `horizon-prod` |
 
@@ -103,7 +103,15 @@ Golden rules (learned from the 2026-09-08 total outage):
 
 The hardened `deploy/auto-deploy.sh` does 1–4 automatically, picks a PHP that can
 boot artisan (prefers `php8.3`), fails fast, and rolls back on any error or a red
-health check. It deploys **prod only**; the staging line is commented out.
+health check. It deploys **prod only** — no staging code path at all, so it
+cannot touch staging even by mistake.
+
+Staging has its own sibling, `deploy/deploy-staging.sh` — same safety steps
+(composer install, package-cache wipe, migrate, optimize:clear, health-gate,
+rollback), but a deliberately separate file (not a flag/parameter on the prod
+script) so a staging deploy can never resolve to the prod path. Manual,
+on-demand: `ssh test.clubcep.eu /opt/deploy/deploy-staging.sh`. See
+`docs/DEPLOY.md` for details.
 
 Normal release: merge to `main`, then `ssh prod.clubcep.eu /opt/deploy/auto-deploy.sh`.
 `git clean -fd` **discards uncommitted working-tree changes on the server** —

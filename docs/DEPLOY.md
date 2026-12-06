@@ -58,6 +58,33 @@ sudo supervisorctl restart horizon-prod
 Rollback: `sudo -u clubcep git reset --hard $BEFORE`, then repeat composer /
 `rm -f bootstrap/cache/*.php` / `package:discover` / `optimize:clear` / restart.
 
+## Staging deploy
+
+Staging is `test.clubcep.eu` — app at `/opt/deploy/apps/divingclub`, Horizon
+supervisor program `horizon`. It is a **separate directory, PHP-FPM pool, and
+database** from prod; nothing below ever touches `divingclub-prod`.
+
+```bash
+ssh test.clubcep.eu /opt/deploy/deploy-staging.sh
+```
+
+`deploy/deploy-staging.sh` in the repo (synced to `/opt/deploy/deploy-staging.sh`
+on the server) mirrors the prod script's safety steps — pulls `origin/main`,
+`composer install --no-dev`, wipes + rebuilds the package cache, `migrate
+--force`, `optimize:clear`, health-gates against `https://test.clubcep.eu/health`,
+rolls back to the previous commit on any failure or a red health check, and
+only then restarts `horizon`. It is a **deliberately separate file** from
+`deploy/auto-deploy.sh`, not a shared function with a path argument — the app
+directory is a literal with a guard clause that refuses to run if it ever
+looks like the prod path, so there is no parameter or flag that could point a
+staging deploy at production.
+
+Not on a cron — run it by hand whenever there's something new on `main` to
+check on staging before it goes to prod. There's also an older, narrower
+`deploy/deploy-dues-staging.sh` (an scp-based allowlist for one historical
+feature, predates the `php8.3`-everywhere convention) — prefer the git-based
+script above for anything new.
+
 ## Migrations that new code depends on
 
 `git reset --hard` puts the new code live **before** `migrate` runs. For a
