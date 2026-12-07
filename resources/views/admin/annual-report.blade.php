@@ -102,7 +102,7 @@
     <div class="row g-3 mb-4">
         <div class="col-12">
             <div class="card dc-card">
-                <div class="card-header">{{ __('Event Attendance') }} <small class="text-muted">({{ __('excludes recurring weekly sessions') }})</small></div>
+                <div class="card-header">{{ __('Event Attendance') }} <small class="text-muted">({{ __('excludes routine pool/training/theory sessions') }})</small></div>
                 <div class="card-body table-responsive">
                     <table class="table table-sm mb-0">
                         <thead>

@@ -72,7 +72,7 @@ class AnnualReportTest extends TestCase
         });
     }
 
-    public function test_event_attendance_excludes_recurring_season_pattern_events(): void
+    public function test_event_attendance_excludes_routine_training_types_whether_or_not_pattern_linked(): void
     {
         $bureau = $this->createBureauUser();
         $pattern = SeasonPattern::create(['season_id' => Season::factory()->create()->id, 'day_of_week' => 2, 'event_type' => 'pool', 'title' => 'Merl', 'start_time' => '19:00', 'end_time' => '20:00']);
@@ -80,15 +80,20 @@ class AnnualReportTest extends TestCase
         $oneOff = Event::factory()->create(['event_date' => '2026-06-10', 'event_type' => 'dive', 'title' => 'Wreck dive']);
         EventRegistration::factory()->count(3)->create(['event_id' => $oneOff->id]);
 
-        $recurring = Event::factory()->create(['event_date' => '2026-06-11', 'event_type' => 'pool', 'season_pattern_id' => $pattern->id]);
-        EventRegistration::factory()->create(['event_id' => $recurring->id]);
+        // Pattern-generated AND manually-entered routine sessions must both be excluded —
+        // in practice most weekly training is entered as plain Event rows, not via a pattern.
+        $patternLinked = Event::factory()->create(['event_date' => '2026-06-11', 'event_type' => 'pool', 'season_pattern_id' => $pattern->id]);
+        $manuallyEnteredTheory = Event::factory()->create(['event_date' => '2026-06-12', 'event_type' => 'theory']);
+        EventRegistration::factory()->create(['event_id' => $patternLinked->id]);
 
         $response = $this->actingAs($bureau)->get(route('admin.annual-report', ['year' => 2026]));
 
-        $response->assertViewHas('eventAttendance', function ($eventAttendance) use ($oneOff, $recurring) {
+        $response->assertViewHas('eventAttendance', function ($eventAttendance) use ($oneOff, $patternLinked, $manuallyEnteredTheory) {
             $ids = $eventAttendance->pluck('id');
 
-            return $ids->contains($oneOff->id) && ! $ids->contains($recurring->id);
+            return $ids->contains($oneOff->id)
+                && ! $ids->contains($patternLinked->id)
+                && ! $ids->contains($manuallyEnteredTheory->id);
         });
     }
 

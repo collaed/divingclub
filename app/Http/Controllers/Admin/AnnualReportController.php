@@ -85,12 +85,15 @@ class AnnualReportController extends Controller
             ];
         });
 
-        // Attendance per event, excluding the recurring weekly sessions
-        // (Wednesday pool/training etc., generated from a SeasonPattern) —
-        // those run every week and would swamp a list meant to highlight
-        // the club's actual one-off events (dives, trips, socials, theory).
+        // Attendance per event, excluding the routine weekly training
+        // curriculum (pool/apnea/theory sessions etc.) — those recur every
+        // week and would swamp a list meant to highlight the club's actual
+        // one-off events. Filtered by type, not by season_pattern_id: in
+        // practice most weekly sessions are entered as individual Event
+        // rows rather than generated from a SeasonPattern, so the FK alone
+        // doesn't reliably distinguish "routine" from "notable" — type does.
         $eventAttendance = Event::whereYear('event_date', $year)
-            ->whereNull('season_pattern_id')
+            ->whereNotIn('event_type', ['pool', 'pool_kids', 'pool_pn1', 'pool_pn23', 'pool_swimming', 'training', 'apnea', 'theory', 'fosse', 'closed'])
             ->where('status', '!=', 'cancelled')
             ->withCount('confirmedRegistrations')
             ->orderBy('event_date')
