@@ -17,6 +17,22 @@
         <div class="col-md-3"><div class="card dc-card text-center p-3"><h3 class="text-success">€{{ number_format($finance['revenue'], 2) }}</h3><small class="text-muted">{{ __('Revenue Collected') }}</small></div></div>
     </div>
 
+    {{-- Active members: dues actually paid, for the season that just closed and the one in progress --}}
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card dc-card text-center p-3">
+                <h3>{{ $activeMembers['current_count'] }}</h3>
+                <small class="text-muted">{{ __('Active Members') }} {{ $activeMembers['current_year'] }} ({{ __('dues paid') }})</small>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card dc-card text-center p-3">
+                <h3>{{ $activeMembers['next_count'] }}</h3>
+                <small class="text-muted">{{ __('Active Members') }} {{ $activeMembers['next_year'] }} {{ __('so far') }} ({{ __('dues paid') }})</small>
+            </div>
+        </div>
+    </div>
+
     {{-- Charts row 1: Members trend + Events by type --}}
     <div class="row g-3 mb-4">
         <div class="col-md-6">
@@ -45,6 +61,70 @@
             <div class="card dc-card">
                 <div class="card-header">{{ __('Activity Breakdown') }}</div>
                 <div class="card-body"><canvas id="activityChart" height="200"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Events by type, per month --}}
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="card dc-card">
+                <div class="card-header">{{ __('Events by Type, per Month') }}</div>
+                <div class="card-body table-responsive">
+                    <table class="table table-sm table-bordered text-center mb-0">
+                        <thead>
+                            <tr>
+                                <th class="text-start">{{ __('Month') }}</th>
+                                @foreach($eventTypesThisYear as $type)
+                                    <th>{{ __(config("activity_types.{$type}.label", $type)) }}</th>
+                                @endforeach
+                                <th class="fw-bold">{{ __('Total') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($eventsByMonthAndType as $row)
+                                <tr>
+                                    <td class="text-start">{{ $row['label'] }}</td>
+                                    @foreach($eventTypesThisYear as $type)
+                                        <td>{{ $row['counts'][$type] ?: '' }}</td>
+                                    @endforeach
+                                    <td class="fw-bold">{{ $row['total'] ?: '' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Attendance per event (excludes the weekly recurring pool/training sessions) --}}
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="card dc-card">
+                <div class="card-header">{{ __('Event Attendance') }} <small class="text-muted">({{ __('excludes recurring weekly sessions') }})</small></div>
+                <div class="card-body table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>{{ __('Date') }}</th>
+                                <th>{{ __('Event') }}</th>
+                                <th>{{ __('Type') }}</th>
+                                <th class="text-end">{{ __('Attendance') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($eventAttendance as $event)
+                                <tr>
+                                    <td>{{ $event->event_date->format('d/m/Y') }}</td>
+                                    <td>{{ $event->title }}</td>
+                                    <td>{{ __(config("activity_types.{$event->event_type}.label", $event->event_type)) }}</td>
+                                    <td class="text-end">{{ $event->confirmed_registrations_count }}{{ $event->max_participants ? '/'.$event->max_participants : '' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>

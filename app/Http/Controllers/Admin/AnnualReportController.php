@@ -49,14 +49,52 @@ class AnnualReportController extends Controller
             'theory' => Event::whereYear('event_date', $year)->where('event_type', 'theory')->withCount('confirmedRegistrations')->get()->sum('confirmed_registrations_count'),
         ];
 
-        // Financial summary
+        // Financial summary — membership dues only (event-trip payments share
+        // the same season_year value and must not inflate dues revenue/collection rate)
         $finance = [
-            'revenue' => PaymentExpected::where('season_year', $year)->where('status', 'paid')->sum('amount_paid'),
-            'outstanding' => PaymentExpected::where('season_year', $year)->where('status', 'pending')->sum('amount_due'),
-            'total_due' => PaymentExpected::where('season_year', $year)->sum('amount_due'),
-            'paid_count' => PaymentExpected::where('season_year', $year)->where('status', 'paid')->count(),
-            'pending_count' => PaymentExpected::where('season_year', $year)->where('status', 'pending')->count(),
+            'revenue' => PaymentExpected::where('type', 'membership')->where('season_year', $year)->where('status', 'paid')->sum('amount_paid'),
+            'outstanding' => PaymentExpected::where('type', 'membership')->where('season_year', $year)->where('status', 'pending')->sum('amount_due'),
+            'total_due' => PaymentExpected::where('type', 'membership')->where('season_year', $year)->sum('amount_due'),
+            'paid_count' => PaymentExpected::where('type', 'membership')->where('season_year', $year)->where('status', 'paid')->count(),
+            'pending_count' => PaymentExpected::where('type', 'membership')->where('season_year', $year)->where('status', 'pending')->count(),
         ];
+
+        // Active members: who actually paid dues for a season. A season
+        // starting September of calendar year Y is dues-year Y+1 (see
+        // Season::currentDuesYear()), so "$year" below is the season that
+        // just closed and "$year + 1" is the one currently in progress.
+        $activeMembers = [
+            'current_year' => $year,
+            'current_count' => PaymentExpected::where('type', 'membership')->where('season_year', $year)->where('status', 'paid')->distinct('user_id')->count('user_id'),
+            'next_year' => $year + 1,
+            'next_count' => PaymentExpected::where('type', 'membership')->where('season_year', $year + 1)->where('status', 'paid')->distinct('user_id')->count('user_id'),
+        ];
+
+        // Events by type, per month — the real data behind "how many events
+        // of which type every month" rather than a single whole-year doughnut.
+        $eventTypesThisYear = Event::whereYear('event_date', $year)->where('status', '!=', 'cancelled')
+            ->pluck('event_type')->unique()->filter()->sort()->values();
+        $eventsByMonthAndType = collect(range(1, 12))->map(function ($m) use ($year, $eventTypesThisYear): array {
+            $counts = Event::whereYear('event_date', $year)->whereMonth('event_date', $m)->where('status', '!=', 'cancelled')
+                ->selectRaw('event_type, count(*) as cnt')->groupBy('event_type')->pluck('cnt', 'event_type');
+
+            return [
+                'label' => date('M', mktime(0, 0, 0, $m)),
+                'counts' => $eventTypesThisYear->mapWithKeys(fn ($t) => [$t => $counts->get($t, 0)]),
+                'total' => $counts->sum(),
+            ];
+        });
+
+        // Attendance per event, excluding the recurring weekly sessions
+        // (Wednesday pool/training etc., generated from a SeasonPattern) —
+        // those run every week and would swamp a list meant to highlight
+        // the club's actual one-off events (dives, trips, socials, theory).
+        $eventAttendance = Event::whereYear('event_date', $year)
+            ->whereNull('season_pattern_id')
+            ->where('status', '!=', 'cancelled')
+            ->withCount('confirmedRegistrations')
+            ->orderBy('event_date')
+            ->get(['id', 'title', 'event_type', 'event_date', 'max_participants']);
 
         // Members by status
         $membersByStatus = MemberStatus::withCount('users')->get();
@@ -74,7 +112,7 @@ class AnnualReportController extends Controller
             'members_start' => User::where('created_at', '<', $startOfYear)->count(),
             'members_end' => User::where('created_at', '<=', $endOfYear)->count(),
             'departed' => 0, // TODO: track departures when member status tracking is added
-            'revenue_start' => PaymentExpected::where('season_year', $year - 1)->where('status', 'paid')->sum('amount_paid'),
+            'revenue_start' => PaymentExpected::where('type', 'membership')->where('season_year', $year - 1)->where('status', 'paid')->sum('amount_paid'),
             'revenue_end' => $finance['revenue'],
             'main_events' => Event::whereYear('event_date', $year)
                 ->where('status', '!=', 'cancelled')
@@ -86,7 +124,8 @@ class AnnualReportController extends Controller
 
         return view('admin.annual-report', compact(
             'year', 'years', 'membersTrend', 'eventsByType', 'monthlyParticipation',
-            'socialVsDiving', 'finance', 'membersByStatus', 'newMembers', 'totalEvents', 'beforeAfter'
+            'socialVsDiving', 'finance', 'membersByStatus', 'newMembers', 'totalEvents', 'beforeAfter',
+            'activeMembers', 'eventTypesThisYear', 'eventsByMonthAndType', 'eventAttendance'
         ));
     }
 }
