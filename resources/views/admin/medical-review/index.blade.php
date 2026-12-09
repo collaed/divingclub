@@ -66,6 +66,17 @@
                             <td class="small">
                                 {{ $doc->date_established?->format('d/m/Y') ?? '—' }}<br>
                                 <a href="{{ route('profile.document.view', $doc) }}" target="_blank" rel="noopener">@icon('📄') {{ __('View') }}</a>
+                                @if($doc->compliance_notes)
+                                    {{-- Proposed expiry per active federation, computed from the exam
+                                         date above — review before validating: if one federation's
+                                         rule rejects it (e.g. a calendar cutoff) while another accepts
+                                         it, fix the exam date first rather than validate blind. --}}
+                                    <div class="text-muted mt-1" style="font-size:0.75rem" title="{{ __('Proposed expiry per federation') }}">
+                                        @foreach(explode(' | ', $doc->compliance_notes) as $part)
+                                            {{ $part }}<br>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </td>
                             <td>
                                 <form method="POST" class="dc-medical-review-form" data-form>

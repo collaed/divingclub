@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Models\Document;
+use App\Services\MedicalComplianceService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -17,6 +18,15 @@ use Illuminate\Support\Facades\Storage;
  * OCR a medical certificate to extract the establishment date.
  * Runs Tesseract on the uploaded file, finds date patterns, and
  * suggests the most likely one as date_established (if not already set).
+ *
+ * Whatever created this document (email intake has no date field at all;
+ * a self-upload may leave it blank) already ran
+ * {@see MedicalComplianceService::evaluateCertificate()} against a
+ * fallback issue date — today, not the real exam date. Each federation's
+ * rule is date-sensitive (LIFRAS/FLASSA key off calendar month and age
+ * brackets), so that fallback can easily compute a wrong per-federation
+ * expiry. Once OCR finds the real date, re-run the evaluation so the
+ * federation breakdown bureau reviews is correct, not a stale guess.
  */
 class OcrMedicalCert implements ShouldQueue
 {
@@ -50,15 +60,14 @@ class OcrMedicalCert implements ShouldQueue
 
         $date = $this->findDate($text);
         if ($date) {
-            $doc->update([
-                'date_established' => $date,
-                'compliance_notes' => trim($doc->compliance_notes.' | OCR date detected: '.$date),
-            ]);
+            $doc->update(['date_established' => $date]);
+            app(MedicalComplianceService::class)->evaluateCertificate($doc);
             Log::info("OCR detected date {$date} for document #{$doc->id}");
         }
     }
 
-    private function extractText(string $path, ?string $mime): ?string
+    /** @internal protected only so a test can stub it without invoking Tesseract */
+    protected function extractText(string $path, ?string $mime): ?string
     {
         if (str_contains($mime ?? '', 'pdf')) {
             // Try pdftotext first (fast, works for text PDFs)
