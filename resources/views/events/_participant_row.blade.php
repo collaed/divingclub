@@ -45,6 +45,14 @@
             @if(!$isCancelled && $isPrivileged)
                 <span class="badge bg-{{ $med['badge'] }}" style="font-size:0.55rem">{{ __($med['label']) }}</span>
             @endif
+            {{-- Special-care restrictions (depth/dive-count limit, no apnea/nitrox) are health
+                 data tied to the current medical cert — visible only to bureau, instructors,
+                 and the member themselves, never other members browsing this roster. --}}
+            @if(!$isCancelled && !$isNonMember && $med['cert']?->hasRestrictions() && auth()->user()?->canSeeMedicalRestrictionsOf($reg->user))
+                @foreach($med['cert']->restrictionBadges() as $badge)
+                    <span class="badge bg-warning text-dark" style="font-size:0.55rem" title="{{ $badge['label'] }}">{{ $badge['icon'] }} {{ $badge['label'] }}</span>
+                @endforeach
+            @endif
             @if($medInvalid && !$isPrivileged)
                 <span class="text-danger" style="font-size:0.7rem">⚠ {{ __('Medical cert invalid at event date') }}</span>
             @endif

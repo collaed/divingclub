@@ -11,6 +11,11 @@
     @else
         {{ __('Please upload your medical certificate.') }}
     @endif
+    @if($ms['cert']?->hasRestrictions())
+        @foreach($ms['cert']->restrictionBadges() as $badge)
+            <span class="badge bg-warning text-dark ms-2">{{ $badge['icon'] }} {{ $badge['label'] }}</span>
+        @endforeach
+    @endif
 </div>
 
 <h6>{{ __('Medical Certificates') }}</h6>
@@ -34,6 +39,12 @@
                 @if($doc->isRejected()) <span class="badge bg-danger ms-2">{{ __('Rejected') }}</span> @endif
                 @if(!$doc->is_current) <span class="badge bg-secondary ms-2">{{ __('Superseded') }}</span> @endif
                 @if($doc->compliance_notes) <br><small class="text-muted">{{ $doc->compliance_notes }}</small> @endif
+                @if($doc->hasRestrictions())
+                    <br>
+                    @foreach($doc->restrictionBadges() as $badge)
+                        <span class="badge bg-warning text-dark">{{ $badge['icon'] }} {{ $badge['label'] }}</span>
+                    @endforeach
+                @endif
                 @if($doc->review_comment)
                     <br><small class="{{ $doc->isRejected() ? 'text-danger' : 'text-muted' }}" style="white-space: pre-wrap">@icon('💬') {{ $doc->review_comment }}</small>
                 @endif

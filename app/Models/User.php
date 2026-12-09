@@ -279,6 +279,24 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
      * tie-broken by id so the choice is at least always the same one, only
      * when nothing is starred.
      */
+    /**
+     * The deepest depth any of this member's certifications grants them,
+     * via DivingPrerogative.max_depth (seeded for FFESSM; other federations
+     * aren't mapped yet, so this returns null for them — not a wrong
+     * number, just not computed). Purely a certification ceiling: a medical
+     * restriction (Document::restriction_depth_limit_m) is separate and,
+     * when present, is the stricter number that actually applies.
+     */
+    public function certificationDepthLimit(): ?int
+    {
+        $certs = $this->relationLoaded('certificationLevels') ? $this->certificationLevels : $this->certificationLevels()->with('prerogatives')->get();
+
+        $max = $certs->flatMap(fn (CertificationLevel $c) => $c->relationLoaded('prerogatives') ? $c->prerogatives : $c->prerogatives()->get())
+            ->max('max_depth');
+
+        return $max !== null ? (int) $max : null;
+    }
+
     public function bestCertification(): ?CertificationLevel
     {
         $certs = $this->relationLoaded('certificationLevels') ? $this->certificationLevels : $this->certificationLevels()->get();
@@ -348,6 +366,16 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     public function isBureau(): bool
     {
         return $this->hasAnyRole(['bureau_master', 'bureau_finance', 'bureau_technical']);
+    }
+
+    /**
+     * A medical-certificate restriction (depth/dive-count limit, no apnea,
+     * no nitrox) is health data — only bureau, instructors, and the member
+     * it concerns may see it, never other members browsing an event roster.
+     */
+    public function canSeeMedicalRestrictionsOf(User $target): bool
+    {
+        return $this->id === $target->id || $this->isBureau() || $this->hasAnyRole(['instructor', 'instructor_apnea']);
     }
 
     /** Financial auditor access — the same permission `AuditorController` gates on. */

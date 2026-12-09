@@ -85,6 +85,29 @@
                                             @endforeach
                                         </select>
                                     </div>
+                                    {{-- Collapsed by default — most certs carry no restriction. Prefilled
+                                         from the previous cert so a renewal just reconfirms it instead of
+                                         retyping; leaving a field blank on submit clears that restriction. --}}
+                                    <a href="#" class="small d-block mb-1" onclick="this.nextElementSibling.classList.toggle('d-none'); return false;">@icon('⚠️') {{ __('Special care restrictions') }}</a>
+                                    <div class="d-none border rounded p-2 mb-1 bg-light">
+                                        <div class="input-group input-group-sm mb-1">
+                                            <span class="input-group-text">{{ __('Depth limit') }}</span>
+                                            <input type="number" name="restriction_depth_limit_m" class="form-control" min="1" max="200" placeholder="m" value="{{ $previous?->restriction_depth_limit_m }}">
+                                        </div>
+                                        <div class="input-group input-group-sm mb-1">
+                                            <span class="input-group-text">{{ __('Dives/day') }}</span>
+                                            <input type="number" name="restriction_dives_per_day" class="form-control" min="1" max="20" placeholder="{{ __('max') }}" value="{{ $previous?->restriction_dives_per_day }}">
+                                        </div>
+                                        <div class="form-check form-check-inline small">
+                                            <input type="checkbox" name="restriction_no_apnea" value="1" class="form-check-input" id="no_apnea_{{ $doc->id }}" {{ $previous?->restriction_no_apnea ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="no_apnea_{{ $doc->id }}">{{ __('No apnea') }}</label>
+                                        </div>
+                                        <div class="form-check form-check-inline small">
+                                            <input type="checkbox" name="restriction_no_nitrox" value="1" class="form-check-input" id="no_nitrox_{{ $doc->id }}" {{ $previous?->restriction_no_nitrox ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="no_nitrox_{{ $doc->id }}">{{ __('No nitrox') }}</label>
+                                        </div>
+                                        <input type="text" name="restriction_notes" class="form-control form-control-sm mt-1" maxlength="255" placeholder="{{ __('Other restriction (free text)') }}" value="{{ $previous?->restriction_notes }}">
+                                    </div>
                                     <textarea name="comment" id="comment-{{ $doc->id }}" class="form-control form-control-sm mb-1" rows="2" placeholder="{{ __('Comment (required for yellow/red)') }}"></textarea>
                                     <div class="d-flex gap-1">
                                         <button type="submit" formaction="{{ route('admin.medical-review.validate', $doc) }}" class="btn btn-sm btn-success flex-fill" title="{{ __('Validate') }}">@icon('✅') {{ __('Validate') }}</button>

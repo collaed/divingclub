@@ -43,7 +43,15 @@ class MedicalReviewController extends Controller
     {
         abort_unless($document->category === 'medical' && $document->isPendingReview(), 404);
 
-        $v = $request->validate(['comment' => 'nullable|string|max:2000', 'date_established' => 'nullable|date']);
+        $v = $request->validate([
+            'comment' => 'nullable|string|max:2000',
+            'date_established' => 'nullable|date',
+            'restriction_depth_limit_m' => 'nullable|integer|min:1|max:200',
+            'restriction_dives_per_day' => 'nullable|integer|min:1|max:20',
+            'restriction_no_apnea' => 'nullable|boolean',
+            'restriction_no_nitrox' => 'nullable|boolean',
+            'restriction_notes' => 'nullable|string|max:255',
+        ]);
         $comment = trim((string) ($v['comment'] ?? '')) ?: null;
 
         $document->update([
@@ -51,6 +59,17 @@ class MedicalReviewController extends Controller
             'verified_by' => auth()->id(),
             'verified_at' => now(),
             'review_comment' => $comment,
+            // Even a validated certificate can carry special-care
+            // restrictions (depth/dive-count limit, no apnea/nitrox) — the
+            // doctor clears the member to dive at all, but not without
+            // limits. Unlike date_established above, these DO clear when
+            // left blank: a restriction the reviewer doesn't re-enter on
+            // this cert no longer applies.
+            'restriction_depth_limit_m' => $v['restriction_depth_limit_m'] ?? null,
+            'restriction_dives_per_day' => $v['restriction_dives_per_day'] ?? null,
+            'restriction_no_apnea' => $request->boolean('restriction_no_apnea'),
+            'restriction_no_nitrox' => $request->boolean('restriction_no_nitrox'),
+            'restriction_notes' => $v['restriction_notes'] ?? null,
             // The member typed this at upload time and nothing catches a typo
             // before it lands here — e.g. "01/01/2026" when the exam was
             // really done the day of upload — so the reviewer can fix it as

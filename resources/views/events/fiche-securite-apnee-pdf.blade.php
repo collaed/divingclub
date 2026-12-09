@@ -119,7 +119,7 @@
                                     @endif
                                 </td>
                                 @if($i === 0)
-                                    <td rowspan="{{ $memberCount }}"></td>{{-- Observations --}}
+                                    <td rowspan="{{ $memberCount }}" style="font-size:7px">{!! $medStatus['cert']?->hasRestrictions() ? collect($medStatus['cert']->restrictionBadges())->map(fn ($b) => e($b['icon']).' '.e($b['label']))->join('<br>') : '' !!}</td>{{-- Observations: special-care restrictions --}}
                                 @endif
                             </tr>
                         @empty

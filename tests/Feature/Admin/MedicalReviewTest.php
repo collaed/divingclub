@@ -139,6 +139,61 @@ class MedicalReviewTest extends TestCase
         $this->assertSame('2026-01-01', $doc->fresh()->date_established->toDateString());
     }
 
+    public function test_validating_can_set_special_care_restrictions(): void
+    {
+        Bus::fake();
+        $doc = $this->pendingDoc($this->member());
+
+        $this->actingAs($this->createBureauUser())
+            ->post(route('admin.medical-review.validate', $doc), [
+                'restriction_depth_limit_m' => 20,
+                'restriction_dives_per_day' => 2,
+                'restriction_no_apnea' => '1',
+                'restriction_no_nitrox' => '1',
+                'restriction_notes' => 'Buddy must carry a spare mask.',
+            ])
+            ->assertRedirect();
+
+        $doc->refresh();
+        $this->assertTrue($doc->is_verified);
+        $this->assertSame(20, $doc->restriction_depth_limit_m);
+        $this->assertSame(2, $doc->restriction_dives_per_day);
+        $this->assertTrue($doc->restriction_no_apnea);
+        $this->assertTrue($doc->restriction_no_nitrox);
+        $this->assertSame('Buddy must carry a spare mask.', $doc->restriction_notes);
+        $this->assertTrue($doc->hasRestrictions());
+        $this->assertCount(5, $doc->restrictionBadges());
+    }
+
+    public function test_validating_with_no_restriction_fields_leaves_a_clean_certificate(): void
+    {
+        Bus::fake();
+        $doc = $this->pendingDoc($this->member());
+
+        $this->actingAs($this->createBureauUser())->post(route('admin.medical-review.validate', $doc))->assertRedirect();
+
+        $this->assertFalse($doc->fresh()->hasRestrictions());
+    }
+
+    /**
+     * A restriction only applies for as long as the certificate that
+     * states it is current — leaving the fields blank on a later review
+     * (e.g. a renewal where the doctor lifted the restriction) must clear
+     * it, not just leave whatever was there before untouched.
+     */
+    public function test_validating_a_renewal_without_restrictions_clears_a_previous_ones_restrictions(): void
+    {
+        Bus::fake();
+        $member = $this->member();
+        $previous = $this->pendingDoc($member);
+        $previous->update(['restriction_depth_limit_m' => 20, 'restriction_no_apnea' => true, 'is_verified' => true, 'is_current' => false]);
+        $renewal = $this->pendingDoc($member);
+
+        $this->actingAs($this->createBureauUser())->post(route('admin.medical-review.validate', $renewal))->assertRedirect();
+
+        $this->assertFalse($renewal->fresh()->hasRestrictions());
+    }
+
     public function test_rejecting_can_also_correct_the_date_established(): void
     {
         Bus::fake();

@@ -36,6 +36,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property Carbon|null $reminder_15_sent_at
  * @property Carbon|null $reminder_7_sent_at
  * @property Carbon|null $reminder_0_sent_at
+ * @property int|null $restriction_depth_limit_m
+ * @property int|null $restriction_dives_per_day
+ * @property bool $restriction_no_apnea
+ * @property bool $restriction_no_nitrox
+ * @property string|null $restriction_notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User|null $user
@@ -45,7 +50,7 @@ class Document extends Model
     use Auditable;
     use SoftDeletes;
 
-    protected $fillable = ['user_id', 'category', 'cert_type', 'file_path', 'original_filename', 'mime_type', 'size_bytes', 'date_established', 'expiry_date', 'is_verified', 'verified_by', 'verified_at', 'rejected_at', 'rejected_by', 'review_comment', 'superseded_by', 'is_current', 'is_compliant', 'compliance_notes', 'reminder_30_sent_at', 'reminder_15_sent_at', 'reminder_7_sent_at', 'reminder_0_sent_at'];
+    protected $fillable = ['user_id', 'category', 'cert_type', 'file_path', 'original_filename', 'mime_type', 'size_bytes', 'date_established', 'expiry_date', 'is_verified', 'verified_by', 'verified_at', 'rejected_at', 'rejected_by', 'review_comment', 'superseded_by', 'is_current', 'is_compliant', 'compliance_notes', 'reminder_30_sent_at', 'reminder_15_sent_at', 'reminder_7_sent_at', 'reminder_0_sent_at', 'restriction_depth_limit_m', 'restriction_dives_per_day', 'restriction_no_apnea', 'restriction_no_nitrox', 'restriction_notes'];
 
     protected function casts(): array
     {
@@ -57,6 +62,8 @@ class Document extends Model
             'is_verified' => 'boolean',
             'is_current' => 'boolean',
             'is_compliant' => 'boolean',
+            'restriction_no_apnea' => 'boolean',
+            'restriction_no_nitrox' => 'boolean',
         ];
     }
 
@@ -124,5 +131,46 @@ class Document extends Model
     public function daysUntilExpiry(): ?int
     {
         return $this->expiry_date ? (int) now()->startOfDay()->diffInDays($this->expiry_date->startOfDay(), false) : null;
+    }
+
+    public function hasRestrictions(): bool
+    {
+        return $this->restriction_depth_limit_m !== null
+            || $this->restriction_dives_per_day !== null
+            || $this->restriction_no_apnea
+            || $this->restriction_no_nitrox
+            || filled($this->restriction_notes);
+    }
+
+    /**
+     * Short icon+label pairs for the special-care restrictions on this
+     * certificate — rendered wherever bureau/instructors/the member
+     * themselves need a glance-able warning (event roster, profile).
+     * Restrictions live on the certificate, not the profile, so a renewed
+     * cert without them clears automatically — nothing to remember to unset.
+     *
+     * @return array<int, array{icon: string, label: string}>
+     */
+    public function restrictionBadges(): array
+    {
+        $badges = [];
+
+        if ($this->restriction_depth_limit_m !== null) {
+            $badges[] = ['icon' => '⬇️', 'label' => __('Max :m m', ['m' => $this->restriction_depth_limit_m])];
+        }
+        if ($this->restriction_dives_per_day !== null) {
+            $badges[] = ['icon' => '🔁', 'label' => __('Max :n dives/day', ['n' => $this->restriction_dives_per_day])];
+        }
+        if ($this->restriction_no_apnea) {
+            $badges[] = ['icon' => '🚫', 'label' => __('No apnea')];
+        }
+        if ($this->restriction_no_nitrox) {
+            $badges[] = ['icon' => '🚫', 'label' => __('No nitrox')];
+        }
+        if (filled($this->restriction_notes)) {
+            $badges[] = ['icon' => '⚠️', 'label' => $this->restriction_notes];
+        }
+
+        return $badges;
     }
 }

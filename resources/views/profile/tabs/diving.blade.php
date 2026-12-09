@@ -126,6 +126,10 @@
 
     <div class="col-md-7">
         <h6>{{ __('My Certifications') }}</h6>
+        @php $certDepthLimit = $target->certificationDepthLimit(); @endphp
+        @if($certDepthLimit)
+            <p class="small text-muted mb-2">{{ __('Certification depth limit') }}: <strong>{{ $certDepthLimit }}m</strong></p>
+        @endif
         @if($userCerts->count())
             <table class="table table-sm">
                 <thead><tr><th>{{ __('Federation') }}</th><th>{{ __('Level') }}</th><th>{{ __('Date Obtained') }}</th><th>★</th><th></th></tr></thead>

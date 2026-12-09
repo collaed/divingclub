@@ -139,7 +139,7 @@
                                 <td></td>{{-- H. Immersion --}}
                                 <td></td>{{-- H. Sortie --}}
                                 <td></td>{{-- DTR (durée totale remontée) --}}
-                                <td></td>{{-- Observations --}}
+                                <td style="font-size:7px">{!! $medStatus['cert']?->hasRestrictions() ? collect($medStatus['cert']->restrictionBadges())->map(fn ($b) => e($b['icon']).' '.e($b['label']))->join('<br>') : '' !!}</td>{{-- Observations: special-care restrictions --}}
                             </tr>
                         @endforeach
                         {{-- Dive parameters sub-row: actual depth, deco stops, safety stop --}}
