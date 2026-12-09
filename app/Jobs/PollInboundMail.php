@@ -4,17 +4,22 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Models\Document;
 use App\Models\EmailLog;
 use App\Models\MailForwardingRule;
+use App\Models\User;
 use App\Services\InboundMailFilter;
 use App\Services\MailAliasService;
 use App\Services\MailBalancer;
+use App\Services\MedicalComplianceService;
 use App\Services\ScheduleHeartbeat;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use IMAP\Connection;
 
@@ -48,7 +53,7 @@ class PollInboundMail implements ShouldQueue
         $processed = 0;
         foreach ($messages as $msg) {
             try {
-                $this->processMessage($msg['from'], $msg['to'], $msg['subject'], $msg['body']);
+                $this->processMessage($msg['from'], $msg['to'], $msg['subject'], $msg['body'], $msg['attachments'] ?? []);
                 $processed++;
             } catch (\Throwable $e) {
                 Log::error("Inbound mail error: {$e->getMessage()}");
@@ -90,6 +95,7 @@ class PollInboundMail implements ShouldQueue
                 'to' => $this->extractEmail($headers['x-original-to'] ?? $headers['to'] ?? ''),
                 'subject' => $this->decodeMimeHeader($headers['subject'] ?? '(no subject)'),
                 'body' => $this->parseRawBody($raw),
+                'attachments' => $this->extractAttachments($raw),
             ];
 
             @rename($file, $curDir.'/'.basename($file).':2,S');
@@ -182,8 +188,19 @@ class PollInboundMail implements ShouldQueue
 
     // ─── Message processing ────────────────────────────────
 
-    private function processMessage(string $from, string $to, string $subject, string $body): void
+    private function processMessage(string $from, string $to, string $subject, string $body, array $attachments = []): void
     {
+        // cep+medical@... is a dedicated intake address, not a club alias —
+        // it never forwards anywhere and bypasses the rule/alias resolution
+        // below entirely.
+        $local = strtolower(trim(explode('@', $to)[0]));
+        $tag = str_contains($local, '+') ? substr($local, strpos($local, '+') + 1) : $local;
+        if ($tag === 'medical') {
+            $this->processMedicalIntake($from, $attachments);
+
+            return;
+        }
+
         $rule = MailForwardingRule::where('enabled', true)
             ->whereRaw('LOWER(from_address) = ?', [strtolower($to)])
             ->first();
@@ -333,6 +350,91 @@ class PollInboundMail implements ShouldQueue
         }
     }
 
+    /**
+     * cep+medical@...: every PDF/image attachment from a sender whose
+     * address matches a club member becomes a pending-review medical
+     * Document, exactly as if they'd self-uploaded it from their profile.
+     * The match is only an unauthenticated From: header, so an unmatched
+     * sender never gets a file created — bureau is notified instead.
+     */
+    private function processMedicalIntake(string $from, array $attachments): void
+    {
+        $user = User::whereRaw('LOWER(primary_email) = ?', [strtolower($from)])
+            ->orWhereHas('emails', fn ($q) => $q->whereRaw('LOWER(email) = ?', [strtolower($from)])->where('is_verified', true))
+            ->first();
+
+        $bureauEmails = User::role(['bureau_master', 'bureau_technical'])->pluck('primary_email');
+
+        if (! $user) {
+            Mail::raw(
+                "A medical-certificate email arrived from {$from}, which doesn't match any member's address. Nothing was filed.",
+                fn ($m) => $m->to($bureauEmails->all())->subject('Unmatched medical-certificate email')
+            );
+            EmailLog::create([
+                'to_email' => 'cep+medical', 'from_email' => $from, 'subject' => 'Medical certificate email',
+                'body' => '', 'status' => 'rejected', 'direction' => 'inbound', 'error' => 'No member matches this sender address',
+            ]);
+
+            return;
+        }
+
+        $allowedMimes = ['application/pdf', 'image/jpeg', 'image/png'];
+        $stored = 0;
+        foreach ($attachments as $attachment) {
+            if (! in_array($attachment['mime'], $allowedMimes, true) || $attachment['content'] === '') {
+                continue;
+            }
+            $this->storeMedicalCertificate($user, $attachment, $bureauEmails);
+            $stored++;
+        }
+
+        if ($stored === 0) {
+            Mail::raw(
+                "A medical-certificate email arrived from {$user->primary_email}, but had no PDF/JPEG/PNG attachment to file.",
+                fn ($m) => $m->to($bureauEmails->all())->subject('Medical-certificate email with no usable attachment')
+            );
+        }
+    }
+
+    private function storeMedicalCertificate(User $user, array $attachment, Collection $bureauEmails): void
+    {
+        $detail = $user->detail;
+        $ext = pathinfo($attachment['filename'], PATHINFO_EXTENSION) ?: 'pdf';
+        $dir = 'documents/'.$user->id;
+        $base = Str::slug(trim(($detail?->last_name ?? '').' '.($detail?->first_name ?? '').' medical '.now()->format('Y-m-d')));
+        $storedName = "{$base}.{$ext}";
+        for ($i = 2; Storage::disk('local')->exists("{$dir}/{$storedName}"); $i++) {
+            $storedName = "{$base}-{$i}.{$ext}";
+        }
+
+        Storage::disk('local')->put("{$dir}/{$storedName}", $attachment['content']);
+
+        $doc = Document::create([
+            'user_id' => $user->id,
+            'category' => 'medical',
+            'file_path' => "{$dir}/{$storedName}",
+            'original_filename' => $attachment['filename'],
+            'mime_type' => $attachment['mime'],
+            'size_bytes' => strlen($attachment['content']),
+            'is_current' => true,
+        ]);
+
+        app(MedicalComplianceService::class)->evaluateCertificate($doc);
+
+        if (! $doc->date_established) {
+            OcrMedicalCert::dispatch($doc->id);
+        }
+
+        $memberName = trim(($detail?->first_name ?? '').' '.($detail?->last_name ?? ''));
+        Mail::raw(
+            __(':name emailed a medical certificate (:date).', [
+                'name' => $memberName,
+                'date' => $doc->date_established?->format('Y-m-d') ?? '—',
+            ]),
+            fn ($m) => $m->to($bureauEmails->all())->subject(__('Medical certificate uploaded'))
+        );
+    }
+
     // ─── Raw email parsing (Maildir mode) ──────────────────
 
     private function parseRawHeaders(string $raw): array
@@ -388,6 +490,46 @@ class PollInboundMail implements ShouldQueue
         }
 
         return $body;
+    }
+
+    /**
+     * Pull file attachments (parts carrying a filename) out of a raw
+     * multipart message — only the medical-cert intake address uses these;
+     * every other inbound path ignores attachments entirely. Only looks at
+     * the outer boundary, same simplifying assumption parseRawBody() makes:
+     * a genuine attachment is a sibling of the text part, not nested inside
+     * a multipart/alternative sub-part.
+     *
+     * @return array<int, array{filename: string, mime: string, content: string}>
+     */
+    private function extractAttachments(string $raw): array
+    {
+        $parts = preg_split('/\r?\n\r?\n/', $raw, 2);
+        $headerBlock = $parts[0] ?? '';
+        $body = $parts[1] ?? '';
+
+        if (! preg_match('/boundary="?([^"\s;]+)"?/i', $headerBlock, $m)) {
+            return [];
+        }
+
+        $attachments = [];
+        foreach (explode('--'.$m[1], $body) as $section) {
+            if (! preg_match('/filename="?([^"\r\n;]+)"?/i', $section, $fm)) {
+                continue; // inline text/plain or text/html parts have no filename
+            }
+
+            $sp = preg_split('/\r?\n\r?\n/', trim($section, "-\r\n"), 2);
+            $partHeaders = $sp[0] ?? '';
+            $partBody = $sp[1] ?? '';
+
+            $attachments[] = [
+                'filename' => $this->decodeMimeHeader($fm[1]),
+                'mime' => preg_match('/Content-Type:\s*([^;\r\n]+)/i', $partHeaders, $tm) ? trim($tm[1]) : 'application/octet-stream',
+                'content' => $this->decodeRawPart($partBody, $partHeaders),
+            ];
+        }
+
+        return $attachments;
     }
 
     /**
