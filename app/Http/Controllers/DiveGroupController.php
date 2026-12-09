@@ -28,6 +28,7 @@ use App\Services\DiveGroupProposalService;
 use App\Services\Homogeneity\DiveContext;
 use App\Services\Homogeneity\HomogeneityAssessmentService;
 use App\Services\Homogeneity\HomogeneityFactor;
+use App\Services\MedicalComplianceService;
 use App\Services\SwapSuggestionService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\View\View;
@@ -344,6 +345,21 @@ class DiveGroupController extends Controller
         // Check group size
         if ($members->count() > 4) {
             $violations[] = __('Group exceeds maximum size of 4.');
+        }
+
+        // A member's medical certificate can cap them below what the
+        // federation rule or dive site would otherwise allow — the whole
+        // group dives together, so the planned depth can't exceed the
+        // most restrictive member's limit, leader included.
+        foreach ($members as $m) {
+            $medCert = app(MedicalComplianceService::class)->getStatus($m->user)['cert'];
+            if ($medCert?->restriction_depth_limit_m && $group->planned_depth && $group->planned_depth > $medCert->restriction_depth_limit_m) {
+                $violations[] = __(':diver has a medical depth limit of :max m (planned: :planned m)', [
+                    'diver' => $m->user->name,
+                    'max' => $medCert->restriction_depth_limit_m,
+                    'planned' => $group->planned_depth,
+                ]);
+            }
         }
 
         // Check each diver against applicable rules

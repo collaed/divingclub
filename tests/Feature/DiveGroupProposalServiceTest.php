@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\CertificationLevel;
 use App\Models\DiveGroupRule;
+use App\Models\Document;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\Federation;
@@ -99,5 +100,34 @@ class DiveGroupProposalServiceTest extends TestCase
 
         $this->assertCount(1, $proposal['groups']);
         $this->assertCount(2, $proposal['groups'][0]['members']);
+    }
+
+    /**
+     * The rule allows 40m, but a diver's medical certificate caps them at
+     * 20m — the whole group dives together, so the proposed depth must
+     * respect the most restrictive member, not just the rule.
+     */
+    public function test_proposed_depth_is_capped_by_a_divers_medical_restriction(): void
+    {
+        $event = Event::create(['title' => 'Sortie test', 'event_type' => 'dive', 'event_date' => now()->addWeek(), 'status' => 'scheduled', 'created_by' => $this->user('Organizer', 'diver', 20)->id]);
+
+        $instructor = $this->user('Instructor', 'instructor', 150);
+        $restricted = $this->user('Restricted', 'diver', 0);
+
+        Document::create([
+            'user_id' => $restricted->id, 'category' => 'medical', 'file_path' => 'documents/'.$restricted->id.'/cert.pdf',
+            'original_filename' => 'cert.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 1024,
+            'date_established' => now()->subDay(), 'expiry_date' => now()->addYear(), 'is_current' => true,
+            'is_verified' => true, 'verified_at' => now(), 'is_compliant' => true, 'restriction_depth_limit_m' => 20,
+        ]);
+
+        foreach ([$instructor, $restricted] as $u) {
+            EventRegistration::create(['event_id' => $event->id, 'user_id' => $u->id, 'status' => 'confirmed']);
+        }
+
+        $proposal = app(DiveGroupProposalService::class)->propose($event, 40);
+
+        $this->assertCount(1, $proposal['groups']);
+        $this->assertSame(20, $proposal['groups'][0]['planned_depth']);
     }
 }

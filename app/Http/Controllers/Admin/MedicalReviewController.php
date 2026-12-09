@@ -49,7 +49,7 @@ class MedicalReviewController extends Controller
             'restriction_depth_limit_m' => 'nullable|integer|min:1|max:200',
             'restriction_dives_per_day' => 'nullable|integer|min:1|max:20',
             'restriction_no_apnea' => 'nullable|boolean',
-            'restriction_no_nitrox' => 'nullable|boolean',
+            'restriction_nitrox_only' => 'nullable|boolean',
             'restriction_notes' => 'nullable|string|max:255',
         ]);
         $comment = trim((string) ($v['comment'] ?? '')) ?: null;
@@ -68,7 +68,7 @@ class MedicalReviewController extends Controller
             'restriction_depth_limit_m' => $v['restriction_depth_limit_m'] ?? null,
             'restriction_dives_per_day' => $v['restriction_dives_per_day'] ?? null,
             'restriction_no_apnea' => $request->boolean('restriction_no_apnea'),
-            'restriction_no_nitrox' => $request->boolean('restriction_no_nitrox'),
+            'restriction_nitrox_only' => $request->boolean('restriction_nitrox_only'),
             'restriction_notes' => $v['restriction_notes'] ?? null,
             // The member typed this at upload time and nothing catches a typo
             // before it lands here — e.g. "01/01/2026" when the exam was

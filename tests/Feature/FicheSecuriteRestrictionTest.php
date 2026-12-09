@@ -68,7 +68,7 @@ class FicheSecuriteRestrictionTest extends TestCase
             'restriction_depth_limit_m' => 20,
             'restriction_dives_per_day' => 2,
             'restriction_no_apnea' => true,
-            'restriction_no_nitrox' => true,
+            'restriction_nitrox_only' => true,
             'restriction_notes' => 'Buddy must carry a spare mask.',
         ]);
 

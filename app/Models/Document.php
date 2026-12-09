@@ -39,7 +39,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $restriction_depth_limit_m
  * @property int|null $restriction_dives_per_day
  * @property bool $restriction_no_apnea
- * @property bool $restriction_no_nitrox
+ * @property bool $restriction_nitrox_only
  * @property string|null $restriction_notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -50,7 +50,7 @@ class Document extends Model
     use Auditable;
     use SoftDeletes;
 
-    protected $fillable = ['user_id', 'category', 'cert_type', 'file_path', 'original_filename', 'mime_type', 'size_bytes', 'date_established', 'expiry_date', 'is_verified', 'verified_by', 'verified_at', 'rejected_at', 'rejected_by', 'review_comment', 'superseded_by', 'is_current', 'is_compliant', 'compliance_notes', 'reminder_30_sent_at', 'reminder_15_sent_at', 'reminder_7_sent_at', 'reminder_0_sent_at', 'restriction_depth_limit_m', 'restriction_dives_per_day', 'restriction_no_apnea', 'restriction_no_nitrox', 'restriction_notes'];
+    protected $fillable = ['user_id', 'category', 'cert_type', 'file_path', 'original_filename', 'mime_type', 'size_bytes', 'date_established', 'expiry_date', 'is_verified', 'verified_by', 'verified_at', 'rejected_at', 'rejected_by', 'review_comment', 'superseded_by', 'is_current', 'is_compliant', 'compliance_notes', 'reminder_30_sent_at', 'reminder_15_sent_at', 'reminder_7_sent_at', 'reminder_0_sent_at', 'restriction_depth_limit_m', 'restriction_dives_per_day', 'restriction_no_apnea', 'restriction_nitrox_only', 'restriction_notes'];
 
     protected function casts(): array
     {
@@ -63,7 +63,7 @@ class Document extends Model
             'is_current' => 'boolean',
             'is_compliant' => 'boolean',
             'restriction_no_apnea' => 'boolean',
-            'restriction_no_nitrox' => 'boolean',
+            'restriction_nitrox_only' => 'boolean',
         ];
     }
 
@@ -138,7 +138,7 @@ class Document extends Model
         return $this->restriction_depth_limit_m !== null
             || $this->restriction_dives_per_day !== null
             || $this->restriction_no_apnea
-            || $this->restriction_no_nitrox
+            || $this->restriction_nitrox_only
             || filled($this->restriction_notes);
     }
 
@@ -164,8 +164,8 @@ class Document extends Model
         if ($this->restriction_no_apnea) {
             $badges[] = ['icon' => '🚫', 'label' => __('No apnea')];
         }
-        if ($this->restriction_no_nitrox) {
-            $badges[] = ['icon' => '🚫', 'label' => __('No nitrox')];
+        if ($this->restriction_nitrox_only) {
+            $badges[] = ['icon' => 'Nx', 'label' => __('Nitrox only')];
         }
         if (filled($this->restriction_notes)) {
             $badges[] = ['icon' => '⚠️', 'label' => $this->restriction_notes];

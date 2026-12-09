@@ -109,7 +109,10 @@ class DiveGroupProposalService
             $assigned[$leaderId] = true;
             // Instructor-led = supervised; strong diver-led (GP/N4) = autonomous
             $mode = $leader['category'] === 'instructor' ? 'supervised' : 'autonomous';
-            $effectiveDepth = $this->effectiveDepth($rules, $groupDivers, $leader, $maxDepth);
+            $effectiveDepth = $this->capByMedicalLimits(
+                $this->effectiveDepth($rules, $groupDivers, $leader, $maxDepth),
+                [...$groupDivers, $leader]
+            );
 
             $groups[] = [
                 'name' => __('Group').' '.$groupNum++,
@@ -156,7 +159,10 @@ class DiveGroupProposalService
             }
 
             $minRank = min($leader['rank'], ...array_column($buddies, 'rank'));
-            $effectiveDepth = min($maxDepth, $this->autonomousMaxDepth($minRank));
+            $effectiveDepth = $this->capByMedicalLimits(
+                min($maxDepth, $this->autonomousMaxDepth($minRank)),
+                [$leader, ...$buddies]
+            );
 
             $groups[] = [
                 'name' => __('Group').' '.$groupNum++,
@@ -206,7 +212,26 @@ class DiveGroupProposalService
             'federation' => $cert?->federation?->acronym ?? '',
             'category' => $isInstructor ? 'instructor' : $category,
             'can_lead' => $rank >= 70 || $isInstructor, // GP/N4+ (rank 70+) or instructor can lead supervised groups
+            'medical_depth_limit' => app(MedicalComplianceService::class)->getStatus($user)['cert']?->restriction_depth_limit_m,
         ];
+    }
+
+    /**
+     * The whole group dives together, so a proposed depth can't exceed any
+     * member's medical depth limit — this caps the rule/rank-derived depth
+     * down further when a member's certificate restricts them below it.
+     *
+     * @param  array<int, array<string, mixed>>  $people
+     */
+    private function capByMedicalLimits(int $depth, array $people): int
+    {
+        foreach ($people as $person) {
+            if (! empty($person['medical_depth_limit'])) {
+                $depth = min($depth, $person['medical_depth_limit']);
+            }
+        }
+
+        return $depth;
     }
 
     /**

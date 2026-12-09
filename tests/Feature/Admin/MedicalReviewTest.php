@@ -149,7 +149,7 @@ class MedicalReviewTest extends TestCase
                 'restriction_depth_limit_m' => 20,
                 'restriction_dives_per_day' => 2,
                 'restriction_no_apnea' => '1',
-                'restriction_no_nitrox' => '1',
+                'restriction_nitrox_only' => '1',
                 'restriction_notes' => 'Buddy must carry a spare mask.',
             ])
             ->assertRedirect();
@@ -159,7 +159,7 @@ class MedicalReviewTest extends TestCase
         $this->assertSame(20, $doc->restriction_depth_limit_m);
         $this->assertSame(2, $doc->restriction_dives_per_day);
         $this->assertTrue($doc->restriction_no_apnea);
-        $this->assertTrue($doc->restriction_no_nitrox);
+        $this->assertTrue($doc->restriction_nitrox_only);
         $this->assertSame('Buddy must carry a spare mask.', $doc->restriction_notes);
         $this->assertTrue($doc->hasRestrictions());
         $this->assertCount(5, $doc->restrictionBadges());

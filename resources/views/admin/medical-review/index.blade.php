@@ -103,8 +103,8 @@
                                             <label class="form-check-label" for="no_apnea_{{ $doc->id }}">{{ __('No apnea') }}</label>
                                         </div>
                                         <div class="form-check form-check-inline small">
-                                            <input type="checkbox" name="restriction_no_nitrox" value="1" class="form-check-input" id="no_nitrox_{{ $doc->id }}" {{ $previous?->restriction_no_nitrox ? 'checked' : '' }}>
-                                            <label class="form-check-label" for="no_nitrox_{{ $doc->id }}">{{ __('No nitrox') }}</label>
+                                            <input type="checkbox" name="restriction_nitrox_only" value="1" class="form-check-input" id="nitrox_only_{{ $doc->id }}" {{ $previous?->restriction_nitrox_only ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="nitrox_only_{{ $doc->id }}">{{ __('Nitrox only (no air)') }}</label>
                                         </div>
                                         <input type="text" name="restriction_notes" class="form-control form-control-sm mt-1" maxlength="255" placeholder="{{ __('Other restriction (free text)') }}" value="{{ $previous?->restriction_notes }}">
                                     </div>

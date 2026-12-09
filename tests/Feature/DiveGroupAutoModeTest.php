@@ -8,6 +8,7 @@ use App\Models\CertificationLevel;
 use App\Models\DiveGroup;
 use App\Models\DiveGroupMember;
 use App\Models\DiveSite;
+use App\Models\Document;
 use App\Models\Event;
 use App\Models\Federation;
 use App\Models\MemberDetail;
@@ -208,5 +209,31 @@ class DiveGroupAutoModeTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonStructure(['valid', 'violations', 'homogeneity']);
+    }
+
+    /**
+     * The group dives together, so planned_depth can't exceed a member's
+     * medical certificate restriction, even if the rank-based rule and the
+     * dive site would otherwise allow it.
+     */
+    public function test_validating_flags_a_group_planned_deeper_than_a_members_medical_restriction(): void
+    {
+        $bureau = $this->bureauMaster();
+        $event = $this->event(diveSiteMaxDepth: 30);
+        $group = DiveGroup::create(['event_id' => $event->id, 'name' => 'G1', 'dive_mode' => 'autonomous', 'planned_depth' => 30, 'created_by' => $bureau->id]);
+        $leader = $this->diver('Restricted', category: 'diver', rank: 90);
+        DiveGroupMember::create(['dive_group_id' => $group->id, 'user_id' => $leader->id, 'role' => 'leader']);
+
+        Document::create([
+            'user_id' => $leader->id, 'category' => 'medical', 'file_path' => 'documents/'.$leader->id.'/cert.pdf',
+            'original_filename' => 'cert.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 1024,
+            'date_established' => now()->subDay(), 'expiry_date' => now()->addYear(), 'is_current' => true,
+            'is_verified' => true, 'verified_at' => now(), 'is_compliant' => true, 'restriction_depth_limit_m' => 20,
+        ]);
+
+        $response = $this->actingAs($bureau)->getJson("/events/{$event->id}/dive-groups/validate");
+
+        $response->assertOk()->assertJsonPath('valid', false);
+        $response->assertJsonFragment(['G1' => ['Test Restricted has a medical depth limit of 20 m (planned: 30 m)']]);
     }
 }
