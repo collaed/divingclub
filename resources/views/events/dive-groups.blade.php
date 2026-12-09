@@ -8,6 +8,10 @@
 
     @php
         $canManage = auth()->user()->isBureau() || $event->instructor_id === auth()->id() || in_array(auth()->id(), $event->assistant_ids ?? []);
+        // Which cert to show per member — a scuba event must show the
+        // starred scuba cert, not whichever of scuba/freediving the member
+        // happens to have starred first (see User::bestCertification()).
+        $discipline = $event->event_type === 'apnea' ? 'freediving' : 'scuba';
 
         // Color coding by certification rank (guarded — a Blade view can be
         // compiled+included more than once in a single process, e.g. tests)
@@ -28,6 +32,11 @@
                 if ($rank <= 99) return 'warning';
                 return 'purple';
             }
+            // Cards are too narrow for full names — an initials avatar with
+            // a tooltip keeps the name readable without the width cost.
+            function initialsOf($first, $last) {
+                return mb_strtoupper(mb_substr((string) $first, 0, 1).mb_substr((string) $last, 0, 1));
+            }
         }
 
         $purposes = \App\Models\DiveGroup::purposes();
@@ -47,6 +56,7 @@
         .dg-card .drag-handle:hover { color: #333; }
         .dg-card.dragging { opacity: 0.5; }
         .dg-column-body.drag-over { background: #e3f2fd; border-radius: 6px; }
+        .dg-avatar { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: rgba(0,0,0,0.12); font-size: 0.7rem; font-weight: 700; cursor: default; vertical-align: middle; }
         .dg-purpose { font-size: 0.75rem; padding: 2px 8px; border-radius: 10px; color: white; display: inline-block; }
         .badge-purple { background-color: #6f42c1; color: white; }
         .dg-unassigned { min-width: 260px; max-width: 300px; flex-shrink: 0; }
@@ -107,13 +117,13 @@
                 <div class="dg-column-body" id="unassigned" data-group="0">
                     @forelse($unassigned as $reg)
                         @php
-                            $uc = $reg->user->bestCertification();
+                            $uc = $reg->user->bestCertification($discipline);
                             $rank = $uc?->rank ?? 0;
                         @endphp
                         <div class="dg-card" style="background:{{ rankColor($rank) }}" draggable="{{ $canManage ? 'true' : 'false' }}" data-user-id="{{ $reg->user_id }}">
                             @if($canManage)<span class="drag-handle" title="{{ __('Drag') }}">⠿</span>@endif
                             <div style="flex:1;min-width:0">
-                                <strong>{{ $reg->user->detail?->first_name }} {{ $reg->user->detail?->last_name }}</strong>
+                                <span class="dg-avatar" data-bs-toggle="tooltip" tabindex="0" title="{{ trim(($reg->user->detail?->first_name).' '.($reg->user->detail?->last_name)) }}">{{ initialsOf($reg->user->detail?->first_name, $reg->user->detail?->last_name) }}</span>
                                 <br>
                                 @if($uc)
                                     <span class="badge bg-{{ rankBadge($rank) }} {{ $rank >= 70 && $rank < 100 ? 'text-dark' : '' }}" style="font-size:0.7rem">{{ $uc->code }} ({{ $uc->federation?->acronym }})</span>
@@ -205,7 +215,7 @@
                     @if($group->notes)<div class="small text-muted mb-1 px-1">{{ $group->notes }}</div>@endif
                     @foreach($group->members->sortByDesc('role') as $m)
                         @php
-                            $cert = $m->user->bestCertification();
+                            $cert = $m->user->bestCertification($discipline);
                             $rank = $cert?->rank ?? 0;
                         @endphp
                         <div class="dg-card" style="background:{{ rankColor($rank) }}" draggable="{{ $canManage ? 'true' : 'false' }}" data-user-id="{{ $m->user_id }}" data-member-id="{{ $m->id }}">
@@ -219,7 +229,7 @@
                                 @else
                                     @if($m->role === 'leader')★ @endif
                                 @endif
-                                <strong>{{ $m->user->detail?->first_name }} {{ $m->user->detail?->last_name }}</strong>
+                                <span class="dg-avatar" data-bs-toggle="tooltip" tabindex="0" title="{{ trim(($m->user->detail?->first_name).' '.($m->user->detail?->last_name)) }}">{{ initialsOf($m->user->detail?->first_name, $m->user->detail?->last_name) }}</span>
                                 <br>
                                 @if($cert)
                                     <span class="badge bg-{{ rankBadge($rank) }} {{ $rank >= 70 && $rank < 100 ? 'text-dark' : '' }}" style="font-size:0.7rem">{{ $cert->code }} ({{ $cert->federation?->acronym }})</span>
@@ -244,7 +254,7 @@
                             @csrf
                             @php
                                 $unassignedOptions = $unassigned->map(function ($reg) {
-                                    $uc2 = $reg->user->bestCertification();
+                                    $uc2 = $reg->user->bestCertification($discipline);
 
                                     return (object) [
                                         'id' => $reg->user_id,
@@ -284,6 +294,7 @@
     // Drag & drop between columns — use event delegation on the board
     // so dynamically added cards also work
     const board = document.getElementById('mainBoard');
+    initTooltips(board);
 
     board.addEventListener('dragstart', e => {
         const card = e.target.closest('.dg-card[draggable="true"]');
@@ -477,12 +488,29 @@
         return '#e2d5f1';
     }
 
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // Initials avatar with a name tooltip — same compact treatment as the
+    // server-rendered cards, for cards built client-side from the proposal.
+    function avatarHtml(name, initials) {
+        return '<span class="dg-avatar" data-bs-toggle="tooltip" tabindex="0" title="' + escapeHtml(name) + '">' + escapeHtml(initials) + '</span>';
+    }
+
+    // (Re)initialize Bootstrap tooltips for any not yet wired — needed after
+    // dynamically rendering cards, since Tooltip must be instantiated per
+    // element rather than delegated.
+    function initTooltips(root) {
+        (root || document).querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => bootstrap.Tooltip.getOrCreateInstance(el));
+    }
+
     // Render a draggable card for the proposal board
     function proposalCard(p, isLeader) {
-        return '<div class="dg-card" draggable="true" data-user-id="' + p.user_id + '" data-rank="' + p.rank + '" data-cert="' + p.cert_code + '" data-name="' + p.name + '" style="background:' + rankColorJS(p.rank) + '">' +
+        return '<div class="dg-card" draggable="true" data-user-id="' + p.user_id + '" data-rank="' + p.rank + '" data-cert="' + p.cert_code + '" data-name="' + p.name + '" data-initials="' + p.initials + '" style="background:' + rankColorJS(p.rank) + '">' +
             '<span class="drag-handle">⠿</span>' +
             '<div style="flex:1;min-width:0">' + (isLeader ? '@icon('👑') ' : '') +
-            '<strong>' + p.name + '</strong><br>' +
+            avatarHtml(p.name, p.initials) + '<br>' +
             '<span class="badge bg-info" style="font-size:0.7rem">' + p.cert_code + '</span>' +
             (isLeader ? ' <span class="text-muted" style="font-size:0.65rem">{{ __("Leader") }}</span>' : '') +
             '</div></div>';
@@ -538,12 +566,14 @@
             col.querySelectorAll('.dg-card').forEach((card, i) => {
                 const div = card.querySelector('div');
                 const name = card.dataset.name;
+                const initials = card.dataset.initials;
                 const cert = card.dataset.cert;
                 const isLeader = (i === 0);
                 div.innerHTML = (isLeader ? '@icon('👑') ' : '') +
-                    '<strong>' + name + '</strong><br>' +
+                    avatarHtml(name, initials) + '<br>' +
                     '<span class="badge bg-info" style="font-size:0.7rem">' + cert + '</span>' +
                     (isLeader ? ' <span class="text-muted" style="font-size:0.65rem">{{ __("Leader") }}</span>' : '');
+                initTooltips(div);
             });
         });
     }
@@ -592,6 +622,7 @@
 
                 pBoard.innerHTML = html || '<span class="text-muted">{{ __("No groups could be formed.") }}</span>';
                 wireProposalDragDrop();
+                initTooltips(pBoard);
             });
     }
 

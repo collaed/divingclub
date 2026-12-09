@@ -109,4 +109,25 @@ class CertificationStarFallbackTest extends TestCase
 
         $this->assertSame($n2->id, $user->bestCertification()?->id);
     }
+
+    /**
+     * Caught live: a scuba dive's group planner showed a member's apnea
+     * level instead of their starred scuba cert, because bestCertification()
+     * picked whichever starred cert (scuba or freediving) came first in the
+     * relation, with no regard for which discipline the caller actually
+     * needed. A discipline filter fixes it regardless of attach order.
+     */
+    public function test_best_certification_with_a_discipline_ignores_a_star_on_the_other_discipline(): void
+    {
+        $user = User::factory()->create();
+        $apnea = CertificationLevel::create(['federation_id' => $this->fed->id, 'code' => 'ATP', 'name' => 'Pass Apnéiste', 'category' => 'diver', 'discipline' => 'freediving', 'rank' => 200]);
+        $scuba = CertificationLevel::create(['federation_id' => $this->fed->id, 'code' => 'N1', 'name' => 'Niveau 1', 'category' => 'diver', 'discipline' => 'scuba', 'rank' => 20]);
+        // Attach the higher-ranked, starred freediving cert FIRST so a
+        // discipline-blind lookup would pick it over the scuba one.
+        $user->certificationLevels()->attach($apnea->id, ['display_priority' => 0, 'is_primary_freediving' => true]);
+        $user->certificationLevels()->attach($scuba->id, ['display_priority' => 0, 'is_primary' => true]);
+
+        $this->assertSame($scuba->id, $user->bestCertification('scuba')?->id);
+        $this->assertSame($apnea->id, $user->bestCertification('freediving')?->id);
+    }
 }

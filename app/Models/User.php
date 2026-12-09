@@ -297,12 +297,32 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return $max !== null ? (int) $max : null;
     }
 
-    public function bestCertification(): ?CertificationLevel
+    /**
+     * Caught live: without a discipline, this picked whichever starred cert
+     * (scuba or freediving) happened to come first in the relation — a
+     * scuba dive's planner could show a member's apnea level instead of
+     * their starred scuba cert. Pass 'scuba' or 'freediving' whenever the
+     * calling context already knows which one it needs (an event's
+     * discipline, a PDF variant); only leave it null for a genuinely
+     * discipline-agnostic "whichever is starred" lookup.
+     */
+    public function bestCertification(?string $discipline = null): ?CertificationLevel
     {
         $certs = $this->relationLoaded('certificationLevels') ? $this->certificationLevels : $this->certificationLevels()->get();
         $nonSpecialty = $certs->where('category', '!=', 'specialty');
+        if ($discipline !== null) {
+            $nonSpecialty = $nonSpecialty->where('discipline', $discipline);
+        }
 
-        $starred = $nonSpecialty->first(fn (CertificationLevel $c) => (bool) $c->pivot?->getAttribute('is_primary') || (bool) $c->pivot?->getAttribute('is_primary_freediving'));
+        $starColumn = match ($discipline) {
+            'freediving' => 'is_primary_freediving',
+            'scuba' => 'is_primary',
+            default => null,
+        };
+
+        $starred = $starColumn
+            ? $nonSpecialty->first(fn (CertificationLevel $c) => (bool) $c->pivot?->getAttribute($starColumn))
+            : $nonSpecialty->first(fn (CertificationLevel $c) => (bool) $c->pivot?->getAttribute('is_primary') || (bool) $c->pivot?->getAttribute('is_primary_freediving'));
 
         return $starred ?? $nonSpecialty->sortBy([['rank', 'desc'], ['id', 'desc']])->first();
     }

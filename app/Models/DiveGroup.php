@@ -89,7 +89,7 @@ class DiveGroup extends Model
             return 'autonomous';
         }
 
-        $cert = $leader->user->bestCertification();
+        $cert = $leader->user->bestCertification($this->event->event_type === 'apnea' ? 'freediving' : 'scuba');
         $isInstructor = $cert?->category === 'instructor' || (bool) $leader->user->detail?->active_instructor;
 
         return $isInstructor ? 'supervised' : 'autonomous';

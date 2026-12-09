@@ -113,7 +113,7 @@
                         @foreach($members as $i => $m)
                             @php
                                 $certs = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->values();
-                                $cert = $m->user->bestCertification();
+                                $cert = $m->user->bestCertification('scuba');
                                 $licences = $m->user->licences;
                                 $medStatus = app(\App\Services\MedicalComplianceService::class)->getStatus($m->user);
                             @endphp

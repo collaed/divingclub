@@ -512,7 +512,7 @@ class DiveGroupController extends Controller
             foreach ($members as $m) {
                 $certs = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->values();
                 $licences = $m->user->licences;
-                $cert = $m->user->bestCertification();
+                $cert = $m->user->bestCertification('scuba');
                 $medStatus = app(MedicalComplianceService::class)->getStatus($m->user);
 
                 $rows[] = [

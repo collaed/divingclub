@@ -45,11 +45,12 @@ class DiveGroupProposalService
         $event->load(['registrations.user.certificationLevels.federation', 'registrations.user.detail', 'diveSite']);
 
         $maxDepth = $maxDepth ?? $event->diveSite?->max_depth ?? 20;
+        $discipline = $event->event_type === 'apnea' ? 'freediving' : 'scuba';
         $rules = DiveGroupRule::active()->get();
         $participants = $event->registrations->where('status', 'confirmed');
 
         // Build participant profiles with rank info
-        $profiles = $participants->map(fn ($reg): array => $this->buildProfile($reg->user))->keyBy('user_id');
+        $profiles = $participants->map(fn ($reg): array => $this->buildProfile($reg->user, $discipline))->keyBy('user_id');
 
         // Split into potential leaders (instructors + high-rank divers) and regular divers
         $leaders = $profiles->filter(fn ($p) => $p['can_lead'])->sortByDesc('rank');
@@ -196,9 +197,9 @@ class DiveGroupProposalService
     /**
      * Build a profile array for a user with their certification info.
      */
-    private function buildProfile(User $user): array
+    private function buildProfile(User $user, string $discipline): array
     {
-        $cert = $user->bestCertification();
+        $cert = $user->bestCertification($discipline);
 
         $rank = $cert?->rank ?? 0;
         $category = $cert?->category ?? 'none';
@@ -207,6 +208,7 @@ class DiveGroupProposalService
         return [
             'user_id' => $user->id,
             'name' => ($user->detail?->first_name ?? '').' '.($user->detail?->last_name ?? ''),
+            'initials' => mb_strtoupper(mb_substr((string) $user->detail?->first_name, 0, 1).mb_substr((string) $user->detail?->last_name, 0, 1)),
             'rank' => $rank,
             'cert_code' => $cert?->code ?? __('No cert'),
             'federation' => $cert?->federation?->acronym ?? '',

@@ -27,7 +27,7 @@
     };
 
     $dp = $event->instructor;
-    $dpCert = $dp?->bestCertification();
+    $dpCert = $dp?->bestCertification($apnea ? 'freediving' : 'scuba');
 @endphp
 <table class="header-table" style="margin-bottom:8px;">
     <tr>
