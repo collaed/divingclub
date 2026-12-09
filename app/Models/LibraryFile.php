@@ -70,9 +70,22 @@ class LibraryFile extends Model
     {
         return static::where('original_name', '!=', '.folder')
             ->get(['folder', 'visibility'])
-            ->groupBy('folder')
+            ->groupBy(fn (self $row) => self::normalizeFolderPath((string) $row->folder))
             ->map(fn ($rows) => $rows->pluck('visibility')->unique()->values()->all())
             ->filter(fn ($tiers) => $tiers !== []);
+    }
+
+    /**
+     * Legacy-imported rows (the Joomla sync, FileGator import) store `folder`
+     * without a leading slash (e.g. "Bureau/AG 2025"); every path the app
+     * itself generates — breadcrumbs, the sidebar tree, new uploads — uses a
+     * leading slash ("/Bureau/AG 2025"). Without normalizing, those legacy
+     * folders are unreachable by browsing: the generated link never matches
+     * the stored value.
+     */
+    public static function normalizeFolderPath(string $folder): string
+    {
+        return '/'.trim($folder, '/');
     }
 
     /** @return BelongsTo<User, $this> */
@@ -109,7 +122,9 @@ class LibraryFile extends Model
 
     public function scopeInFolder(Builder $q, string $folder): Builder
     {
-        return $q->where('folder', $folder);
+        $canonical = self::normalizeFolderPath($folder);
+
+        return $q->whereIn('folder', array_unique([$canonical, ltrim($canonical, '/')]));
     }
 
     public function humanSize(): string

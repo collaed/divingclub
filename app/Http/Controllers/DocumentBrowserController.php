@@ -241,8 +241,9 @@ class DocumentBrowserController extends Controller
         $parent = $request->input('parent', '/');
         $newFolder = rtrim($parent, '/').'/'.$request->input('name');
 
-        // Check if folder already has files
-        if (LibraryFile::where('folder', $newFolder)->exists()) {
+        // Check if folder already has files (inFolder() also matches a
+        // legacy-imported row stored without the leading slash)
+        if (LibraryFile::inFolder($newFolder)->exists()) {
             return redirect()->route('documents.index', ['folder' => $newFolder]);
         }
 

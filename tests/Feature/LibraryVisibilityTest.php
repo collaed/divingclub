@@ -193,4 +193,41 @@ class LibraryVisibilityTest extends TestCase
 
         $this->assertDatabaseHas('library_files', ['id' => $file->id, 'visibility' => 'bureau']);
     }
+
+    /**
+     * Caught live: legacy-imported rows (the Joomla sync, the FileGator
+     * import) store `folder` without a leading slash ("Bureau/AG 2025"),
+     * but every link the app itself generates uses one ("/Bureau/AG
+     * 2025") — browsing into such a folder showed empty even though the
+     * files existed. See LibraryFile::scopeInFolder()/normalizeFolderPath().
+     */
+    public function test_browsing_into_a_legacy_folder_stored_without_a_leading_slash_still_shows_its_files(): void
+    {
+        $member = $this->createMemberUser();
+
+        LibraryFile::create([
+            'filename' => 'ag.pdf', 'original_name' => 'Convocation AG 2025.pdf', 'path' => 'library/ag.pdf',
+            'mime_type' => 'application/pdf', 'size' => 100, 'folder' => 'Bureau/AG 2025', 'visibility' => 'members',
+            'uploaded_by' => $member->id,
+        ]);
+
+        $this->actingAs($member)->get(route('documents.index', ['folder' => '/Bureau/AG 2025']))
+            ->assertOk()->assertSee('Convocation AG 2025.pdf');
+    }
+
+    public function test_creating_a_folder_that_already_exists_as_a_legacy_unslashed_folder_redirects_instead_of_duplicating(): void
+    {
+        $bureau = $this->createBureauUser();
+
+        LibraryFile::create([
+            'filename' => 'ag.pdf', 'original_name' => 'Convocation AG 2025.pdf', 'path' => 'library/ag.pdf',
+            'mime_type' => 'application/pdf', 'size' => 100, 'folder' => 'Bureau/AG 2025', 'visibility' => 'members',
+            'uploaded_by' => $bureau->id,
+        ]);
+
+        $this->actingAs($bureau)->post(route('documents.create-folder'), ['name' => 'AG 2025', 'parent' => '/Bureau'])
+            ->assertRedirect(route('documents.index', ['folder' => '/Bureau/AG 2025']));
+
+        $this->assertDatabaseMissing('library_files', ['original_name' => '.folder', 'folder' => '/Bureau/AG 2025']);
+    }
 }
