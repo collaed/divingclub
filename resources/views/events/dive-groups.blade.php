@@ -67,6 +67,7 @@
             <button class="btn btn-success btn-sm" onclick="validateGroups()">@icon('✅') {{ __('Validate All Groups') }}</button>
             <button class="btn btn-info btn-sm" onclick="suggestSwaps()">@icon('🔀') {{ __('Suggest Swaps') }}</button>
             <a href="{{ route('events.dive-groups.print', $event) }}" class="btn btn-outline-secondary btn-sm" target="_blank">@icon('🖨️') {{ __('Print Fiche PDF') }}</a>
+            <a href="{{ route('events.dive-groups.print-excel', $event) }}" class="btn btn-outline-secondary btn-sm" title="{{ __('Editable template — for planned exercises or a multi-day trip') }}">@icon('📊') {{ __('Export Fiche Excel') }}</a>
         @endif
         <div class="input-group input-group-sm" style="width:auto">
             <span class="input-group-text">{{ __('Max depth') }}</span>

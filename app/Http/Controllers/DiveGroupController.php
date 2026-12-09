@@ -18,11 +18,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Helpers\SpreadsheetExportHelper;
 use App\Http\Requests\StoreDiveGroupRequest;
 use App\Models\DiveGroup;
 use App\Models\DiveGroupMember;
 use App\Models\DiveGroupRule;
+use App\Models\Document;
 use App\Models\Event;
+use App\Models\ThemeSetting;
 use App\Models\User;
 use App\Services\DiveGroupProposalService;
 use App\Services\Homogeneity\DiveContext;
@@ -37,6 +40,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DiveGroupController extends Controller
 {
@@ -433,6 +440,139 @@ class DiveGroupController extends Controller
         $filename = 'fiche-securite-'.$event->event_date->format('Y-m-d').'-'.\Str::slug($event->title).'.pdf';
 
         return $pdf->download($filename);
+    }
+
+    /**
+     * Same fiche de sécurité as an editable spreadsheet — used as a working
+     * template for cases the PDF isn't meant for: planning exercises ahead
+     * of a dive, or a multi-day trip where groups get reshuffled by hand
+     * day to day. Rows aren't merged (unlike the PDF's rowspans) so they
+     * stay freely insertable/editable in Excel — extra groups/divers can
+     * just be typed into the blank rows every spreadsheet already has
+     * below its data.
+     */
+    public function printFicheExcel(Event $event): StreamedResponse
+    {
+        abort_unless($this->canView($event), 403);
+        $event->load(['diveGroups.members.user.certificationLevels.federation', 'diveGroups.members.user.detail', 'diveSite', 'registrations', 'instructor.certificationLevels']);
+
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Fiche de sécurité');
+
+        $info = [
+            ['Club', ThemeSetting::get('club_full_name', config('app.name'))],
+            ['Sortie', $event->title],
+            ['Date', $event->event_date->translatedFormat('l d F Y').($event->event_time ? ' — '.substr($event->event_time, 0, 5) : '')],
+            ['Site', $event->diveSite?->name ?? '—'],
+            ['DP', $event->instructor?->name ?? '—'],
+            ['Météo', $event->weather ?? '—'],
+            ['Bateau', $event->boat_name ?? '—'],
+        ];
+        $sheet->fromArray($info, null, 'A1', true);
+
+        $headerRow = count($info) + 2;
+        $isApnea = $event->event_type === 'apnea';
+        $headers = $isApnea
+            ? ['Pal', 'Nb', 'Rôle', 'Nom Prénom', 'Niveau', "Type d'apnée", 'Prof. Max', 'Méd.', 'Observations']
+            : ['Pal', 'Mode', 'Type', 'Prof.', 'Rôle', 'Nom Prénom', 'Brevet', 'Féd.', 'N° Licence', 'Aptitude', 'Méd.', 'H. Imm.', 'H. Sort.', 'DTR', 'Obs.'];
+
+        $rows = $isApnea ? $this->apneaFicheRows($event) : $this->scubaFicheRows($event);
+
+        $sheet->fromArray($headers, null, "A{$headerRow}", true);
+        $sheet->fromArray($rows, null, 'A'.($headerRow + 1), true);
+
+        // SpreadsheetExportHelper::styleHeader() assumes the header sits on
+        // row 1; here it's further down (below the event-info block), so
+        // its styling is reapplied by hand at the right row instead.
+        $lastColumn = Coordinate::stringFromColumnIndex(count($headers));
+        $sheet->getStyle("A{$headerRow}:{$lastColumn}{$headerRow}")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '003366']],
+        ]);
+        $sheet->freezePane('A'.($headerRow + 1));
+        $sheet->setAutoFilter("A{$headerRow}:{$lastColumn}{$headerRow}");
+        foreach (range(1, count($headers)) as $columnIndex) {
+            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($columnIndex))->setAutoSize(true);
+        }
+
+        $filename = 'fiche-securite-'.$event->event_date->format('Y-m-d').'-'.\Str::slug($event->title).'.xlsx';
+
+        return SpreadsheetExportHelper::download($spreadsheet, $filename);
+    }
+
+    /** @return array<int, array<int, int|string>> */
+    private function scubaFicheRows(Event $event): array
+    {
+        $rows = [];
+        foreach ($event->diveGroups as $groupIndex => $group) {
+            $members = $group->members->sortByDesc('role');
+            $diveType = in_array($group->dive_mode, ['training', 'certification']) || $group->purpose === 'certify' ? 'Enseignement' : 'Exploration';
+
+            foreach ($members as $m) {
+                $certs = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->values();
+                $licences = $m->user->licences;
+                $cert = $m->user->bestCertification();
+                $medStatus = app(MedicalComplianceService::class)->getStatus($m->user);
+
+                $rows[] = [
+                    $groupIndex + 1,
+                    ucfirst($group->dive_mode),
+                    $diveType,
+                    $group->planned_depth ? $group->planned_depth.'m' : '',
+                    $m->role === 'leader' ? 'GP' : '',
+                    trim(($m->user->detail?->last_name ?? '').' '.($m->user->detail?->first_name ?? '')),
+                    $certs->map(fn ($c) => $c->code)->implode(', '),
+                    $certs->map(fn ($c) => $c->federation?->acronym ?? '—')->implode(', '),
+                    $licences->map(fn ($l) => $l->licence_number.' ('.($l->federation?->acronym ?? '—').')')->implode(', '),
+                    $cert?->code ?? '',
+                    ucfirst($medStatus['status']),
+                    '', '', '',
+                    $this->restrictionText($medStatus['cert']),
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @return array<int, array<int, int|string>> */
+    private function apneaFicheRows(Event $event): array
+    {
+        $purposes = DiveGroup::purposes();
+        $rows = [];
+        foreach ($event->diveGroups as $groupIndex => $group) {
+            $members = $group->members->sortByDesc('role');
+            $typeLabel = $purposes[$group->purpose]['label'] ?? 'Exploration';
+
+            foreach ($members as $m) {
+                $certs = $m->user->certificationLevels->where('category', '!=', 'specialty')->sortByDesc('rank')->values();
+                $medStatus = app(MedicalComplianceService::class)->getStatus($m->user);
+
+                $rows[] = [
+                    $groupIndex + 1,
+                    $members->count(),
+                    $m->role === 'leader' ? 'GP' : '',
+                    trim(($m->user->detail?->last_name ?? '').' '.($m->user->detail?->first_name ?? '')),
+                    $certs->map(fn ($c) => $c->code)->implode(', '),
+                    $typeLabel,
+                    $group->planned_depth ? $group->planned_depth.'m' : '',
+                    ucfirst($medStatus['status']),
+                    $this->restrictionText($medStatus['cert']),
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    private function restrictionText(?Document $cert): string
+    {
+        if (! $cert?->hasRestrictions()) {
+            return '';
+        }
+
+        return collect($cert->restrictionBadges())->map(fn ($b) => $b['label'])->implode(', ');
     }
 
     // ─── Authorization ────────────────────────────────────────

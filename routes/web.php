@@ -380,6 +380,7 @@ Route::middleware(['auth', 'verified.email'])->group(function () {
         Route::post('/events/{event}/dive-groups/apply-proposal', [DiveGroupController::class, 'applyProposal'])->name('events.dive-groups.apply-proposal');
         Route::get('/events/{event}/dive-groups/suggest-swaps', [DiveGroupController::class, 'suggestSwaps'])->name('events.dive-groups.suggest-swaps');
         Route::get('/events/{event}/dive-groups/print', [DiveGroupController::class, 'printFiche'])->name('events.dive-groups.print');
+        Route::get('/events/{event}/dive-groups/print.xlsx', [DiveGroupController::class, 'printFicheExcel'])->name('events.dive-groups.print-excel');
     });
 
     // Trip settlement
