@@ -64,15 +64,15 @@
 
     <div id="table-equipment-results">
     <div class="table-responsive">
-        <table id="table-equipment" class="table table-sm table-hover" style="table-layout:fixed">
+        <table id="table-equipment" class="table table-sm table-hover">
             <thead><tr>
-                <th style="width:50px"><x-sortable-th column="short_number" :label="'#'" /></th>
+                <th><x-sortable-th column="short_number" :label="'#'" /></th>
                 <th><x-sortable-th column="name" :label="__('Name')" /></th>
-                <th style="width:100px"><x-sortable-th column="type" :label="__('Type')" /></th>
-                <th style="width:120px"><x-sortable-th column="location" :label="__('Location')" /></th>
-                <th style="width:140px"><x-sortable-th column="status" :label="__('Status')" /></th>
-                <th style="width:120px">{{ __('Loaned To') }}</th>
-                <th style="width:90px"><x-sortable-th column="last_seen_at" :label="__('Last Seen')" /></th>
+                <th><x-sortable-th column="type" :label="__('Type')" /></th>
+                <th><x-sortable-th column="location" :label="__('Location')" /></th>
+                <th><x-sortable-th column="status" :label="__('Status')" /></th>
+                <th>{{ __('Loaned To') }}</th>
+                <th><x-sortable-th column="last_seen_at" :label="__('Last Seen')" /></th>
             </tr></thead>
             <tbody>
             @foreach($equipment as $e)
@@ -109,7 +109,10 @@
             </tbody>
         </table>
     </div>
-    {{ $equipment->links() }}
+    <div class="d-flex justify-content-between align-items-center">
+        <x-per-page :current="request('per_page', 'all')" />
+        <div>{{ $equipment->links() }}</div>
+    </div>
     </div>
 </x-admin-layout>
 

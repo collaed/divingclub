@@ -42,7 +42,7 @@ class EquipmentController extends Controller
             ->when($request->get('sort') === 'loaned_to', function ($q) use ($dir) {
                 return $q->orderByRaw("CASE WHEN status = 'on_loan' THEN 0 ELSE 1 END $dir");
             }, fn ($q) => $q->orderBy($sort, $dir))
-            ->paginate($this->perPage(30))->withQueryString();
+            ->paginate($this->perPage('all'))->withQueryString();
 
         return view('admin.equipment.index', compact('equipment'));
     }

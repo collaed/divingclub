@@ -37,6 +37,26 @@ class AdminEquipmentTest extends TestCase
             ->assertOk();
     }
 
+    public function test_equipment_list_shows_all_by_default_not_paginated_to_30(): void
+    {
+        Equipment::factory()->count(35)->create();
+
+        $response = $this->actingAs($this->admin)->get(route('admin.equipment.index'));
+
+        $response->assertOk();
+        $this->assertSame(35, $response->viewData('equipment')->total());
+        $this->assertCount(35, $response->viewData('equipment')->items());
+    }
+
+    public function test_equipment_list_honors_an_explicit_per_page(): void
+    {
+        Equipment::factory()->count(35)->create();
+
+        $response = $this->actingAs($this->admin)->get(route('admin.equipment.index', ['per_page' => 25]));
+
+        $this->assertCount(25, $response->viewData('equipment')->items());
+    }
+
     public function test_bureau_can_create_equipment(): void
     {
         $this->actingAs($this->admin)
