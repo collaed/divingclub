@@ -206,7 +206,7 @@ final class EquipmentReturnService
             }
 
             foreach ($byUser as $userId => $items) {
-                SendGearReturnedEmail::dispatch($userId, $items, null);
+                SendGearReturnedEmail::enqueue($userId, $items);
             }
         });
     }

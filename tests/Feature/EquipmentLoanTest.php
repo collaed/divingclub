@@ -11,6 +11,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\Group;
 use Spatie\Permission\Models\Role as SpatieRole;
 use Tests\TestCase;
@@ -96,5 +97,22 @@ class EquipmentLoanTest extends TestCase
         $this->actingAs($admin)->post("/admin/equipment/return/{$loan->id}");
 
         Bus::assertDispatched(SendGearReturnedEmail::class, fn ($job) => $job->userId === $member->id);
+    }
+
+    public function test_returning_several_items_for_the_same_member_within_a_minute_sends_one_email(): void
+    {
+        Bus::fake();
+        $admin = $this->admin();
+        $member = $this->member();
+        $bcd = EquipmentLoan::create(['equipment_id' => Equipment::create(['name' => 'BCD', 'type' => 'bcd', 'short_number' => 'J01', 'status' => 'on_loan'])->id, 'user_id' => $member->id, 'loaned_at' => now(), 'loaned_by' => $admin->id]);
+        $tank = EquipmentLoan::create(['equipment_id' => Equipment::create(['name' => 'Tank', 'type' => 'tank', 'short_number' => 'T01', 'status' => 'on_loan'])->id, 'user_id' => $member->id, 'loaned_at' => now(), 'loaned_by' => $admin->id]);
+
+        $this->actingAs($admin)->post("/admin/equipment/return/{$bcd->id}");
+        $this->actingAs($admin)->post("/admin/equipment/return/{$tank->id}");
+
+        Bus::assertDispatchedTimes(SendGearReturnedEmail::class, 1);
+        $pending = Cache::get("gear-returned-pending:{$member->id}");
+        $this->assertCount(2, $pending['items']);
+        $this->assertSame(['J01', 'T01'], array_column($pending['items'], 'short_number'));
     }
 }

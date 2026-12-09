@@ -144,7 +144,7 @@ class EquipmentController extends Controller
         $equipment->update(['status' => $status, 'last_seen_at' => now()]);
 
         if ($loan->user_id !== null) {
-            SendGearReturnedEmail::dispatch($loan->user_id, [['short_number' => $equipment->short_number, 'name' => $equipment->name]], null);
+            SendGearReturnedEmail::enqueue($loan->user_id, [['short_number' => $equipment->short_number, 'name' => $equipment->name]]);
         }
 
         return back()->with('success', __('Equipment returned.'));
