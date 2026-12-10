@@ -174,6 +174,13 @@ class MembershipRenewalTest extends TestCase
 
         $this->assertStringContainsString('Unconfirmed', $unconfirmedPane);
         $this->assertStringNotContainsString('Nothing', $unconfirmedPane);
+
+        // Already identified on the bank statement — confirming belongs on
+        // the Reconciliation screen, not a second "Received"/"paid another
+        // way" action here that could double-record the same money.
+        $this->assertStringContainsString('Confirm on Reconciliation', $unconfirmedPane);
+        $this->assertStringNotContainsString('Received €190.00', $unconfirmedPane);
+        $this->assertStringNotContainsString('Paid another way', $unconfirmedPane);
     }
 
     public function test_last_seasons_insurance_is_kept_in_the_proposal(): void
