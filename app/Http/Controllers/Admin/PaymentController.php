@@ -167,8 +167,13 @@ class PaymentController extends Controller
             'partially_assigned' => BankTransaction::where('status', 'partially_assigned')->count(),
             'confirmed' => BankTransaction::where('status', 'confirmed')->count(),
         ];
+        // The Ledger (its own independent bookkeeping table) may already have
+        // classified this same line from the same statement upload — surfaced
+        // here so a line already tagged e.g. "extras" or "trip_balance" isn't
+        // mistaken for an unresolved membership payment.
+        $ledgerTags = app(BankReconciliationService::class)->linkedLedgerTags(collect($transactions->items()));
 
-        return view('admin.payments.reconciliation', compact('transactions', 'summary'));
+        return view('admin.payments.reconciliation', compact('transactions', 'summary', 'ledgerTags'));
     }
 
     public function importStatement(Request $request): RedirectResponse

@@ -135,6 +135,11 @@
                                 <a href="{{ route('admin.licence-scans.index') }}">{{ __('View in Licence Scans') }}</a>
                             @elseif($intake->transactions_created !== null)
                                 <a href="{{ route('admin.payments.reconciliation') }}">{{ __(':count transaction(s) → Reconciliation', ['count' => $intake->transactions_created]) }}</a>
+                                @if($intake->import_result && isset($intake->import_result['imported']))
+                                    <br><a href="{{ route('admin.ledger.index') }}" class="text-muted" style="font-size:.75rem">{{ __(':imported line(s) (:duplicates already known) → Ledger', ['imported' => $intake->import_result['imported'], 'duplicates' => $intake->import_result['duplicates']]) }}</a>
+                                @elseif($intake->import_result && isset($intake->import_result['error']))
+                                    <br><span class="text-danger" style="font-size:.75rem" title="{{ $intake->import_result['error'] }}">{{ __('Not added to the Ledger — see tooltip.') }}</span>
+                                @endif
                             @elseif($intake->error)
                                 <span class="text-danger">{{ $intake->error }}</span>
                             @elseif($intake->detected_type === 'ffessm_brevet' && $intake->status === 'routed')

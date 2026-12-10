@@ -60,7 +60,20 @@
                 <tr class="{{ $tx->status === 'confirmed' ? 'table-success' : ($tx->status === 'suggested' ? 'table-warning' : ($tx->status === 'partially_assigned' ? 'table-info' : '')) }}">
                     <td>{{ $tx->transaction_date->format('d/m/Y') }}</td>
                     <td>€{{ number_format($tx->amount, 2) }}</td>
-                    <td class="small"><a href="{{ route('admin.payments.transactions.show', $tx) }}">{{ Str::limit($tx->communication, 40) }}</a></td>
+                    <td class="small">
+                        <a href="{{ route('admin.payments.transactions.show', $tx) }}">{{ Str::limit($tx->communication, 40) }}</a>
+                        @php($tags = $ledgerTags->get($tx->id))
+                        @if($tags && $tags->isNotEmpty())
+                            @php($nonCotisation = $tags->doesntContain(fn ($t) => $t->slug === 'cotisation'))
+                            <br>
+                            @foreach($tags as $tag)
+                                <span class="badge bg-{{ $nonCotisation ? 'secondary' : 'success' }}" title="{{ __('Already classified in the Ledger') }}">{{ $tag->label }}</span>
+                            @endforeach
+                            @if($nonCotisation)
+                                <div class="text-muted" style="font-size:.7rem">{{ __('Not a membership due — excluded from auto-matching.') }}</div>
+                            @endif
+                        @endif
+                    </td>
                     <td class="small">
                         {{ $tx->matchedPayment?->user?->name }}
                         @if($tx->status === 'partially_assigned')

@@ -7,6 +7,8 @@ namespace App\Services;
 use App\Models\BankTransaction;
 use App\Models\ExternalRegistration;
 use App\Models\LedgerCounterparty;
+use App\Models\LedgerTag;
+use App\Models\LedgerTransaction;
 use App\Models\MemberStatus;
 use App\Models\PaymentExpected;
 use App\Models\Season;
@@ -310,10 +312,20 @@ class BankReconciliationService
     public function suggestMatches(): array
     {
         $unmatched = BankTransaction::where('status', 'unmatched')->get();
+        $ledgerTags = $this->linkedLedgerTags($unmatched);
         $pending = PaymentExpected::whereIn('status', ['pending', 'partial'])->with('user.detail')->get();
         $matches = [];
 
         foreach ($unmatched as $tx) {
+            if ($this->alreadyClassifiedAsNonCotisation($ledgerTags->get($tx->id))) {
+                Log::info('Bank reconciliation: skipped — already classified in the Ledger as something other than a membership due', [
+                    'bank_transaction_id' => $tx->id,
+                    'tags' => $ledgerTags->get($tx->id)?->pluck('slug')->all(),
+                ]);
+
+                continue;
+            }
+
             $bestMatch = null;
             $bestScore = 0;
 
@@ -357,6 +369,11 @@ class BankReconciliationService
     public function aiMatchRemaining(): array
     {
         $unmatched = BankTransaction::where('status', 'unmatched')->get();
+        $ledgerTags = $this->linkedLedgerTags($unmatched);
+        // Same exclusion as suggestMatches() — a line the Ledger already
+        // classified as something other than a membership due shouldn't
+        // even be offered to the AI pass, let alone matched by it.
+        $unmatched = $unmatched->reject(fn (BankTransaction $tx): bool => $this->alreadyClassifiedAsNonCotisation($ledgerTags->get($tx->id)));
         $pending = PaymentExpected::whereIn('status', ['pending', 'partial'])->with('user.detail')->get();
 
         if ($unmatched->isEmpty() || $pending->isEmpty()) {
@@ -988,6 +1005,60 @@ class BankReconciliationService
             'kind' => LedgerCounterparty::KIND_MEMBER,
             'member_id' => $user->id,
         ])->save();
+    }
+
+    /**
+     * BankTransaction (this service) and LedgerTransaction (the Ledger's own
+     * bookkeeping) are independent tables with no FK between them, but a
+     * bank_statement upload now feeds both from the exact same export rows
+     * (see ClassifyDocumentIntake::routeToXlsxBankStatement()) — so the
+     * sibling row can be found by date + amount + counterparty, the same
+     * way a human cross-checking the two screens would. Matched against
+     * whichever of IBAN or name this service captured for the
+     * BankTransaction (see parseXlsxStatement()), since the Ledger import
+     * always keeps both separately (beneficiary_account vs counterparty_name).
+     *
+     * Batched for a whole collection rather than one query per transaction —
+     * called from both suggestMatches()/aiMatchRemaining() (every unmatched
+     * row) and the reconciliation screen (one page of rows).
+     *
+     * @param  Collection<int, BankTransaction>  $transactions
+     * @return Collection<int, Collection<int, LedgerTag>> keyed by BankTransaction id
+     */
+    public function linkedLedgerTags(Collection $transactions): Collection
+    {
+        $dates = $transactions->pluck('transaction_date')->filter()->unique();
+        $amounts = $transactions->pluck('amount')->unique();
+        if ($dates->isEmpty() || $amounts->isEmpty()) {
+            return collect();
+        }
+
+        $candidatesByKey = LedgerTransaction::with('tags')
+            ->whereIn('transaction_date', $dates)
+            ->whereIn('amount', $amounts)
+            ->get()
+            ->groupBy(fn (LedgerTransaction $lt): string => $lt->transaction_date->toDateString().'|'.$lt->amount);
+
+        return $transactions->mapWithKeys(function (BankTransaction $tx) use ($candidatesByKey): array {
+            $key = $tx->transaction_date?->toDateString().'|'.$tx->amount;
+            $match = ($candidatesByKey->get($key) ?? collect())
+                ->first(fn (LedgerTransaction $lt): bool => $tx->counterparty !== null && $tx->counterparty !== ''
+                    && ($lt->beneficiary_account === $tx->counterparty || $lt->counterparty_name === $tx->counterparty));
+
+            return [$tx->id => $match?->tags ?? collect()];
+        });
+    }
+
+    /**
+     * Whether the Ledger already settled what this line is for, and it
+     * isn't a membership due — e.g. tagged "extras" (a dinner/drinks
+     * top-up) or "trip_balance" rather than "cotisation". An untagged line
+     * (no sibling found, or found but not yet classified) is never
+     * excluded — only an explicit, non-cotisation classification is.
+     */
+    private function alreadyClassifiedAsNonCotisation(?Collection $tags): bool
+    {
+        return $tags !== null && $tags->isNotEmpty() && $tags->doesntContain(fn (LedgerTag $t): bool => $t->slug === 'cotisation');
     }
 
     private function matchScore(BankTransaction $tx, PaymentExpected $pe): int

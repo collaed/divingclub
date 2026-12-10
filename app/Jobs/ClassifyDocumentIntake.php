@@ -6,15 +6,18 @@ namespace App\Jobs;
 
 use App\Models\DocumentIntake;
 use App\Models\LicenceScan;
+use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
 use App\Services\FfessmBrevetImportService;
+use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -43,7 +46,7 @@ class ClassifyDocumentIntake implements ShouldQueue
         public ?int $forcedFederationId = null,
     ) {}
 
-    public function handle(PdfTextExtractionService $extractor, DocumentClassifierService $classifier, BankReconciliationService $bankSvc): void
+    public function handle(PdfTextExtractionService $extractor, DocumentClassifierService $classifier, BankReconciliationService $bankSvc, LedgerStatementImportService $ledgerSvc): void
     {
         $intake = DocumentIntake::find($this->intakeId);
         if (! $intake) {
@@ -66,7 +69,7 @@ class ClassifyDocumentIntake implements ShouldQueue
         if ($this->forcedType === 'bank_statement') {
             $intake->update(['detected_type' => 'bank_statement', 'detection_reason' => 'Set manually.', 'federation_id' => null]);
             if ($this->isXlsx($intake->original_filename)) {
-                $this->routeToXlsxBankStatement($intake, $bankSvc, $sourcePath);
+                $this->routeToXlsxBankStatement($intake, $bankSvc, $ledgerSvc, $sourcePath);
             } else {
                 $this->routeToBankStatement($intake, $bankSvc, $extractor->extract($sourcePath));
             }
@@ -134,8 +137,15 @@ class ClassifyDocumentIntake implements ShouldQueue
      * BankReconciliationService::parseXlsxStatement(), which already stamps
      * $intake->original_filename as each transaction's statement_ref and
      * dedups against previously imported lines, same as the PDF path below.
+     *
+     * The same file is also fed to LedgerStatementImportService, which reads
+     * every line (not just incoming transfers) into the full bookkeeping
+     * ledger. These are two independent tables for two different screens
+     * (payment reconciliation vs. the Ledger), both built from the same
+     * export — one upload here must satisfy both, or the Ledger silently
+     * falls behind every time a statement only reaches this intake screen.
      */
-    private function routeToXlsxBankStatement(DocumentIntake $intake, BankReconciliationService $bankSvc, string $sourcePath): void
+    private function routeToXlsxBankStatement(DocumentIntake $intake, BankReconciliationService $bankSvc, LedgerStatementImportService $ledgerSvc, string $sourcePath): void
     {
         try {
             $result = $bankSvc->parseXlsxStatement($sourcePath, $intake->original_filename);
@@ -145,14 +155,41 @@ class ClassifyDocumentIntake implements ShouldQueue
             return;
         }
 
+        $ledgerResult = $this->importIntoLedger($intake, $ledgerSvc, $sourcePath);
+
         $count = count($result['transactions']);
         if ($count === 0) {
-            $intake->update(['status' => 'needs_review', 'error' => 'No transactions could be extracted from this statement.', 'transactions_created' => 0]);
+            $intake->update(['status' => 'needs_review', 'error' => 'No transactions could be extracted from this statement.', 'transactions_created' => 0, 'import_result' => $ledgerResult]);
 
             return;
         }
 
-        $intake->update(['status' => 'routed', 'transactions_created' => $count]);
+        $intake->update(['status' => 'routed', 'transactions_created' => $count, 'import_result' => $ledgerResult]);
+    }
+
+    /**
+     * Never lets a Ledger-side failure undo the reconciliation import above
+     * (already committed) — records the problem on the intake row instead,
+     * same as every other partial-failure case on this job.
+     *
+     * @return array{imported?: int, duplicates?: int, error?: string}
+     */
+    private function importIntoLedger(DocumentIntake $intake, LedgerStatementImportService $ledgerSvc, string $sourcePath): array
+    {
+        $uploader = $intake->uploaded_by ? User::find($intake->uploaded_by) : null;
+        if (! $uploader) {
+            return ['error' => 'No uploader on this intake — skipped the Ledger import.'];
+        }
+
+        try {
+            $result = $ledgerSvc->import($sourcePath, $intake->original_filename, $uploader);
+
+            return ['imported' => $result['imported'], 'duplicates' => $result['duplicates']];
+        } catch (\RuntimeException $e) {
+            Log::warning('Document intake: Ledger import failed for bank statement', ['intake_id' => $intake->id, 'error' => $e->getMessage()]);
+
+            return ['error' => $e->getMessage()];
+        }
     }
 
     private function routeToFfessmBrevet(DocumentIntake $intake, string $sourcePath): void

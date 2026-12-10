@@ -9,8 +9,10 @@ use App\Jobs\ProcessLicenceScan;
 use App\Models\BankTransaction;
 use App\Models\DocumentIntake;
 use App\Models\Federation;
+use App\Models\LedgerTransaction;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
+use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -148,6 +150,7 @@ class DocumentIntakeTest extends TestCase
             app(PdfTextExtractionService::class),
             app(DocumentClassifierService::class),
             app(BankReconciliationService::class),
+            app(LedgerStatementImportService::class),
         );
 
         $intake->refresh();
@@ -175,6 +178,7 @@ class DocumentIntakeTest extends TestCase
             $fakeExtractor,
             app(DocumentClassifierService::class),
             app(BankReconciliationService::class),
+            app(LedgerStatementImportService::class),
         );
 
         $intake->refresh();
@@ -192,6 +196,7 @@ class DocumentIntakeTest extends TestCase
             app(PdfTextExtractionService::class),
             app(DocumentClassifierService::class),
             app(BankReconciliationService::class),
+            app(LedgerStatementImportService::class),
         );
 
         $this->assertSame('failed', $intake->refresh()->status);
@@ -239,6 +244,12 @@ class DocumentIntakeTest extends TestCase
         $this->assertSame('routed', $intake->status);
         $this->assertSame(1, $intake->transactions_created);
         $this->assertDatabaseHas('bank_transactions', ['statement_ref' => 'extrait.xlsx', 'amount' => 153.5]);
+        // Caught live: a bank statement dropped here fed the reconciliation
+        // queue above but never reached the Ledger's own bookkeeping table —
+        // the Ledger silently fell behind every month a statement only ever
+        // passed through this screen. One upload must feed both.
+        $this->assertSame(1, LedgerTransaction::count());
+        $this->assertSame(1, $intake->import_result['imported']);
         @unlink($path);
     }
 
@@ -258,12 +269,14 @@ class DocumentIntakeTest extends TestCase
             app(PdfTextExtractionService::class),
             app(DocumentClassifierService::class),
             app(BankReconciliationService::class),
+            app(LedgerStatementImportService::class),
         );
 
         $intake->refresh();
         $this->assertSame('failed', $intake->status);
         $this->assertNotNull($intake->error);
         $this->assertSame(0, BankTransaction::count());
+        $this->assertSame(0, LedgerTransaction::count());
     }
 
     public function test_job_marks_needs_review_for_a_photo_upload_pending_manual_federation(): void
@@ -276,11 +289,67 @@ class DocumentIntakeTest extends TestCase
             app(PdfTextExtractionService::class),
             app(DocumentClassifierService::class),
             app(BankReconciliationService::class),
+            app(LedgerStatementImportService::class),
         );
 
         $intake->refresh();
         $this->assertSame('needs_review', $intake->status);
         $this->assertSame('licence_scan', $intake->detected_type);
         $this->assertNull($intake->federation_id);
+    }
+
+    /**
+     * Caught live: 5 bank statements uploaded here since early November fed
+     * BankTransaction (reconciliation) fine, but the Ledger stayed empty —
+     * confirming the fix doesn't just add rows, but actually imports every
+     * line (not only incoming transfers, unlike the reconciliation side).
+     */
+    public function test_an_xlsx_bank_statement_feeds_the_ledger_with_every_line_not_just_incoming_transfers(): void
+    {
+        $path = $this->makeBankXlsx([
+            [strtotime('2026-11-05'), 'Virement', null, 153.5, '11', 24721.77, 'VIR', 'CLUB-2026-3-DUPONT', 'MARIE', null, null, 'LU680019335575380000', 'DUPONT MARIE', 'RUE CLAIE 95', '6792 HALANZY'],
+            [strtotime('2026-11-06'), 'Paiement', null, -42.0, '11', 24679.77, 'PAY', 'Facture materiel', null, null, null, null, 'ACME', 'RUE DU PORT 1', '1234 LUXEMBOURG'],
+        ]);
+
+        $this->actingAs($this->createBureauUser())
+            ->post(route('admin.document-intake.store'), [
+                'intake_type' => 'bank_statement',
+                'files' => [new UploadedFile($path, 'extrait2.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true)],
+            ])
+            ->assertRedirect();
+
+        $intake = DocumentIntake::sole();
+        // Reconciliation only ever tracks incoming transfers — one row here.
+        $this->assertSame(1, $intake->transactions_created);
+        $this->assertSame(1, BankTransaction::count());
+        // The Ledger tracks the full statement, outgoing line included.
+        $this->assertSame(2, LedgerTransaction::count());
+        $this->assertSame(2, $intake->import_result['imported']);
+        @unlink($path);
+    }
+
+    /** Resolving an uploader to attribute the Ledger import to is the one extra requirement this path adds. */
+    public function test_a_forced_xlsx_bank_statement_with_no_uploader_still_feeds_reconciliation_but_skips_the_ledger(): void
+    {
+        Storage::fake('local');
+        $path = $this->makeBankXlsx([
+            [strtotime('2026-11-05'), 'Virement', null, 153.5, '11', 24721.77, 'VIR', 'CLUB-2026-3-DUPONT', 'MARIE', null, null, 'LU680019335575380000', 'DUPONT MARIE', 'RUE CLAIE 95', '6792 HALANZY'],
+        ]);
+        Storage::disk('local')->put('document-intake/uploads/extrait3.xlsx', file_get_contents($path));
+        @unlink($path);
+        $intake = DocumentIntake::create(['original_filename' => 'extrait3.xlsx', 'file_path' => 'document-intake/uploads/extrait3.xlsx', 'status' => 'processing', 'uploaded_by' => null]);
+
+        (new ClassifyDocumentIntake($intake->id, 'bank_statement'))->handle(
+            app(PdfTextExtractionService::class),
+            app(DocumentClassifierService::class),
+            app(BankReconciliationService::class),
+            app(LedgerStatementImportService::class),
+        );
+
+        $intake->refresh();
+        $this->assertSame('routed', $intake->status);
+        $this->assertSame(1, BankTransaction::count());
+        $this->assertSame(0, LedgerTransaction::count());
+        $this->assertArrayHasKey('error', $intake->import_result);
     }
 }
