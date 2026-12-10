@@ -588,8 +588,16 @@
         warnings.innerHTML = '';
         preview.classList.remove('d-none');
 
-        fetch('{{ route("events.dive-groups.propose", $event) }}?max_depth=' + depth)
-            .then(r => r.json())
+        fetch('{{ route("events.dive-groups.propose", $event) }}?max_depth=' + depth, {
+                headers: {'Accept': 'application/json'},
+            })
+            .then(r => {
+                if (!r.ok) {
+                    throw new Error('HTTP ' + r.status);
+                }
+
+                return r.json();
+            })
             .then(data => {
                 currentProposal = data;
 
@@ -623,6 +631,10 @@
                 pBoard.innerHTML = html || '<span class="text-muted">{{ __("No groups could be formed.") }}</span>';
                 wireProposalDragDrop();
                 initTooltips(pBoard);
+            })
+            .catch(err => {
+                pBoard.innerHTML = '<span class="text-danger">{{ __("Could not compute a proposal — try again.") }}</span>';
+                console.error('Dive group proposal failed', err);
             });
     }
 
