@@ -129,7 +129,7 @@ class BankReconciliationXlsxImportTest extends TestCase
         $row = [strtotime('2026-11-17'), 'Virement', null, 205.0, '11', 16140.05, 'VIR', 'DIANA VAZQUEZ - Cotisation 2027 Ass', 'imile Loisir 1', null, null, null, 'M. DRANCA FLORIAN', '47 RUE ANTOINE MEYER', 'LUXEMBOURG-2153'];
         BankTransaction::create([
             'transaction_date' => '2026-11-17', 'amount' => 205.0,
-            'communication' => 'DIANA VAZQUEZ - Cotisation 2027 Ass imile Loisir 1 M. DRANCA FLORIAN',
+            'communication' => 'DIANA VAZQUEZ - Cotisation 2027 Assimile Loisir 1 M. DRANCA FLORIAN',
             'counterparty' => '',
         ]);
 
@@ -139,6 +139,22 @@ class BankReconciliationXlsxImportTest extends TestCase
         $this->assertSame([], $result['transactions']);
         $this->assertSame(1, $result['duplicates']);
         $this->assertSame(1, BankTransaction::count());
+    }
+
+    /**
+     * Real line reported from production: "Communication 1" fills the full
+     * 35-character field and cuts off mid-word; joining it to "Communication
+     * 2" with a space broke "PAIEMENT" into "PAI EMENT".
+     */
+    public function test_a_communication_line_that_hits_the_35_character_limit_is_not_split_mid_word(): void
+    {
+        $path = $this->makeXlsx([
+            [strtotime('2026-10-14'), 'Virement', null, 50.0, '10', 20000.0, 'VIR', 'REFERENCE NO 5494591/14.10.2026/PAI', 'EMENT NO.0051059271', null, null, null, 'LUXAIR S A', null, null],
+        ]);
+
+        app(BankReconciliationService::class)->parseXlsxStatement($path);
+
+        $this->assertSame('REFERENCE NO 5494591/14.10.2026/PAIEMENT NO.0051059271 LUXAIR S A', BankTransaction::sole()->communication);
     }
 
     public function test_an_unrecognised_header_is_refused(): void

@@ -116,8 +116,33 @@ class LedgerTransaction extends Model
     /** Every non-empty communication line joined, for keyword matching and display. */
     public function communication(): string
     {
-        return collect([$this->communication_1, $this->communication_2, $this->communication_3, $this->communication_4])
-            ->filter()->implode(' ');
+        return self::joinCommunicationLines([
+            $this->communication_1, $this->communication_2, $this->communication_3, $this->communication_4,
+        ]);
+    }
+
+    /**
+     * The bank wraps a single unstructured communication across up to 4
+     * fixed 35-character fields, hard-cutting mid-word once the text
+     * overflows one field — confirmed on a real statement, where
+     * "...NO 5494591/14.10.2026/PAI" (exactly 35 characters) continues as
+     * "EMENT NO.0051059271" on the next line with no space in between. A
+     * line that fills the full 35 characters is joined directly onto the
+     * next; a shorter line ended on its own and gets a space before it.
+     *
+     * @param  list<string|null>  $lines
+     */
+    public static function joinCommunicationLines(array $lines): string
+    {
+        $lines = array_values(array_filter($lines, fn ($line): bool => $line !== null && $line !== ''));
+
+        $text = '';
+        foreach ($lines as $i => $line) {
+            $previousWasCutOff = $i > 0 && mb_strlen((string) $lines[$i - 1]) === 35;
+            $text .= ($i > 0 && ! $previousWasCutOff ? ' ' : '').$line;
+        }
+
+        return $text;
     }
 
     public function scopeUnconfirmed(Builder $query): void

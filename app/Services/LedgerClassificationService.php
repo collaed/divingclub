@@ -292,9 +292,7 @@ class LedgerClassificationService
      */
     public function deriveCotisationDetails(LedgerTransaction $tx): array
     {
-        $text = $tx->communication_1.' '.$tx->communication_2.' '.$tx->communication_3.' '.$tx->communication_4;
-
-        ['category' => $category, 'insurance' => $insurance] = $this->parseCotisationText($text);
+        ['category' => $category, 'insurance' => $insurance] = $this->parseCotisationText($tx->communication());
 
         return [
             'category' => $category,

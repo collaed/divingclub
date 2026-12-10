@@ -68,9 +68,14 @@ class BankReconciliationService
                 continue; // reconciliation only ever matches incoming transfers
             }
 
-            $communication = trim(implode(' ', array_filter([
-                $row[7] ?? null, $row[8] ?? null, $row[9] ?? null, $row[10] ?? null, $row[12] ?? null,
-            ], fn ($v) => $v !== null && $v !== '')));
+            // Communication 1-4 are joined word-aware (see LedgerTransaction::
+            // joinCommunicationLines()) since the bank hard-wraps at a fixed
+            // 35 characters, mid-word if need be; "Nom de la contrepartie" is
+            // a separate field, never a continuation, so it always gets a
+            // space before it.
+            $communication = trim(LedgerTransaction::joinCommunicationLines([
+                $row[7] ?? null, $row[8] ?? null, $row[9] ?? null, $row[10] ?? null,
+            ]).' '.($row[12] ?? ''));
             // "Compte bénéficiaire" (IBAN) is blank on most of this bank's
             // own lines in practice — when it is, fall back to "Nom de la
             // contrepartie" so there's still something for learnCounterparty()
