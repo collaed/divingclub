@@ -75,6 +75,19 @@
     @endif
 </div>
 
+<form method="GET" class="row g-2 align-items-center mb-3">
+    @if($reviewed)<input type="hidden" name="reviewed" value="1">@endif
+    @if(request('state'))<input type="hidden" name="state" value="{{ request('state') }}">@endif
+    @if($filterCounterparty)<input type="hidden" name="counterparty_id" value="{{ $filterCounterparty->id }}">@endif
+    <div class="col-auto"><label class="small text-muted mb-0">{{ __('Amount (€, either direction)') }}</label></div>
+    <div class="col-auto"><input type="number" step="0.01" min="0" name="amount_min" class="form-control form-control-sm" style="width:7rem" placeholder="{{ __('from') }}" value="{{ $amountMin }}"></div>
+    <div class="col-auto"><input type="number" step="0.01" min="0" name="amount_max" class="form-control form-control-sm" style="width:7rem" placeholder="{{ __('to') }}" value="{{ $amountMax }}"></div>
+    <div class="col-auto"><button class="btn btn-sm btn-outline-primary">{{ __('Filter') }}</button></div>
+    @if($amountMin !== null || $amountMax !== null)
+        <div class="col-auto"><a href="{{ route('admin.ledger.index', [...request()->except(['amount_min', 'amount_max', 'page']) ]) }}" class="btn btn-sm btn-outline-secondary">✕ {{ __('Clear') }}</a></div>
+    @endif
+</form>
+
 {{-- Not wrapped around the table: each row below has its own <form> for
      confirm/tag/assign, and HTML forms cannot nest — a browser silently drops a
      nested <form>'s boundary and submits its controls through the outer one

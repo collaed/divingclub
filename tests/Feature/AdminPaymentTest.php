@@ -69,6 +69,41 @@ class AdminPaymentTest extends TestCase
         $response->assertSee(route('admin.profile.show', $member), false);
     }
 
+    public function test_the_payments_list_can_be_filtered_by_a_minimum_amount_due(): void
+    {
+        $small = User::factory()->create(['email_verified_at' => now()]);
+        MemberDetail::factory()->create(['user_id' => $small->id, 'first_name' => 'Small', 'last_name' => 'Due']);
+        PaymentExpected::create(['user_id' => $small->id, 'type' => 'cotisation', 'amount_due' => 50, 'amount_paid' => 0, 'status' => 'pending', 'season_year' => '2027']);
+
+        $big = User::factory()->create(['email_verified_at' => now()]);
+        MemberDetail::factory()->create(['user_id' => $big->id, 'first_name' => 'Big', 'last_name' => 'Due']);
+        PaymentExpected::create(['user_id' => $big->id, 'type' => 'cotisation', 'amount_due' => 150, 'amount_paid' => 0, 'status' => 'pending', 'season_year' => '2027']);
+
+        $response = $this->actingAs($this->admin)->get(route('admin.payments.index', ['amount_min' => 90]));
+
+        $response->assertOk();
+        $shown = $response->viewData('payments');
+        $this->assertFalse($shown->contains('user_id', $small->id));
+        $this->assertTrue($shown->contains('user_id', $big->id));
+    }
+
+    public function test_the_payments_list_amount_filter_respects_the_upper_bound(): void
+    {
+        $mid = User::factory()->create(['email_verified_at' => now()]);
+        MemberDetail::factory()->create(['user_id' => $mid->id, 'first_name' => 'Mid', 'last_name' => 'Due']);
+        PaymentExpected::create(['user_id' => $mid->id, 'type' => 'cotisation', 'amount_due' => 50, 'amount_paid' => 0, 'status' => 'pending', 'season_year' => '2027']);
+
+        $tooBig = User::factory()->create(['email_verified_at' => now()]);
+        MemberDetail::factory()->create(['user_id' => $tooBig->id, 'first_name' => 'Too', 'last_name' => 'Big']);
+        PaymentExpected::create(['user_id' => $tooBig->id, 'type' => 'cotisation', 'amount_due' => 500, 'amount_paid' => 0, 'status' => 'pending', 'season_year' => '2027']);
+
+        $response = $this->actingAs($this->admin)->get(route('admin.payments.index', ['amount_min' => 10, 'amount_max' => 100]));
+
+        $shown = $response->viewData('payments');
+        $this->assertTrue($shown->contains('user_id', $mid->id));
+        $this->assertFalse($shown->contains('user_id', $tooBig->id));
+    }
+
     public function test_bulk_fee_generation_bills_real_member_statuses_not_just_the_literal_actif_slug(): void
     {
         $realStatus = MemberStatus::firstOrCreate(['slug' => 'membre_de_droit'], ['name' => 'Membre de droit']);

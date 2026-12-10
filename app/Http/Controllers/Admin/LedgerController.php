@@ -37,11 +37,17 @@ class LedgerController extends Controller
         // filter (state, pagination) still works the same way in both.
         $reviewed = $request->boolean('reviewed');
         $counterpartyId = $request->filled('counterparty_id') ? $request->integer('counterparty_id') : null;
+        // Compared on the absolute value — a bureau member scanning for
+        // outsized lines to review means "either direction", not just income.
+        $amountMin = $request->filled('amount_min') ? (float) $request->input('amount_min') : null;
+        $amountMax = $request->filled('amount_max') ? (float) $request->input('amount_max') : null;
 
         $transactions = LedgerTransaction::with(['counterparty', 'operations', 'tags', 'confirmedBy'])
             ->when($reviewed, fn ($q) => $q->confirmed(), fn ($q) => $q->unconfirmed())
             ->when($request->filled('state'), fn ($q) => $q->where('state', $request->string('state')))
             ->when($counterpartyId, fn ($q) => $q->where('counterparty_id', $counterpartyId))
+            ->when($amountMin !== null, fn ($q) => $q->whereRaw('ABS(amount) >= ?', [$amountMin]))
+            ->when($amountMax !== null, fn ($q) => $q->whereRaw('ABS(amount) <= ?', [$amountMax]))
             ->when($reviewed, fn ($q) => $q->orderByDesc('confirmed_at'), fn ($q) => $q->orderByDesc('transaction_date'))
             ->orderByDesc('id')
             ->paginate($this->perPage(50))->withQueryString();
@@ -55,6 +61,8 @@ class LedgerController extends Controller
         return view('admin.ledger.index', [
             'transactions' => $transactions,
             'reviewed' => $reviewed,
+            'amountMin' => $amountMin,
+            'amountMax' => $amountMax,
             'filterCounterparty' => $counterpartyId ? LedgerCounterparty::find($counterpartyId) : null,
             'confirmedCount' => LedgerTransaction::confirmed()->count(),
             'stateCounts' => $this->stateCounts($reviewed),

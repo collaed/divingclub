@@ -23,10 +23,16 @@
                 @endforeach
             </select>
         </div>
-        <div class="col-md-3">
+        <div class="col-md-2">
+            <input type="number" step="0.01" min="0" name="amount_min" class="form-control form-control-sm" placeholder="{{ __('Due ≥') }}" value="{{ $amountMin }}">
+        </div>
+        <div class="col-md-2">
+            <input type="number" step="0.01" min="0" name="amount_max" class="form-control form-control-sm" placeholder="{{ __('Due ≤') }}" value="{{ $amountMax }}">
+        </div>
+        <div class="col-md-1">
             <button class="btn btn-sm btn-outline-primary">{{ __('Search') }}</button>
-            @if(request('search'))
-                <a href="{{ route('admin.payments.index', request()->except('search', 'page')) }}" class="btn btn-sm btn-outline-secondary">✕</a>
+            @if(request('search') || $amountMin !== null || $amountMax !== null)
+                <a href="{{ route('admin.payments.index', request()->except(['search', 'amount_min', 'amount_max', 'page'])) }}" class="btn btn-sm btn-outline-secondary">✕</a>
             @endif
         </div>
     </form>

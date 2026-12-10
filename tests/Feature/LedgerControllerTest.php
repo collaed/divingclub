@@ -117,6 +117,39 @@ class LedgerControllerTest extends TestCase
         $response->assertSee('counterparty_id='.$counterparty->id, false);
     }
 
+    /**
+     * Compared on the absolute value — a bureau member scanning for outsized
+     * lines means "either direction", so a big expense (negative amount)
+     * must show up for a min filter just as readily as a big income line.
+     */
+    public function test_filtering_by_amount_range_matches_either_direction(): void
+    {
+        $big = $this->tx(['amount' => 150, 'counterparty_name' => 'Big Income']);
+        $bigExpense = $this->tx(['amount' => -200, 'counterparty_name' => 'Big Expense']);
+        $small = $this->tx(['amount' => 20, 'counterparty_name' => 'Small Line']);
+
+        $response = $this->actingAs($this->createBureauUser())
+            ->get(route('admin.ledger.index', ['amount_min' => 90]));
+
+        $shown = $response->viewData('transactions');
+        $this->assertTrue($shown->contains('id', $big->id));
+        $this->assertTrue($shown->contains('id', $bigExpense->id));
+        $this->assertFalse($shown->contains('id', $small->id));
+    }
+
+    public function test_filtering_by_amount_range_respects_the_upper_bound_too(): void
+    {
+        $mid = $this->tx(['amount' => 50, 'counterparty_name' => 'Mid Line']);
+        $tooBig = $this->tx(['amount' => 500, 'counterparty_name' => 'Too Big']);
+
+        $response = $this->actingAs($this->createBureauUser())
+            ->get(route('admin.ledger.index', ['amount_min' => 10, 'amount_max' => 100]));
+
+        $shown = $response->viewData('transactions');
+        $this->assertTrue($shown->contains('id', $mid->id));
+        $this->assertFalse($shown->contains('id', $tooBig->id));
+    }
+
     public function test_the_inbox_per_page_selector_changes_the_page_size(): void
     {
         for ($i = 0; $i < 5; $i++) {

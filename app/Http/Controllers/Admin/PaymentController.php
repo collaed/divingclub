@@ -29,6 +29,9 @@ class PaymentController extends Controller
 
     public function index(Request $request): RedirectResponse|View
     {
+        $amountMin = $request->filled('amount_min') ? (float) $request->input('amount_min') : null;
+        $amountMax = $request->filled('amount_max') ? (float) $request->input('amount_max') : null;
+
         $query = PaymentExpected::with('user.detail')
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->when($request->input('search'), fn ($q, $s) => $q->where(function ($w) use ($s): void {
@@ -36,7 +39,9 @@ class PaymentController extends Controller
                     ->orWhereHas('user', fn ($uq) => $uq->where('primary_email', 'ILIKE', "%{$s}%")
                         ->orWhereHas('detail', fn ($dq) => $dq->where('last_name', 'ILIKE', "%{$s}%")
                             ->orWhere('first_name', 'ILIKE', "%{$s}%")));
-            }));
+            }))
+            ->when($amountMin !== null, fn ($q) => $q->where('amount_due', '>=', $amountMin))
+            ->when($amountMax !== null, fn ($q) => $q->where('amount_due', '<=', $amountMax));
 
         $sortable = ['created_at', 'amount_due', 'amount_paid', 'status', 'type'];
         $sort = in_array($request->input('sort'), $sortable) ? $request->input('sort') : 'created_at';
@@ -45,7 +50,7 @@ class PaymentController extends Controller
         $payments = $query->orderBy($sort, $dir)->paginate($this->perPage(30))->withQueryString();
         $components = MembershipFeeComponent::orderBy('sort_order')->get();
 
-        return view('admin.payments.index', compact('payments', 'components'));
+        return view('admin.payments.index', compact('payments', 'components', 'amountMin', 'amountMax'));
     }
 
     public function components(): RedirectResponse|View
