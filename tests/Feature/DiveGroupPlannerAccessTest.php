@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\DiveGroup;
 use App\Models\Event;
+use App\Models\EventRegistration;
 use App\Models\MemberDetail;
 use App\Models\MemberStatus;
 use App\Models\Role;
@@ -80,6 +82,28 @@ class DiveGroupPlannerAccessTest extends TestCase
         $response->assertOk();
         $response->assertSee('<span aria-hidden="true">★</span>', false);
         $response->assertDontSee("@icon('★')", false);
+    }
+
+    /**
+     * Regression test: the "quick add" form's unassigned-member options were
+     * built inside a `->map(function ($reg) { ... })` closure that used
+     * `$discipline` without `use ($discipline)` — PHP closures don't inherit
+     * the enclosing scope, so this 500'd with "Undefined variable
+     * $discipline" as soon as an event had an unassigned confirmed
+     * registration (no existing test exercised that branch).
+     */
+    public function test_the_planner_renders_with_an_unassigned_registration_waiting_for_a_group(): void
+    {
+        $event = $this->event();
+        $diver = $this->user('member');
+        EventRegistration::create(['event_id' => $event->id, 'user_id' => $diver->id, 'status' => 'confirmed']);
+        // The "quick add" form (where this bug lived) only renders per
+        // existing dive group, so there must be at least one.
+        DiveGroup::create(['event_id' => $event->id, 'name' => 'Group 1', 'created_by' => $diver->id]);
+
+        $this->actingAs($this->user('bureau_master'))
+            ->get("/events/{$event->id}/dive-groups")
+            ->assertOk();
     }
 
     /**

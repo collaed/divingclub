@@ -253,7 +253,7 @@
                         <form method="POST" action="{{ route('dive-groups.add-member', $group) }}" class="d-flex gap-1">
                             @csrf
                             @php
-                                $unassignedOptions = $unassigned->map(function ($reg) {
+                                $unassignedOptions = $unassigned->map(function ($reg) use ($discipline) {
                                     $uc2 = $reg->user->bestCertification($discipline);
 
                                     return (object) [
