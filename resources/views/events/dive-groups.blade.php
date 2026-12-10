@@ -294,7 +294,11 @@
     // Drag & drop between columns — use event delegation on the board
     // so dynamically added cards also work
     const board = document.getElementById('mainBoard');
-    initTooltips(board);
+    if (typeof bootstrap === 'undefined') {
+        window.addEventListener('load', () => initTooltips(board), {once: true});
+    } else {
+        initTooltips(board);
+    }
 
     board.addEventListener('dragstart', e => {
         const card = e.target.closest('.dg-card[draggable="true"]');
@@ -500,8 +504,19 @@
 
     // (Re)initialize Bootstrap tooltips for any not yet wired — needed after
     // dynamically rendering cards, since Tooltip must be instantiated per
-    // element rather than delegated.
+    // element rather than delegated. Guarded: the app bundle that defines
+    // `bootstrap` is a deferred ES module, which only runs once the whole
+    // document has been parsed — strictly *after* this inline script's own
+    // top-level code, including the very first call below. Without this
+    // guard that first call threw "bootstrap is not defined", which aborted
+    // the rest of this script (drag-and-drop wiring, touch support, and the
+    // auto-propose state all live further down in the same <script> block)
+    // — not just skipping tooltips, but silently breaking the whole board.
     function initTooltips(root) {
+        if (typeof bootstrap === 'undefined') {
+            return;
+        }
+
         (root || document).querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => bootstrap.Tooltip.getOrCreateInstance(el));
     }
 
