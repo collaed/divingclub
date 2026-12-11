@@ -5,6 +5,50 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-11 — prod at 9f4b776d
+
+### New
+- Renewals page split into three status tabs, including a "payment received,
+  unconfirmed" tab for bank matches still awaiting bureau confirmation — the
+  old green "Received" button and "paid another way" option no longer appear
+  once a bank match is already pending confirmation.
+- Bureau can flag special-care restrictions on a validated medical cert
+  (depth limit, dives/day limit, no-apnea, nitrox-only); the dive group
+  planner now caps a proposed group's depth to the strictest limit present.
+- `cep+medical` emails auto-file their attached medical certificate scans.
+- Equipment-return reminder emails are coalesced into one per member instead
+  of one per item.
+- Annual report now includes active-member counts, a monthly event
+  breakdown, and per-event attendance.
+- Fiche de sécurité can be downloaded as an editable Excel template.
+- Ledger and Payments & Fees lists can be filtered by amount.
+
+### Fixed
+- Dive group planner board: drag-and-drop and the auto-propose feature were
+  silently broken on every page load (a script error aborted before either
+  ever ran); auto-propose also used to hang forever instead of showing an
+  error, and adding a member via quick-add could 500.
+- Bank statement communication text no longer breaks words mid-line.
+- Bank-transaction status matching and double-paid-dues guard fixed; one
+  statement upload now feeds both reconciliation and the Ledger.
+- Trial-requests and payment-checklist tables now sort date columns
+  chronologically instead of alphabetically.
+- Equipment table was overflowing off-screen on mobile.
+- Medical-cert email intake was checking federation rules against the wrong
+  date.
+- Legacy library folders saved without a leading slash were unreachable.
+- Article auto-translation is now queued instead of blocking the request.
+- Re-uploading a compte-rendu no longer duplicates its kanban card.
+
+### Security
+- Closed several privilege-escalation gaps across roles/impersonation,
+  backups/payments/settings, and trip settlement (self-dealing, IDOR, and
+  audit-trail gaps).
+- Removed dead EU Login code and hardened zip upload against path
+  traversal/zip bombs.
+- Removed live credentials and member PII that had been committed to
+  tracked files, including a dead import script.
+
 ## 2026-12-03 — prod at 122e8ff
 
 ### New
