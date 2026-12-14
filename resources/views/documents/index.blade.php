@@ -63,14 +63,15 @@
             <div class="card dc-card mb-3">
                 <div class="card-header py-2">{{ __('Folders') }}</div>
                 <div style="max-height:500px;overflow-y:auto">
-                    <a href="{{ route('documents.index', ['folder' => '/']) }}" class="list-group-item list-group-item-action py-1 border-0 {{ $folder === '/' ? 'active' : '' }}" style="font-size:13px">
-                        📁 {{ __('Root') }}
+                    <a href="{{ route('documents.index', ['folder' => '/']) }}" class="list-group-item list-group-item-action doc-tree-link py-1 border-0 d-flex align-items-center {{ $folder === '/' ? 'active' : '' }}">
+                        <span class="doc-tree-spacer"></span>
+                        <span class="doc-tree-icon">📁</span> {{ __('Root') }}
                         @foreach($folderTiers['/'] ?? [] as $tier)
                             @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
                             {{-- Bare icon, not @icon(): this badge has no text fallback, so
                                  gating it behind the decorative-icon preference would leave an
                                  empty colored pill for anyone with icons turned off. --}}
-                            <span class="badge bg-{{ $meta['color'] }}" style="font-size:12px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
+                            <span class="badge doc-vis-pill bg-{{ $meta['color'] }}-subtle text-{{ $meta['color'] }}-emphasis border border-{{ $meta['color'] }}-subtle ms-1" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
                         @endforeach
                     </a>
                     @foreach($folders as $f)
@@ -88,24 +89,40 @@
                             // folder's own direct children when that folder was the active
                             // one being viewed (only ancestors *above* it counted as open).
                             $parentIsOpen = $parentPath === $folder || str_starts_with($folder . '/', $parentPath . '/');
+                            $hasChildren = $folders->contains(fn ($x) => $x !== $f && str_starts_with($x.'/', rtrim($f, '/').'/'));
                         @endphp
                         <a href="{{ route('documents.index', ['folder' => $f]) }}"
-                           class="list-group-item list-group-item-action py-1 border-0 tree-item {{ $isActive ? 'active' : '' }}"
+                           class="list-group-item list-group-item-action doc-tree-link py-1 border-0 d-flex align-items-center tree-item {{ $isActive ? 'active' : '' }}"
                            data-depth="{{ $depth }}"
                            data-parent="{{ $parentPath }}"
                            data-path="{{ $f }}"
-                           style="padding-left:{{ 8 + $depth * 16 }}px;font-size:13px;{{ $depth > 0 && !$parentIsOpen ? 'display:none' : '' }}">
-                            <span class="tree-arrow" style="display:inline-block;width:14px;font-size:10px;cursor:pointer">{{ $isOpen ? '▼' : '▶' }}</span>
-                            {{ $isActive ? '📂' : '📁' }} {{ basename($f) }}
+                           {{-- !important: this row's own d-flex class is display:flex !important
+                                (every Bootstrap display utility is !important), which would
+                                otherwise beat a plain inline display:none outright. --}}
+                           style="padding-left:{{ 8 + $depth * 16 }}px;{{ $depth > 0 && !$parentIsOpen ? 'display:none!important' : '' }}">
+                            @if($hasChildren)
+                                <span class="tree-arrow doc-tree-arrow">{{ $isOpen ? '▼' : '▶' }}</span>
+                            @else
+                                <span class="doc-tree-spacer"></span>
+                            @endif
+                            <span class="doc-tree-icon">{{ $isActive ? '📂' : '📁' }}</span> {{ basename($f) }}
                             @foreach($folderTiers[$f] ?? [] as $tier)
                                 @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
-                                <span class="badge bg-{{ $meta['color'] }}" style="font-size:12px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
+                                <span class="badge doc-vis-pill bg-{{ $meta['color'] }}-subtle text-{{ $meta['color'] }}-emphasis border border-{{ $meta['color'] }}-subtle ms-1" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
                             @endforeach
                         </a>
                         @endif
                     @endforeach
                 </div>
                 <script>
+                // A tree-item's own d-flex class is display:flex !important
+                // (every Bootstrap display utility is !important), so a plain
+                // style.display = 'none' from JS loses to it exactly like the
+                // server-rendered inline style would — must set with priority.
+                function setDocTreeItemHidden(el, hidden) {
+                    if (hidden) { el.style.setProperty('display', 'none', 'important'); }
+                    else { el.style.removeProperty('display'); }
+                }
                 document.querySelectorAll('.tree-arrow').forEach(function(arrow) {
                     arrow.addEventListener('click', function(e) {
                         e.preventDefault(); e.stopPropagation();
@@ -115,11 +132,11 @@
                         this.textContent = expanded ? '▶' : '▼';
                         document.querySelectorAll('.tree-item').forEach(function(el) {
                             if (el.dataset.parent === path) {
-                                el.style.display = expanded ? 'none' : '';
+                                setDocTreeItemHidden(el, expanded);
                                 if (expanded) {
                                     var sub = el.querySelector('.tree-arrow');
                                     if (sub) { sub.textContent = '▶'; }
-                                    document.querySelectorAll('.tree-item[data-parent="'+el.dataset.path+'"]').forEach(function(s){ s.style.display='none'; });
+                                    document.querySelectorAll('.tree-item[data-parent="'+el.dataset.path+'"]').forEach(function(s){ setDocTreeItemHidden(s, true); });
                                 }
                             }
                         });
@@ -154,22 +171,35 @@
             @else
             <div class="card dc-card">
             @endif
-                <div class="card-header py-2 d-flex justify-content-between">
-                    <span>
-                        {{-- Breadcrumb navigation --}}
-                        <a href="{{ route('documents.index', ['folder' => '/']) }}" class="text-decoration-none">@icon('📂') {{ __('Root') }}</a>
-                        @if($folder !== '/')
-                            @php
-                                $parts = array_filter(explode('/', $folder));
-                                $path = '';
-                            @endphp
-                            @foreach($parts as $part)
-                                @php $path .= '/' . $part; @endphp
-                                / <a href="{{ route('documents.index', ['folder' => $path]) }}" class="text-decoration-none">{{ $part }}</a>
-                            @endforeach
-                        @endif
-                    </span>
-                    <span class="badge bg-secondary">{{ $subfolders->count() }} {{ __('folders') }}, {{ $files->count() }} {{ __('files') }}</span>
+                <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                    <nav aria-label="{{ __('Folder path') }}">
+                        <ol class="breadcrumb mb-0 doc-breadcrumb">
+                            <li class="breadcrumb-item {{ $folder === '/' ? 'active' : '' }}">
+                                @if($folder === '/')
+                                    <span>@icon('📂') {{ __('Root') }}</span>
+                                @else
+                                    <a href="{{ route('documents.index', ['folder' => '/']) }}" class="text-decoration-none">@icon('📂') {{ __('Root') }}</a>
+                                @endif
+                            </li>
+                            @if($folder !== '/')
+                                @php
+                                    $parts = array_filter(explode('/', $folder));
+                                    $path = '';
+                                @endphp
+                                @foreach($parts as $part)
+                                    @php $path .= '/' . $part; @endphp
+                                    <li class="breadcrumb-item {{ $path === $folder ? 'active' : '' }}">
+                                        @if($path === $folder)
+                                            <span>{{ $part }}</span>
+                                        @else
+                                            <a href="{{ route('documents.index', ['folder' => $path]) }}" class="text-decoration-none">{{ $part }}</a>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            @endif
+                        </ol>
+                    </nav>
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">{{ $subfolders->count() }} {{ __('folders') }}, {{ $files->count() }} {{ __('files') }}</span>
                 </div>
 
                 <div class="table-responsive">
@@ -198,14 +228,13 @@
                         @foreach($subfolders as $sf)
                             <tr style="cursor:pointer" onclick="window.location='{{ route('documents.index', ['folder' => $sf]) }}'">
                                 <td>📁</td>
-                                <td>
+                                <td colspan="5">
                                     <a href="{{ route('documents.index', ['folder' => $sf]) }}" class="text-decoration-none fw-bold">{{ basename($sf) }}</a>
                                     @foreach($folderTiers[$sf] ?? [] as $tier)
                                         @php $meta = \App\Models\LibraryFile::visibilityMeta()[$tier]; @endphp
-                                        <span class="badge bg-{{ $meta['color'] }}" style="font-size:12px" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
+                                        <span class="badge doc-vis-pill bg-{{ $meta['color'] }}-subtle text-{{ $meta['color'] }}-emphasis border border-{{ $meta['color'] }}-subtle" title="{{ __('Contains :tier-visible files', ['tier' => $meta['label']]) }}">{{ $meta['icon'] }}</span>
                                     @endforeach
                                 </td>
-                                <td></td><td></td><td></td><td></td>
                             </tr>
                         @endforeach
 
@@ -217,7 +246,7 @@
                                             <img src="{{ route('documents.thumb', $f) }}" alt="{{ $f->original_name }}" style="max-width:36px;max-height:36px;border-radius:3px" loading="lazy">
                                         @else
                                             @php $ext = pathinfo($f->original_name, PATHINFO_EXTENSION); @endphp
-                                            @if(in_array($ext, ['pdf'])) @icon('📄')                                             @elseif(in_array($ext, ['doc','docx'])) @icon('📝')                                             @elseif(in_array($ext, ['xls','xlsx'])) @icon('📊')                                             @elseif(in_array($ext, ['ppt','pptx'])) @icon('📊')                                             @elseif(in_array($ext, ['zip','rar','7z'])) @icon('📦')                                             @else @icon('📎')                                             @endif
+                                            @if(in_array($ext, ['pdf'])) @icon('📄')                                             @elseif(in_array($ext, ['doc','docx'])) @icon('📝')                                             @elseif(in_array($ext, ['xls','xlsx'])) @icon('📊')                                             @elseif(in_array($ext, ['ppt','pptx'])) @icon('📽️')                                             @elseif(in_array($ext, ['zip','rar','7z'])) @icon('📦')                                             @else @icon('📎')                                             @endif
                                         @endif
                                     </td>
                                     <td>
@@ -240,7 +269,7 @@
                                         @else
                                             @php $meta = \App\Models\LibraryFile::visibilityMeta()[$f->visibility] ?? null; @endphp
                                             @if($meta)
-                                                <span class="badge bg-{{ $meta['color'] }}">@icon($meta['icon']) {{ $meta['label'] }}</span>
+                                                <span class="badge bg-{{ $meta['color'] }}-subtle text-{{ $meta['color'] }}-emphasis border border-{{ $meta['color'] }}-subtle">@icon($meta['icon']) {{ $meta['label'] }}</span>
                                             @endif
                                         @endif
                                     </td>
@@ -261,7 +290,7 @@
                             @endforeach
 
                         @if($subfolders->isEmpty() && $files->isEmpty())
-                            <tr><td colspan="6" class="text-muted text-center py-3">{{ __('Empty folder.') }}</td></tr>
+                            <tr><td colspan="6" class="text-muted text-center py-4">📭 {{ __('Empty folder.') }}</td></tr>
                         @endif
                         </tbody>
                     </table>
@@ -269,9 +298,9 @@
             </div>
 
             {{-- Visibility legend --}}
-            <div class="small text-muted mt-2">
+            <div class="d-flex flex-wrap gap-2 mt-2">
                 @foreach(\App\Models\LibraryFile::visibilityMeta() as $meta)
-                    @icon($meta['icon']) {{ $meta['description'] }} @if(!$loop->last) · @endif
+                    <span class="badge doc-vis-pill bg-{{ $meta['color'] }}-subtle text-{{ $meta['color'] }}-emphasis border border-{{ $meta['color'] }}-subtle">@icon($meta['icon']) {{ $meta['description'] }}</span>
                 @endforeach
             </div>
         </div>
@@ -338,4 +367,25 @@
         </div>
     </div>
     @endif
+
+    @push('styles')
+    <style>
+        .doc-tree-link { font-size: 13px; border-left: 3px solid transparent; }
+        .doc-tree-arrow, .doc-tree-spacer {
+            display: inline-flex; flex: 0 0 20px; width: 20px;
+            align-items: center; justify-content: center;
+        }
+        .doc-tree-arrow { font-size: 14px; color: var(--bs-secondary-color); cursor: pointer; }
+        .doc-tree-icon { margin-right: 2px; }
+        .doc-tree-link.active {
+            background: var(--bs-primary-bg-subtle) !important;
+            color: var(--bs-primary-text-emphasis) !important;
+            border-left-color: var(--bs-primary) !important;
+            font-weight: 600;
+        }
+        .doc-tree-link.active .doc-tree-arrow { color: var(--bs-primary-text-emphasis); }
+        .doc-vis-pill { font-size: 11px; padding: .2em .45em; }
+        .doc-breadcrumb { --bs-breadcrumb-divider-color: var(--bs-secondary-color); }
+    </style>
+    @endpush
 </x-layout>
