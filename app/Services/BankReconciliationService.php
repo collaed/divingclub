@@ -1055,6 +1055,27 @@ class BankReconciliationService
     }
 
     /**
+     * BankTransaction ids whose matching Ledger line carries $tagSlug, for
+     * the reconciliation screen's tag filter. Pass null for "untagged" —
+     * no Ledger sibling found, or found but not yet classified.
+     *
+     * @return Collection<int, int>
+     */
+    public function bankTransactionIdsForTag(?string $tagSlug): Collection
+    {
+        $transactions = BankTransaction::select('id', 'transaction_date', 'amount', 'counterparty')->get();
+        $tags = $this->linkedLedgerTags($transactions);
+
+        return $transactions->filter(function (BankTransaction $tx) use ($tags, $tagSlug): bool {
+            $txTags = $tags->get($tx->id) ?? collect();
+
+            return $tagSlug === null
+                ? $txTags->isEmpty()
+                : $txTags->contains(fn (LedgerTag $t): bool => $t->slug === $tagSlug);
+        })->pluck('id');
+    }
+
+    /**
      * Whether the Ledger already settled what this line is for, and it
      * isn't a membership due — e.g. tagged "extras" (a dinner/drinks
      * top-up) or "trip_balance" rather than "cotisation". An untagged line

@@ -52,6 +52,24 @@
         </div>
     </div>
 
+    <form method="GET" action="{{ route('admin.payments.reconciliation') }}" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <label for="tagFilter" class="form-label mb-0 small">{{ __('Filter by Ledger tag') }}</label>
+        <select name="tag" id="tagFilter" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+            <option value="">{{ __('All transactions') }}</option>
+            @foreach($ledgerTagOptions as $tag)
+                <option value="{{ $tag->slug }}" @selected($tagFilter === $tag->slug)>{{ $tag->label }}</option>
+            @endforeach
+            <option value="__untagged" @selected($tagFilter === '__untagged')>{{ __('Untagged') }}</option>
+        </select>
+        <div class="form-check">
+            <input type="checkbox" name="exclude" value="1" id="excludeTag" class="form-check-input" @checked(request()->boolean('exclude')) onchange="this.form.submit()">
+            <label for="excludeTag" class="form-check-label small">{{ __('Exclude selected (show everything else)') }}</label>
+        </div>
+        @if($tagFilter !== null)
+            <a href="{{ route('admin.payments.reconciliation') }}" class="btn btn-sm btn-outline-secondary">{{ __('Clear filter') }}</a>
+        @endif
+    </form>
+
     <div class="table-responsive">
         <table class="table table-sm table-hover">
             <thead><tr><th>{{ __('Date') }}</th><th>{{ __('Amount') }}</th><th>{{ __('Communication') }}</th><th>{{ __('Match') }}</th><th>{{ __('Score') }}</th><th>{{ __('Status') }}</th><th></th></tr></thead>

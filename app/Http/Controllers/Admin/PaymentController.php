@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreFeeComponentRequest;
 use App\Http\Requests\UpdateFeeComponentRequest;
 use App\Models\BankTransaction;
+use App\Models\LedgerTag;
 use App\Models\MembershipFeeComponent;
 use App\Models\MemberStatus;
 use App\Models\PaymentExpected;
@@ -163,9 +164,18 @@ class PaymentController extends Controller
     }
 
     // Bank reconciliation
-    public function reconciliation(): RedirectResponse|View
+    public function reconciliation(Request $request): RedirectResponse|View
     {
-        $transactions = BankTransaction::with('matchedPayment.user.detail')->orderByDesc('transaction_date')->paginate(50);
+        $svc = app(BankReconciliationService::class);
+        $tagFilter = $request->filled('tag') ? $request->string('tag')->toString() : null;
+
+        $query = BankTransaction::with('matchedPayment.user.detail')->orderByDesc('transaction_date');
+        if ($tagFilter !== null) {
+            $ids = $svc->bankTransactionIdsForTag($tagFilter === '__untagged' ? null : $tagFilter);
+            $query = $request->boolean('exclude') ? $query->whereNotIn('id', $ids) : $query->whereIn('id', $ids);
+        }
+
+        $transactions = $query->paginate(50)->withQueryString();
         $summary = [
             'unmatched' => BankTransaction::where('status', 'unmatched')->count(),
             'suggested' => BankTransaction::where('status', 'suggested')->count(),
@@ -176,9 +186,10 @@ class PaymentController extends Controller
         // classified this same line from the same statement upload — surfaced
         // here so a line already tagged e.g. "extras" or "trip_balance" isn't
         // mistaken for an unresolved membership payment.
-        $ledgerTags = app(BankReconciliationService::class)->linkedLedgerTags(collect($transactions->items()));
+        $ledgerTags = $svc->linkedLedgerTags(collect($transactions->items()));
+        $ledgerTagOptions = LedgerTag::where('kind', LedgerTag::KIND_FIXED)->orderBy('sort_order')->get();
 
-        return view('admin.payments.reconciliation', compact('transactions', 'summary', 'ledgerTags'));
+        return view('admin.payments.reconciliation', compact('transactions', 'summary', 'ledgerTags', 'ledgerTagOptions', 'tagFilter'));
     }
 
     public function importStatement(Request $request): RedirectResponse
