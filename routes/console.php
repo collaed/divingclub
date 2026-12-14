@@ -31,6 +31,7 @@ Schedule::job(new AutoOpenCloseVotes)->everyMinute()->after(fn () => ScheduleHea
 Schedule::job(new PollInboundMail)->everyMinute()->after(fn () => ScheduleHeartbeat::beat('inbound-mail'));
 Schedule::job(new PurgeAuditLogs)->monthlyOn(1, '04:00')->after(fn () => ScheduleHeartbeat::beat('audit-cleanup'));
 Schedule::job(new CleanupClassifieds)->monthlyOn(1, '05:00')->after(fn () => ScheduleHeartbeat::beat('classifieds-cleanup'));
+Schedule::command('library:archive-old-years')->yearlyOn(1, 2, '04:00')->after(fn () => ScheduleHeartbeat::beat('library-archive-old-years'));
 Schedule::job(new SendEquipmentReminders)->dailyAt('09:00')->after(fn () => ScheduleHeartbeat::beat('equipment-reminders'));
 
 // The old Joomla site moved to np.clubcep.eu and both sync directions are
