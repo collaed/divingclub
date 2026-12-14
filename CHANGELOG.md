@@ -5,6 +5,21 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-14 — prod at ef046132
+
+### New
+- Document browser: softer color-coded access badges, cleaner breadcrumbs,
+  and folders only show an expand arrow when they actually have subfolders.
+- Year-ordered document folders (meeting minutes, financial records, etc.)
+  now automatically move years older than 5 years into an "Archives"
+  subfolder each January, keeping the main folder list short.
+- Bank reconciliation page can be filtered to one Ledger category (e.g.
+  cotisations only, or everything except extras/meals-drinks).
+
+### Fixed
+- Document browser: collapsing a folder no longer left its grandchildren
+  visible underneath it.
+
 ## 2026-12-11 — prod at 9f4b776d
 
 ### New
