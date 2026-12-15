@@ -46,6 +46,20 @@ class GuardianControllerTest extends TestCase
         $response->assertSee(route('admin.guardians.unlink', $link->id), false);
     }
 
+    public function test_index_offers_every_member_as_a_guardian_candidate_regardless_of_email(): void
+    {
+        $minor = $this->createMemberUser();
+        $minor->detail->update(['date_of_birth' => now()->subYears(10)]);
+        $farAwayByEmail = $this->createMemberUser();
+        $farAwayByEmail->update(['primary_email' => 'zzz-last-alphabetically@test.com']);
+        $farAwayByEmail->detail->update(['first_name' => 'Alexandru', 'last_name' => 'Chirita']);
+
+        $response = $this->actingAs($this->createBureauUser())->get(route('admin.guardians.index'));
+
+        $response->assertOk();
+        $response->assertSee('Alexandru Chirita');
+    }
+
     public function test_unlink_removes_the_guardian_link(): void
     {
         $minor = $this->minorWithGuardian();

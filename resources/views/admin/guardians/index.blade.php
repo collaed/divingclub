@@ -47,14 +47,8 @@
                                     @csrf
                                     <input type="hidden" name="minor_user_id" value="{{ $minor->id }}">
                                     <div class="col-md-5">
-                                        <select name="guardian_user_id" class="form-select form-select-sm" required>
-                                            <option value="">{{ __('Select member...') }}</option>
-                                            @foreach(\App\Models\User::whereHas('detail')->orderBy('primary_email')->get() as $u)
-                                                @if($u->id !== $minor->id)
-                                                    <option value="{{ $u->id }}">{{ $u->name }}</option>
-                                                @endif
-                                            @endforeach
-                                        </select>
+                                        <x-member-select name="guardian_user_id" id="guardian_user_id_{{ $minor->id }}"
+                                            :members="$allMembers->where('id', '!=', $minor->id)" required class="form-control-sm" />
                                     </div>
                                     <div class="col-md-4">
                                         <select name="relationship" class="form-select form-select-sm">

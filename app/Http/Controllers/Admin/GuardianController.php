@@ -24,7 +24,11 @@ class GuardianController extends Controller
             ->with(['detail', 'guardians', 'parentalConsents.grantedBy'])
             ->get();
 
-        return view('admin.guardians.index', compact('minors'));
+        $allMembers = User::with('detail')->whereHas('detail')->get()
+            ->sortBy(fn (User $u): string => mb_strtolower(($u->detail?->last_name ?? '').' '.($u->detail?->first_name ?? '')))
+            ->values();
+
+        return view('admin.guardians.index', compact('minors', 'allMembers'));
     }
 
     public function linkGuardian(Request $request): BinaryFileResponse|RedirectResponse
