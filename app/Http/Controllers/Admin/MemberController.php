@@ -139,15 +139,17 @@ class MemberController extends Controller
     public function store(StoreMemberByBureauRequest $request): RedirectResponse
     {
         $v = $request->validated();
+        $noPersonalEmail = (bool) ($v['no_personal_email'] ?? false);
+        $email = $noPersonalEmail ? 'dependant-'.Str::random(20).'@no-email.internal' : $v['email'];
 
-        $user = DB::transaction(function () use ($v): User {
+        $user = DB::transaction(function () use ($v, $email, $noPersonalEmail): User {
             $roleTable = Schema::hasTable('legacy_roles') ? 'legacy_roles' : 'roles';
             $memberRoleId = DB::table($roleTable)->where('slug', 'member')->value('id')
                 ?? DB::table($roleTable)->where('name', 'member')->value('id')
                 ?? 2;
 
             $user = User::create([
-                'primary_email' => $v['email'],
+                'primary_email' => $email,
                 'password' => Str::random(40),
                 'role_id' => $memberRoleId,
                 'status_id' => $v['status_id'] ?? MemberStatus::where('slug', 'actif')->value('id'),
@@ -157,9 +159,9 @@ class MemberController extends Controller
 
             UserEmail::create([
                 'user_id' => $user->id,
-                'email' => $v['email'],
+                'email' => $email,
                 'is_primary' => true,
-                'is_verified' => true,
+                'is_verified' => ! $noPersonalEmail,
             ]);
 
             MemberDetail::create([
@@ -170,10 +172,16 @@ class MemberController extends Controller
                 'phone_mobile' => $v['phone_mobile'] ?? null,
                 'nationality' => $v['nationality'] ?? null,
                 'adhesion_year' => now()->year,
+                'no_personal_email' => $noPersonalEmail,
             ]);
 
             return $user;
         });
+
+        if ($noPersonalEmail) {
+            return redirect()->route('admin.profile.show', $user)
+                ->with('success', __('Dependant profile created — link a guardian for them on the Guardians & Minors page, since they have no email of their own to set a password with.'));
+        }
 
         Password::sendResetLink(['email' => $user->primary_email]);
 

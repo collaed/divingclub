@@ -105,6 +105,52 @@ class AdminMemberControllerTest extends TestCase
         $this->assertSame('actif', $user->status?->slug);
     }
 
+    public function test_bureau_can_create_a_dependant_profile_with_no_personal_email(): void
+    {
+        MemberStatus::firstOrCreate(['slug' => 'actif'], ['name' => 'Actif']);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.members.store'), [
+                'first_name' => 'Camille',
+                'last_name' => 'Chirita',
+                'no_personal_email' => '1',
+                'date_of_birth' => now()->subYears(8)->format('Y-m-d'),
+            ])
+            ->assertRedirect();
+
+        $user = User::whereHas('detail', fn ($q) => $q->where('first_name', 'Camille')->where('last_name', 'Chirita'))->firstOrFail();
+        $this->assertTrue($user->detail->no_personal_email);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertStringEndsWith('@no-email.internal', $user->primary_email);
+    }
+
+    public function test_a_dependant_profile_must_be_a_minor(): void
+    {
+        MemberStatus::firstOrCreate(['slug' => 'actif'], ['name' => 'Actif']);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.members.store'), [
+                'first_name' => 'Jean',
+                'last_name' => 'Dupont',
+                'no_personal_email' => '1',
+                'date_of_birth' => now()->subYears(30)->format('Y-m-d'),
+            ])
+            ->assertSessionHasErrors('date_of_birth');
+
+        $this->assertFalse(User::whereHas('detail', fn ($q) => $q->where('last_name', 'Dupont'))->exists());
+    }
+
+    public function test_a_dependant_profile_without_a_date_of_birth_is_refused(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('admin.members.store'), [
+                'first_name' => 'Camille',
+                'last_name' => 'Chirita',
+                'no_personal_email' => '1',
+            ])
+            ->assertSessionHasErrors('date_of_birth');
+    }
+
     public function test_active_only_filter_uses_isactive_not_the_literal_actif_status(): void
     {
         $paidUp = $this->createMemberUser();

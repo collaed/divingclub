@@ -68,6 +68,21 @@ class EmailSendTest extends TestCase
         $this->assertTrue($emails->contains($memberB->primary_email));
     }
 
+    public function test_group_count_excludes_dependants_with_no_personal_email(): void
+    {
+        $bureau = $this->createUser('bureau_master');
+        $memberA = $this->createUser('member');
+        $dependant = $this->createUser('member');
+        $dependant->detail->update(['no_personal_email' => true]);
+
+        $response = $this->actingAs($bureau)->get('/admin/email/group-count?group=all');
+
+        $response->assertOk()->assertJson(['count' => 2]); // bureau + memberA, dependant excluded
+        $emails = collect($response->json('recipients'))->pluck('email');
+        $this->assertFalse($emails->contains($dependant->primary_email));
+        $this->assertTrue($emails->contains($memberA->primary_email));
+    }
+
     public function test_email_log_excludes_entries_older_than_30_days(): void
     {
         $bureau = $this->createUser('bureau_master');

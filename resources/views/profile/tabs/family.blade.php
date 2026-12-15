@@ -28,7 +28,7 @@
         <tbody>
         @foreach($familyMembers as $member)
             <tr>
-                <td>{{ $member->name }}</td>
+                <td><a href="{{ route('members.profile', $member) }}">{{ $member->name }}</a></td>
                 @if($isSelf)
                     <td class="text-end">
                         <form method="POST" action="{{ route('family.leave') }}" onsubmit="return confirm('{{ __('Remove yourself from this family?') }}')" class="d-inline">

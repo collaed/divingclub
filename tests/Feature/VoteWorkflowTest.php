@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\EmailLog;
+use App\Models\GuardianLink;
 use App\Models\MemberDetail;
 use App\Models\MemberStatus;
 use App\Models\Role;
@@ -197,5 +198,39 @@ class VoteWorkflowTest extends TestCase
 
         $log = EmailLog::where('template_slug', 'vote-token-'.$vote->id)->firstOrFail();
         $this->assertSame('staging_captured', $log->status);
+    }
+
+    public function test_a_dependants_voting_link_is_emailed_to_their_guardian_instead(): void
+    {
+        $admin = $this->admin();
+        $guardian = $this->member();
+        $dependant = $this->member();
+        $dependant->detail->update(['no_personal_email' => true]);
+        GuardianLink::create(['guardian_user_id' => $guardian->id, 'minor_user_id' => $dependant->id, 'relationship' => 'parent']);
+
+        $vote = Vote::create(['title' => 'Token Test', 'mode' => 'simple', 'status' => 'open', 'allow_change' => true, 'allow_multiple' => false, 'created_by' => $admin->id]);
+        VoteOption::create(['vote_id' => $vote->id, 'label' => 'Yes']);
+        VoteToken::create(['vote_id' => $vote->id, 'user_id' => $dependant->id, 'token' => 'tok-'.$dependant->id]);
+
+        $this->actingAs($admin)->post("/admin/votes/{$vote->id}/send-tokens");
+
+        $log = EmailLog::where('template_slug', 'vote-token-'.$vote->id)->where('user_id', $dependant->id)->firstOrFail();
+        $this->assertSame($guardian->primary_email, $log->to_email);
+        $this->assertStringContainsString($dependant->name, $log->body);
+    }
+
+    public function test_a_dependant_with_no_guardian_linked_yet_gets_no_email_at_all(): void
+    {
+        $admin = $this->admin();
+        $dependant = $this->member();
+        $dependant->detail->update(['no_personal_email' => true]);
+
+        $vote = Vote::create(['title' => 'Token Test', 'mode' => 'simple', 'status' => 'open', 'allow_change' => true, 'allow_multiple' => false, 'created_by' => $admin->id]);
+        VoteOption::create(['vote_id' => $vote->id, 'label' => 'Yes']);
+        VoteToken::create(['vote_id' => $vote->id, 'user_id' => $dependant->id, 'token' => 'tok-'.$dependant->id]);
+
+        $this->actingAs($admin)->post("/admin/votes/{$vote->id}/send-tokens");
+
+        $this->assertFalse(EmailLog::where('template_slug', 'vote-token-'.$vote->id)->where('user_id', $dependant->id)->exists());
     }
 }

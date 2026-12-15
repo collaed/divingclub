@@ -1,5 +1,9 @@
 <p>{{ __('Hello') }} {{ $user->detail?->first_name ?? $user->username }},</p>
 
+@if($onBehalfOf ?? null)
+<p>{{ __('This is the voting link for :name, who you manage.', ['name' => $onBehalfOf->name]) }}</p>
+@endif
+
 <p>{{ __('You are invited to vote on:') }} <strong>{{ $vote->title }}</strong></p>
 
 @if($vote->description)

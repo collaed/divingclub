@@ -114,12 +114,17 @@ class VoteGroupController extends Controller
 
     public function sendTokens(VoteGroup $voteGroup): RedirectResponse
     {
-        $tokens = $voteGroup->tokens()->with('user')->get();
+        $tokens = $voteGroup->tokens()->with('user.detail', 'user.guardians.detail')->get();
         $sent = 0;
 
         foreach ($tokens as $voteToken) {
             $user = $voteToken->user;
-            if (! $user || ! $user->primary_email) {
+            if (! $user) {
+                continue;
+            }
+
+            ['recipient' => $recipient, 'onBehalfOf' => $onBehalfOf] = $user->mailRecipient();
+            if (! $recipient || ! $recipient->primary_email) {
                 continue;
             }
 
@@ -129,11 +134,13 @@ class VoteGroupController extends Controller
 
             EmailLog::create([
                 'user_id' => $user->id,
-                'to_email' => $user->primary_email,
+                'to_email' => $recipient->primary_email,
                 'from_name' => config('mail.from.name'),
                 'from_email' => config('mail.from.address'),
-                'subject' => __('Your voting link: :title', ['title' => $voteGroup->title]),
-                'body' => view('emails.vote-token', ['vote' => $voteGroup, 'url' => $url, 'user' => $user])->render(),
+                'subject' => $onBehalfOf
+                    ? __('Voting link for :name: :title', ['name' => $onBehalfOf->name, 'title' => $voteGroup->title])
+                    : __('Your voting link: :title', ['title' => $voteGroup->title]),
+                'body' => view('emails.vote-token', ['vote' => $voteGroup, 'url' => $url, 'user' => $recipient, 'onBehalfOf' => $onBehalfOf])->render(),
                 'template_slug' => 'vote-group-'.$voteGroup->id,
                 'status' => $status,
                 'direction' => 'out',

@@ -232,7 +232,7 @@ class EmailController extends Controller
      */
     private function resolveGroup(string $group, ?int $eventId = null)
     {
-        return match ($group) {
+        $query = match ($group) {
             'all' => User::with('detail')->whereNotNull('email_verified_at'),
             'active' => User::with('detail')->active(),
             'instructors' => User::with('detail')->role('instructor'),
@@ -243,6 +243,10 @@ class EmailController extends Controller
             'event' => $eventId ? User::with('detail')->whereHas('eventRegistrations', fn ($q) => $q->where('event_id', $eventId)->where('status', 'confirmed')) : User::query()->whereIn('id', []),
             default => User::query()->whereIn('id', []),
         };
+
+        // A dependant profile's primary_email is a system placeholder, not a
+        // real address — never a mass-mail recipient regardless of group.
+        return $query->where(fn ($q) => $q->whereDoesntHave('detail', fn ($d) => $d->where('no_personal_email', true)));
     }
 
     public function approve(EmailLog $emailLog): RedirectResponse

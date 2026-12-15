@@ -448,6 +448,28 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     }
 
     /**
+     * Who should actually receive mail addressed to this member. Normally
+     * themselves — but a dependant profile's primary_email is a system
+     * placeholder (kept unique so DivingClubUserProvider's login lookup
+     * stays unambiguous, see its docblock), so mail meant for them is
+     * rerouted to their first linked guardian instead, paired with $this so
+     * the message can say who it's actually for. Null when no guardian is
+     * linked yet — nothing to send to.
+     *
+     * @return array{recipient: ?self, onBehalfOf: ?self}
+     */
+    public function mailRecipient(): array
+    {
+        if (! $this->detail?->no_personal_email) {
+            return ['recipient' => $this, 'onBehalfOf' => null];
+        }
+
+        $guardian = $this->guardians->first();
+
+        return $guardian ? ['recipient' => $guardian, 'onBehalfOf' => $this] : ['recipient' => null, 'onBehalfOf' => null];
+    }
+
+    /**
      * A season is labelled by the calendar year it ends in (e.g. "2027" for
      * Sept 2026–Aug 2027) and spans two calendar years, so during any given
      * calendar year Y a cotisation labelled Y (last season, still covering

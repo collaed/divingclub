@@ -22,8 +22,15 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">{{ __('Email') }}</label>
-                    <input type="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" required>
+                    <input type="email" name="email" id="memberEmail" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" required>
                     @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                </div>
+                <div class="col-12">
+                    <div class="form-check">
+                        <input type="checkbox" name="no_personal_email" value="1" class="form-check-input" id="noPersonalEmail" {{ old('no_personal_email') ? 'checked' : '' }}>
+                        <label class="form-check-label small" for="noPersonalEmail">{{ __('No personal email (e.g. a child brought to the pool) — manage them via a guardian link instead. Must be a minor.') }}</label>
+                    </div>
+                    @error('no_personal_email') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">{{ __('Status') }}</label>
@@ -36,7 +43,7 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">{{ __('Date of birth') }}</label>
-                    <input type="date" name="date_of_birth" class="form-control @error('date_of_birth') is-invalid @enderror" value="{{ old('date_of_birth') }}">
+                    <input type="date" name="date_of_birth" id="memberDob" class="form-control @error('date_of_birth') is-invalid @enderror" value="{{ old('date_of_birth') }}">
                     @error('date_of_birth') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
                 <div class="col-md-6">
@@ -54,4 +61,20 @@
             </form>
         </div>
     </div>
+
+    <script>
+    (function(){
+        var checkbox = document.getElementById('noPersonalEmail');
+        var email = document.getElementById('memberEmail');
+        var dob = document.getElementById('memberDob');
+        if (!checkbox || !email || !dob) return;
+        function sync(){
+            email.required = !checkbox.checked;
+            email.disabled = checkbox.checked;
+            dob.required = checkbox.checked;
+        }
+        checkbox.addEventListener('change', sync);
+        sync();
+    })();
+    </script>
 </x-admin-layout>
