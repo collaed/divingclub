@@ -193,7 +193,7 @@ class DocumentUploadTest extends TestCase
         ]);
         LibraryFile::create([
             'filename' => 'budget.pdf', 'original_name' => 'Budget.pdf', 'path' => 'library/budget.pdf',
-            'mime_type' => 'application/pdf', 'size' => 10, 'folder' => '/Compta',
+            'mime_type' => 'application/pdf', 'size' => 10, 'folder' => '/Compta/2025',
             'visibility' => 'members', 'uploaded_by' => $user->id,
         ]);
 
@@ -202,7 +202,7 @@ class DocumentUploadTest extends TestCase
             ->getContent();
 
         $this->assertMatchesRegularExpression('/data-path="\/Bureau".*?tree-arrow[^>]*>▼/s', $content, 'an ancestor of the active folder should render the open marker');
-        $this->assertMatchesRegularExpression('/data-path="\/Compta".*?tree-arrow[^>]*>▶/s', $content, 'a folder outside the active path should render the closed marker');
+        $this->assertMatchesRegularExpression('/data-path="\/Compta".*?tree-arrow[^>]*>▶/s', $content, 'a folder outside the active path with subfolders should render the closed marker');
     }
 
     private function createUser(): User
