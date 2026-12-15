@@ -5,6 +5,26 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-15 — prod at 394a1ff3
+
+### New
+- Bureau can create a member profile with no personal email (e.g. a child
+  brought to the pool) — link a guardian for them on the Minors & Consent
+  page afterwards. Voting-link emails for them go to that guardian's own
+  inbox instead, clearly marked who they're for. Their own profile's Family
+  tab also now links through to any minor they're a guardian for.
+- Splitting a bank transaction across several people no longer requires
+  every row to match an existing profile — a name with no match is
+  earmarked as an "unresolved split share" and can be credited in one
+  click from a new Unresolved Split Shares page once that person gets a
+  profile.
+
+### Changed
+- Voting-campaign token generation now checks that a member actually paid
+  cotisation for the season the campaign covers (or is honoraire), not
+  just that they're not a former member. A "Export Eligible Voters (PDF)"
+  button on a vote group saves the roster to the Documents library.
+
 ## 2026-12-14 — prod at ef046132
 
 ### New
