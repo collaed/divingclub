@@ -5,6 +5,20 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-15 — prod at 634bdf41
+
+### New
+- A guardian can now fill in their minor's address, date of birth and
+  emergency contact themselves (Private Info tab) — previously only
+  bureau or the member themself could, which left a dependant with no
+  login stuck unable to clear fields event registration requires.
+
+### Fixed
+- Add Member's Status field had no blank option, so an unreviewed
+  submission silently created the new member as "Ancien membre" (former)
+  — hidden from the default roster and all mail. It now defaults to
+  Active unless a different status is deliberately chosen.
+
 ## 2026-12-15 — prod at 7527e54c
 
 ### Fixed
