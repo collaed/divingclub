@@ -55,6 +55,26 @@ class MembershipRenewalService
     }
 
     /**
+     * Current members in good standing to vote in a campaign covering $year:
+     * not former, and either honoraire (exempt from paying) or have paid
+     * that season's cotisation. Stricter than User::isActive()'s 2-year
+     * grace window — voting eligibility is tied to the specific season a
+     * campaign covers, not just "currently active".
+     *
+     * @return Collection<int, User>
+     */
+    public function eligibleVoters(string $year): Collection
+    {
+        return User::with(['detail', 'status'])
+            ->whereNotNull('email_verified_at')
+            ->where(fn ($q) => $q->whereNull('status_id')->orWhereNotIn('status_id', MemberStatus::inactiveIds()->all()))
+            ->get()
+            ->filter(fn (User $u): bool => $u->status?->slug === MemberStatus::HONORAIRE_SLUG || $this->hasPaid($u, $year))
+            ->sortBy(fn (User $u): string => mb_strtolower(($u->detail?->last_name ?? '').' '.($u->detail?->first_name ?? '')))
+            ->values();
+    }
+
+    /**
      * Current members (not former, not honoraire) who have not paid the season.
      *
      * @return Collection<int, User>

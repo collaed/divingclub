@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\LibraryFile;
 use App\Models\MemberDetail;
+use App\Models\Season;
 use App\Models\User;
 use App\Models\Vote;
 use App\Models\VoteGroup;
@@ -12,6 +14,7 @@ use App\Models\VoteOption;
 use App\Models\VoteToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role as SpatieRole;
 use Tests\TestCase;
@@ -27,6 +30,7 @@ class VoteGroupTest extends TestCase
         DB::table($roleTable)->insertOrIgnore(['id' => 6, 'name' => 'bureau_master', 'slug' => 'bureau_master']);
         DB::table($roleTable)->insertOrIgnore(['id' => 2, 'name' => 'member', 'slug' => 'member']);
         DB::table('member_statuses')->insertOrIgnore(['id' => 1, 'name' => 'Active', 'slug' => 'active']);
+        DB::table('member_statuses')->insertOrIgnore(['id' => 4, 'name' => 'Honoraire', 'slug' => 'honoraire']);
         DB::table('member_statuses')->insertOrIgnore(['id' => 11, 'name' => 'Former', 'slug' => 'former']);
         SpatieRole::findOrCreate('bureau_master', 'web');
         SpatieRole::findOrCreate('member', 'web');
@@ -55,20 +59,55 @@ class VoteGroupTest extends TestCase
         $this->assertCount(4, $group->votes->last()->options);
     }
 
-    public function test_generate_tokens_excludes_former_members(): void
+    public function test_generate_tokens_excludes_former_and_unpaid_members(): void
     {
         $admin = $this->createUser(6, 'bureau_master');
         $active = $this->createUser(2, 'member', 1);
+        $unpaid = $this->createUser(2, 'member', 1);
         $former = $this->createUser(2, 'member', 11);
+
+        $year = Season::currentDuesYear();
+        $admin->detail->update(['cotisation_years' => [$year]]);
+        $active->detail->update(['cotisation_years' => [$year]]);
 
         $group = VoteGroup::create(['title' => 'Test', 'status' => 'draft', 'created_by' => $admin->id]);
 
         $this->actingAs($admin)->post(route('admin.vote-groups.generate-tokens', $group));
 
-        // Admin + active get tokens, former does not
+        // Admin + active (paid up) get tokens, unpaid and former do not
         $this->assertTrue($group->tokens()->where('user_id', $admin->id)->exists());
         $this->assertTrue($group->tokens()->where('user_id', $active->id)->exists());
+        $this->assertFalse($group->tokens()->where('user_id', $unpaid->id)->exists());
         $this->assertFalse($group->tokens()->where('user_id', $former->id)->exists());
+    }
+
+    public function test_generate_tokens_includes_honoraire_regardless_of_payment(): void
+    {
+        $admin = $this->createUser(6, 'bureau_master');
+        $admin->detail->update(['cotisation_years' => [Season::currentDuesYear()]]);
+        $honoraire = $this->createUser(2, 'member', 4);
+
+        $group = VoteGroup::create(['title' => 'Test', 'status' => 'draft', 'created_by' => $admin->id]);
+
+        $this->actingAs($admin)->post(route('admin.vote-groups.generate-tokens', $group));
+
+        $this->assertTrue($group->tokens()->where('user_id', $honoraire->id)->exists());
+    }
+
+    public function test_export_eligible_voters_saves_pdf_to_library(): void
+    {
+        $admin = $this->createUser(6, 'bureau_master');
+        $voter = $this->createUser(2, 'member', 1);
+
+        $group = VoteGroup::create(['title' => 'AG 2027', 'status' => 'draft', 'created_by' => $admin->id, 'opens_at' => '2027-01-05 18:00:00']);
+        VoteToken::create(['vote_group_id' => $group->id, 'user_id' => $voter->id, 'token' => Str::random(128)]);
+
+        $response = $this->actingAs($admin)->post(route('admin.vote-groups.eligible-voters', $group));
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('library_files', ['folder' => 'Bureau/AG 2027', 'visibility' => 'bureau']);
+        $file = LibraryFile::where('folder', 'Bureau/AG 2027')->firstOrFail();
+        $this->assertTrue(Storage::disk('local')->exists($file->path));
     }
 
     public function test_voter_can_cast_grouped_vote(): void

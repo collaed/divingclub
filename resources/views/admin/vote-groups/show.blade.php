@@ -27,6 +27,7 @@
                 <form method="POST" action="{{ route('admin.vote-groups.generate-tokens', $group) }}">@csrf <button class="btn btn-sm btn-primary">{{ __('Generate Tokens') }}</button></form>
                 @if($group->tokens->count())
                 <form method="POST" action="{{ route('admin.vote-groups.send-tokens', $group) }}" data-confirm="{{ __('Send voting links to all members?') }}" data-confirm-style="warning" data-confirm-btn="{{ __('Send') }}">@csrf <button class="btn btn-sm btn-outline-success">{{ __('Send Voting Links') }}</button></form>
+                <form method="POST" action="{{ route('admin.vote-groups.eligible-voters', $group) }}">@csrf <button class="btn btn-sm btn-outline-secondary">{{ __('Export Eligible Voters (PDF)') }}</button></form>
                 @endif
             </div>
         </div>

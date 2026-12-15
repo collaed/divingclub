@@ -6,10 +6,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\EmailLog;
-use App\Models\User;
+use App\Models\Season;
 use App\Models\Vote;
 use App\Models\VoteOption;
 use App\Models\VoteToken;
+use App\Services\MembershipRenewalService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,11 +75,10 @@ class VoteController extends Controller
         return view('admin.votes.show', compact('vote', 'results'));
     }
 
-    public function generateTokens(Vote $vote): RedirectResponse
+    public function generateTokens(Vote $vote, MembershipRenewalService $renewal): RedirectResponse
     {
-        $users = User::whereNotNull('email_verified_at')
-            ->whereHas('status', fn ($q) => $q->where('slug', '!=', 'former'))
-            ->get();
+        $seasonYear = Season::currentDuesYear($vote->opens_at);
+        $users = $renewal->eligibleVoters($seasonYear);
         $created = 0;
 
         foreach ($users as $user) {

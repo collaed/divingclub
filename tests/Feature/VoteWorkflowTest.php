@@ -6,6 +6,7 @@ use App\Models\EmailLog;
 use App\Models\MemberDetail;
 use App\Models\MemberStatus;
 use App\Models\Role;
+use App\Models\Season;
 use App\Models\User;
 use App\Models\Vote;
 use App\Models\VoteBallot;
@@ -152,13 +153,29 @@ class VoteWorkflowTest extends TestCase
     {
         $admin = $this->admin();
         $member = $this->member();
+        $year = Season::currentDuesYear();
+        $admin->detail->update(['cotisation_years' => [$year]]);
+        $member->detail->update(['cotisation_years' => [$year]]);
         $vote = Vote::create(['title' => 'Token Test', 'mode' => 'simple', 'status' => 'open', 'allow_change' => true, 'allow_multiple' => false, 'created_by' => $admin->id]);
         VoteOption::create(['vote_id' => $vote->id, 'label' => 'Yes']);
 
         $this->actingAs($admin)->post("/admin/votes/{$vote->id}/tokens");
 
-        // Both admin and member should get tokens (both verified)
+        // Both admin and member should get tokens (both verified and paid up)
         $this->assertTrue(VoteToken::where('vote_id', $vote->id)->where('user_id', $member->id)->exists());
+    }
+
+    public function test_token_generation_excludes_unpaid_members(): void
+    {
+        $admin = $this->admin();
+        $admin->detail->update(['cotisation_years' => [Season::currentDuesYear()]]);
+        $unpaid = $this->member();
+        $vote = Vote::create(['title' => 'Token Test', 'mode' => 'simple', 'status' => 'open', 'allow_change' => true, 'allow_multiple' => false, 'created_by' => $admin->id]);
+        VoteOption::create(['vote_id' => $vote->id, 'label' => 'Yes']);
+
+        $this->actingAs($admin)->post("/admin/votes/{$vote->id}/tokens");
+
+        $this->assertFalse(VoteToken::where('vote_id', $vote->id)->where('user_id', $unpaid->id)->exists());
     }
 
     /**

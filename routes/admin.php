@@ -368,6 +368,7 @@ Route::middleware('role:bureau_master')->group(function () {
     Route::get('/vote-groups/{voteGroup}', [VoteGroupController::class, 'show'])->name('vote-groups.show');
     Route::post('/vote-groups/{voteGroup}/tokens', [VoteGroupController::class, 'generateTokens'])->name('vote-groups.generate-tokens');
     Route::post('/vote-groups/{voteGroup}/send-tokens', [VoteGroupController::class, 'sendTokens'])->name('vote-groups.send-tokens');
+    Route::post('/vote-groups/{voteGroup}/eligible-voters', [VoteGroupController::class, 'exportEligibleVoters'])->name('vote-groups.eligible-voters');
     Route::post('/vote-groups/{voteGroup}/open', [VoteGroupController::class, 'open'])->name('vote-groups.open');
     Route::post('/vote-groups/{voteGroup}/close', [VoteGroupController::class, 'close'])->name('vote-groups.close');
 });

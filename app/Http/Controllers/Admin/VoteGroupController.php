@@ -6,15 +6,18 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\EmailLog;
-use App\Models\MemberStatus;
-use App\Models\User;
+use App\Models\LibraryFile;
+use App\Models\Season;
 use App\Models\Vote;
 use App\Models\VoteGroup;
 use App\Models\VoteOption;
 use App\Models\VoteToken;
+use App\Services\MembershipRenewalService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class VoteGroupController extends Controller
@@ -89,12 +92,10 @@ class VoteGroupController extends Controller
         return view('admin.vote-groups.show', ['group' => $voteGroup]);
     }
 
-    public function generateTokens(VoteGroup $voteGroup): RedirectResponse
+    public function generateTokens(VoteGroup $voteGroup, MembershipRenewalService $renewal): RedirectResponse
     {
-        $inactiveIds = MemberStatus::inactiveIds();
-        $users = User::whereNotNull('email_verified_at')
-            ->when($inactiveIds->isNotEmpty(), fn ($q) => $q->whereNotIn('status_id', $inactiveIds->all()))
-            ->get();
+        $seasonYear = Season::currentDuesYear($voteGroup->opens_at);
+        $users = $renewal->eligibleVoters($seasonYear);
 
         $created = 0;
         foreach ($users as $user) {
@@ -143,6 +144,44 @@ class VoteGroupController extends Controller
         }
 
         return back()->with('success', __(':count voting links queued for sending.', ['count' => $sent]));
+    }
+
+    /**
+     * Record, as a stored document, exactly which members were invited to
+     * this campaign — the token roster, not a freshly recomputed eligibility
+     * list, so the artefact reflects who was actually sent a voting link
+     * even if membership records change afterwards.
+     */
+    public function exportEligibleVoters(VoteGroup $voteGroup): RedirectResponse
+    {
+        $tokens = $voteGroup->tokens()->with('user.detail', 'user.status')->get()
+            ->sortBy(fn (VoteToken $t): string => mb_strtolower(($t->user?->detail?->last_name ?? '').' '.($t->user?->detail?->first_name ?? '')))
+            ->values();
+
+        $seasonYear = Season::currentDuesYear($voteGroup->opens_at);
+        $pdf = Pdf::loadView('admin.vote-groups.eligible-voters-pdf', [
+            'group' => $voteGroup,
+            'tokens' => $tokens,
+            'seasonYear' => $seasonYear,
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'liste-electeurs-'.Str::slug($voteGroup->title).'.pdf';
+        $path = 'library/'.Str::random(40).'.pdf';
+        Storage::disk('local')->put($path, $pdf->output());
+
+        LibraryFile::create([
+            'filename' => basename($path),
+            'original_name' => $filename,
+            'path' => $path,
+            'mime_type' => 'application/pdf',
+            'size' => Storage::disk('local')->size($path),
+            'folder' => 'Bureau/AG '.$seasonYear,
+            'visibility' => 'bureau',
+            'description' => __('Eligible-voter roster for ":title" — :count members invited, cotisation paid for season :year.', ['title' => $voteGroup->title, 'count' => $tokens->count(), 'year' => $seasonYear]),
+            'uploaded_by' => auth()->id(),
+        ]);
+
+        return back()->with('success', __('Eligible-voter list saved to the Documents library (:folder).', ['folder' => 'Bureau/AG '.$seasonYear]));
     }
 
     public function open(VoteGroup $voteGroup): RedirectResponse
