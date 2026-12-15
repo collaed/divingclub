@@ -5,6 +5,13 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-15 — prod at ebfb6555
+
+### Fixed
+- Minors & Consent: the "Link Guardian" field was a 200+ option list sorted
+  by email, so the person you were looking for by name could be easy to
+  miss. It's now a searchable, name-sorted field like elsewhere in the app.
+
 ## 2026-12-15 — prod at 437544a1
 
 ### New
