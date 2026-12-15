@@ -291,6 +291,8 @@ Route::middleware('can:manage payments')->group(function (): void {
     Route::post('/payments/transactions/{transaction}/link-settled', [PaymentController::class, 'linkToSettledPayment'])->name('payments.transactions.link-settled');
     Route::post('/payments/transactions/{transaction}/split', [PaymentController::class, 'splitPayment'])->name('payments.transactions.split');
     Route::post('/payments/transactions/{transaction}/unlink', [PaymentController::class, 'unlinkMatch'])->name('payments.transactions.unlink');
+    Route::get('/payments/unresolved-shares', [PaymentController::class, 'unresolvedShares'])->name('payments.unresolved-shares');
+    Route::post('/payments/unresolved-shares/{share}/link', [PaymentController::class, 'linkUnresolvedShare'])->name('payments.unresolved-shares.link');
     Route::get('/payments/checklist', [RenewalController::class, 'checklist'])->name('payments.checklist');
 });
 

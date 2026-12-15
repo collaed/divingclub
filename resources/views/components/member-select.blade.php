@@ -1,4 +1,4 @@
-@props(['name', 'members', 'value' => null, 'id' => null, 'required' => false, 'placeholder' => null])
+@props(['name', 'members', 'value' => null, 'id' => null, 'required' => false, 'placeholder' => null, 'textName' => null])
 @php
     $inputId = $id ?? $name;
     $listId = $inputId.'-list';
@@ -11,6 +11,7 @@
 @endphp
 <input type="hidden" name="{{ $name }}" id="{{ $inputId }}" value="{{ $value }}">
 <input type="text"
+       @if($textName) name="{{ $textName }}" @endif
        list="{{ $listId }}"
        value="{{ $selected ? $labelFor($selected) : '' }}"
        autocomplete="off"

@@ -230,7 +230,7 @@
                     @if($transaction->status === 'partially_assigned')
                         {{ __('Finish accounting for the €:amount still pending (:note).', ['amount' => \App\Helpers\MoneyFormatter::format($splitTarget), 'note' => $transaction->pending_note]) }}
                     @else
-                        {{ __('One transfer covering several people\'s dues at once (e.g. a parent paying for themselves and two others in one go) — not limited to a registered family. Each share must add up to the transaction\'s own amount.') }}
+                        {{ __('One transfer covering several people\'s dues at once (e.g. a parent paying for themselves and two others in one go) — not limited to a registered family. Each share must add up to the transaction\'s own amount. Typing a name with no matching profile still works — it\'s earmarked and credited automatically once that person gets a profile.') }}
                     @endif
                 </p>
                 <form method="POST" action="{{ route('admin.payments.transactions.split', $transaction) }}" data-split-form data-split-total="{{ $splitTarget }}">
@@ -239,7 +239,7 @@
                         @foreach([0, 1] as $i)
                             <div class="d-flex gap-2 flex-wrap align-items-start mb-2 split-row">
                                 <div style="min-width:18rem">
-                                    <x-member-select name="user_ids[]" :id="'split_user_'.$i" :members="$allMembers" class="form-control-sm" placeholder="{{ __('Type member name…') }}" required />
+                                    <x-member-select name="user_ids[]" :id="'split_user_'.$i" :members="$allMembers" class="form-control-sm" placeholder="{{ __('Type member name…') }}" text-name="unresolved_names[]" required />
                                 </div>
                                 <div class="input-group input-group-sm" style="width:10rem">
                                     <span class="input-group-text">€</span>
@@ -252,7 +252,7 @@
                     <template id="splitRowTpl">
                         <div class="d-flex gap-2 flex-wrap align-items-start mb-2 split-row">
                             <div style="min-width:18rem">
-                                <x-member-select name="user_ids[]" id="split_user___I__" :members="$allMembers" class="form-control-sm" placeholder="{{ __('Type member name…') }}" required />
+                                <x-member-select name="user_ids[]" id="split_user___I__" :members="$allMembers" class="form-control-sm" placeholder="{{ __('Type member name…') }}" text-name="unresolved_names[]" required />
                             </div>
                             <div class="input-group input-group-sm" style="width:10rem">
                                 <span class="input-group-text">€</span>

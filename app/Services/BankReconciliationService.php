@@ -12,6 +12,7 @@ use App\Models\LedgerTransaction;
 use App\Models\MemberStatus;
 use App\Models\PaymentExpected;
 use App\Models\Season;
+use App\Models\UnresolvedPaymentShare;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -889,35 +890,78 @@ class BankReconciliationService
      * the amounts sum to the transaction's own amount; this trusts them.
      *
      * A share with no account yet (e.g. a family member who hasn't been
-     * registered) is accepted as $pendingAmount/$pendingNote instead of a
-     * row — the transaction is left 'partially_assigned' rather than
-     * 'confirmed' so it stays visible as unfinished until someone resolves
-     * it (resolving is just calling this again, once a real row covers it,
-     * with $pendingAmount null or smaller than before).
+     * registered) comes through either as a whole-transaction
+     * $pendingAmount/$pendingNote (origin genuinely unknown) or as a named
+     * row with no user (name known, just no profile yet — recorded as an
+     * UnresolvedPaymentShare so it can be credited in one click later, see
+     * creditUnresolvedShare()). Either way the transaction is left
+     * 'partially_assigned' rather than 'confirmed' so it stays visible as
+     * unfinished until someone resolves it.
      *
-     * @param  list<array{user: User, amount: float}>  $rows
+     * @param  list<array{user: ?User, name: ?string, amount: float}>  $rows
      * @return list<PaymentExpected>
      */
     public function splitAcrossMembers(BankTransaction $tx, array $rows, ?float $pendingAmount = null, ?string $pendingNote = null): array
     {
-        $created = $this->createAndConfirmSplit($tx, $rows, 'Split manually across multiple people');
+        $resolvedRows = array_values(array_filter($rows, fn (array $row): bool => $row['user'] !== null));
+        $unresolvedRows = array_values(array_filter($rows, fn (array $row): bool => $row['user'] === null));
+
+        $created = $resolvedRows !== [] ? $this->createAndConfirmSplit($tx, $resolvedRows, 'Split manually across multiple people') : [];
+
+        foreach ($unresolvedRows as $row) {
+            UnresolvedPaymentShare::create([
+                'bank_transaction_id' => $tx->id,
+                'name' => $row['name'],
+                'amount' => $row['amount'],
+                'created_by' => auth()->id(),
+            ]);
+        }
+
+        $stillPending = $pendingAmount !== null || $unresolvedRows !== [];
 
         $tx->update([
-            'status' => $pendingAmount !== null ? 'partially_assigned' : 'confirmed',
+            'status' => $stillPending ? 'partially_assigned' : 'confirmed',
             'pending_amount' => $pendingAmount,
             'pending_note' => $pendingAmount !== null ? $pendingNote : null,
         ]);
 
-        Log::info($pendingAmount !== null ? 'Bank reconciliation manual split created, part left pending a not-yet-existing member' : 'Bank reconciliation manual split created', [
+        Log::info($stillPending ? 'Bank reconciliation manual split created, part left pending a not-yet-existing member' : 'Bank reconciliation manual split created', [
             'bank_transaction_id' => $tx->id,
             'payment_expected_ids' => array_map(fn (PaymentExpected $p): int => $p->id, $created),
             'amount' => $tx->amount,
             'pending_amount' => $pendingAmount,
+            'unresolved_names' => array_map(fn (array $row): ?string => $row['name'], $unresolvedRows),
             'pending_note' => $pendingNote,
             'confirmed_by' => auth()->id(),
         ]);
 
         return $created;
+    }
+
+    /**
+     * Credit an UnresolvedPaymentShare once the person it was earmarked for
+     * finally has a member profile — same accounting as an ordinary split
+     * row, just deferred. Flips the parent transaction to 'confirmed' once
+     * every share and any whole-transaction pending amount on it is clear.
+     */
+    public function creditUnresolvedShare(UnresolvedPaymentShare $share, User $user): PaymentExpected
+    {
+        $tx = $share->bankTransaction;
+        $created = $this->createAndConfirmSplit($tx, [['user' => $user, 'amount' => (float) $share->amount]], 'Linked from an unresolved split share');
+
+        $share->update(['matched_user_id' => $user->id, 'matched_at' => now(), 'matched_by' => auth()->id()]);
+
+        // createAndConfirmSplit() above always marks the transaction
+        // 'confirmed' — correct that back down if other shares (or the
+        // whole-transaction pending amount) still need resolving.
+        $stillPending = $tx->pending_amount !== null
+            || UnresolvedPaymentShare::where('bank_transaction_id', $tx->id)->where('id', '!=', $share->id)->whereNull('matched_user_id')->exists();
+
+        if ($stillPending) {
+            $tx->update(['status' => 'partially_assigned']);
+        }
+
+        return $created[0];
     }
 
     /**

@@ -2,6 +2,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <h4 class="mb-0">{{ __('Bank Reconciliation') }}</h4>
         <a href="{{ route('admin.payments.checklist') }}" class="btn btn-sm btn-outline-primary">{{ __('Action Checklist') }}</a>
+        <a href="{{ route('admin.payments.unresolved-shares') }}" class="btn btn-sm btn-outline-secondary">{{ __('Unresolved Split Shares') }}</a>
     </div>
 
     <div class="row mb-4">

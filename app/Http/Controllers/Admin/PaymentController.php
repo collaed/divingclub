@@ -13,6 +13,7 @@ use App\Models\LedgerTag;
 use App\Models\MembershipFeeComponent;
 use App\Models\MemberStatus;
 use App\Models\PaymentExpected;
+use App\Models\UnresolvedPaymentShare;
 use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\FeeCalculationService;
@@ -331,7 +332,9 @@ class PaymentController extends Controller
     {
         $validated = $request->validate([
             'user_ids' => ['required', 'array', 'min:1'],
-            'user_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
+            'user_ids.*' => ['nullable', 'integer', 'exists:users,id'],
+            'unresolved_names' => ['array'],
+            'unresolved_names.*' => ['nullable', 'string', 'max:255'],
             'amounts' => ['required', 'array', 'min:1'],
             'amounts.*' => ['required', 'numeric', 'min:0.01'],
             'pending_amount' => ['nullable', 'numeric', 'min:0.01'],
@@ -342,15 +345,30 @@ class PaymentController extends Controller
             return $this->splitResponse($request, false, __('Something went wrong submitting the form — please try again.'));
         }
 
+        $resolvedIds = array_values(array_filter($validated['user_ids']));
+        if (count($resolvedIds) !== count(array_unique($resolvedIds))) {
+            return $this->splitResponse($request, false, __('The same member is in the split more than once.'));
+        }
+
         $pendingAmount = isset($validated['pending_amount']) ? (float) $validated['pending_amount'] : null;
         if ($pendingAmount !== null && ! $request->boolean('pending_confirmed')) {
             return $this->splitResponse($request, false, __('Confirm you are aware the pending share is not linked to a member account yet.'));
         }
 
-        $users = User::whereIn('id', $validated['user_ids'])->get()->keyBy('id');
+        $users = User::whereIn('id', $resolvedIds)->get()->keyBy('id');
         $rows = [];
         foreach ($validated['user_ids'] as $i => $userId) {
-            $rows[] = ['user' => $users[$userId], 'amount' => (float) $validated['amounts'][$i]];
+            if ($userId) {
+                $rows[] = ['user' => $users[$userId], 'name' => null, 'amount' => (float) $validated['amounts'][$i]];
+
+                continue;
+            }
+
+            $name = trim((string) ($validated['unresolved_names'][$i] ?? ''));
+            if ($name === '') {
+                return $this->splitResponse($request, false, __('Row :row needs either an existing member or a name for someone without a profile yet.', ['row' => $i + 1]));
+            }
+            $rows[] = ['user' => null, 'name' => $name, 'amount' => (float) $validated['amounts'][$i]];
         }
 
         // Locked for the whole read-check-write: two near-simultaneous
@@ -378,8 +396,10 @@ class PaymentController extends Controller
 
             app(BankReconciliationService::class)->splitAcrossMembers($locked, $rows, $pendingAmount, $validated['pending_note'] ?? null);
 
-            return $this->splitResponse($request, true, $pendingAmount !== null
-                ? __('Payment split across :count people — €:amount still pending.', ['count' => count($rows), 'amount' => number_format($pendingAmount, 2, ',', ' ')])
+            $hasUnresolvedRows = collect($rows)->contains(fn (array $row): bool => $row['user'] === null);
+
+            return $this->splitResponse($request, true, ($pendingAmount !== null || $hasUnresolvedRows)
+                ? __('Payment split across :count people — some shares still need a profile or are otherwise pending.', ['count' => count($rows)])
                 : __('Payment split across :count people and confirmed.', ['count' => count($rows)]));
         });
     }
@@ -397,6 +417,38 @@ class PaymentController extends Controller
         }
 
         return back()->with($ok ? 'success' : 'error', $message);
+    }
+
+    /**
+     * Named shares earmarked during a split for someone without a member
+     * profile yet (e.g. a child brought to the pool) — a worklist so they
+     * get credited as soon as a profile exists, instead of being forgotten
+     * in an old bank statement.
+     */
+    public function unresolvedShares(): View
+    {
+        $shares = UnresolvedPaymentShare::whereNull('matched_user_id')
+            ->with('bankTransaction')
+            ->orderByDesc('created_at')
+            ->get();
+
+        $allMembers = User::with('detail')->whereHas('detail')->get()
+            ->sortBy(fn (User $u): string => mb_strtolower(($u->detail?->last_name ?? '').' '.($u->detail?->first_name ?? '')))
+            ->values();
+
+        return view('admin.payments.unresolved-shares', compact('shares', 'allMembers'));
+    }
+
+    public function linkUnresolvedShare(Request $request, UnresolvedPaymentShare $share): RedirectResponse
+    {
+        abort_if($share->matched_user_id !== null, 404);
+
+        $validated = $request->validate(['user_id' => ['required', 'integer', 'exists:users,id']]);
+        $user = User::findOrFail($validated['user_id']);
+
+        app(BankReconciliationService::class)->creditUnresolvedShare($share, $user);
+
+        return back()->with('success', __('Share credited to :name.', ['name' => $user->name]));
     }
 
     /**

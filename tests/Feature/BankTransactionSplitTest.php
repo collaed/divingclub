@@ -9,6 +9,7 @@ use App\Models\MemberDetail;
 use App\Models\MemberStatus;
 use App\Models\PaymentExpected;
 use App\Models\Season;
+use App\Models\UnresolvedPaymentShare;
 use App\Models\User;
 use Database\Seeders\Fee2027Seeder;
 use Database\Seeders\MemberStatusSeeder;
@@ -201,5 +202,75 @@ class BankTransactionSplitTest extends TestCase
         $payment = PaymentExpected::where('user_id', $child->id)->first();
         $this->assertSame('paid', $payment?->status);
         $this->assertEqualsWithDelta(99.0, (float) $payment->amount_paid, 0.001);
+    }
+
+    public function test_a_named_row_with_no_matching_profile_is_earmarked_as_an_unresolved_share(): void
+    {
+        $bureau = $this->createBureauUser();
+        $mother = $this->member('Bacalu');
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 529.00, 'communication' => 'family dues', 'status' => 'unmatched']);
+
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.split', $tx), [
+            'user_ids' => [$mother->id, null],
+            'unresolved_names' => [null, 'Camelia Chirita'],
+            'amounts' => [430, 99],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $tx->refresh();
+        $this->assertSame('partially_assigned', $tx->status);
+
+        $this->assertSame(1, PaymentExpected::count());
+        $this->assertDatabaseHas('unresolved_payment_shares', [
+            'bank_transaction_id' => $tx->id,
+            'name' => 'Camelia Chirita',
+            'amount' => '99.00',
+        ]);
+    }
+
+    public function test_a_split_row_with_no_profile_and_no_typed_name_is_refused(): void
+    {
+        $bureau = $this->createBureauUser();
+        $mother = $this->member('Bacalu');
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 529.00, 'communication' => 'family dues', 'status' => 'unmatched']);
+
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.split', $tx), [
+            'user_ids' => [$mother->id, null],
+            'unresolved_names' => [null, ''],
+            'amounts' => [430, 99],
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertSame('unmatched', $tx->refresh()->status);
+        $this->assertSame(0, UnresolvedPaymentShare::count());
+    }
+
+    public function test_linking_an_unresolved_share_credits_the_member_and_confirms_the_transaction(): void
+    {
+        $bureau = $this->createBureauUser();
+        $mother = $this->member('Bacalu');
+        $tx = BankTransaction::create(['transaction_date' => now(), 'amount' => 529.00, 'communication' => 'family dues', 'status' => 'unmatched']);
+
+        $this->actingAs($bureau)->post(route('admin.payments.transactions.split', $tx), [
+            'user_ids' => [$mother->id, null],
+            'unresolved_names' => [null, 'Camelia Chirita'],
+            'amounts' => [430, 99],
+        ]);
+
+        $share = UnresolvedPaymentShare::where('bank_transaction_id', $tx->id)->firstOrFail();
+        $child = $this->member('Chirita');
+
+        $this->actingAs($bureau)->get(route('admin.payments.unresolved-shares'))->assertOk();
+        $this->actingAs($bureau)->post(route('admin.payments.unresolved-shares.link', $share), [
+            'user_id' => $child->id,
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $share->refresh();
+        $this->assertSame($child->id, $share->matched_user_id);
+        $this->assertNotNull($share->matched_at);
+
+        $payment = PaymentExpected::where('user_id', $child->id)->first();
+        $this->assertSame('paid', $payment?->status);
+        $this->assertEqualsWithDelta(99.0, (float) $payment->amount_paid, 0.001);
+
+        $this->assertSame('confirmed', $tx->refresh()->status);
     }
 }
