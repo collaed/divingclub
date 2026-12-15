@@ -35,6 +35,7 @@
                 <div class="col-md-6">
                     <label class="form-label">{{ __('Status') }}</label>
                     <select name="status_id" class="form-select @error('status_id') is-invalid @enderror">
+                        <option value="" {{ old('status_id') ? '' : 'selected' }}>{{ __('— Select (defaults to Active) —') }}</option>
                         @foreach($statuses as $s)
                             <option value="{{ $s->id }}" {{ old('status_id') == $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
                         @endforeach

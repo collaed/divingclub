@@ -105,6 +105,25 @@ class AdminMemberControllerTest extends TestCase
         $this->assertSame('actif', $user->status?->slug);
     }
 
+    public function test_the_create_form_defaults_to_no_status_selected_even_when_a_former_status_sorts_first(): void
+    {
+        MemberStatus::firstOrCreate(['slug' => 'actif'], ['name' => 'Zctif']);
+        // "Ancien membre" sorts before "Zctif" alphabetically — MemberStatus::offered()
+        // orders by name, so a real <select> with no blank option would default to
+        // this one and silently create every new member as a former member.
+        MemberStatus::firstOrCreate(['slug' => 'former'], ['name' => 'Ancien membre']);
+
+        $response = $this->actingAs($this->admin)->get(route('admin.members.create'));
+
+        $response->assertOk();
+        $html = $response->getContent();
+        $selectPos = strpos($html, 'name="status_id"');
+        $blankPos = strpos($html, '<option value="" selected>');
+        $formerPos = strpos($html, '>Ancien membre<');
+        $this->assertNotFalse($blankPos, 'Expected a blank, selected placeholder option.');
+        $this->assertTrue($selectPos < $blankPos && $blankPos < $formerPos, 'Blank option must come first, before any real status.');
+    }
+
     public function test_bureau_can_create_a_dependant_profile_with_no_personal_email(): void
     {
         MemberStatus::firstOrCreate(['slug' => 'actif'], ['name' => 'Actif']);
