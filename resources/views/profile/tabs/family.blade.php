@@ -43,6 +43,17 @@
     </table>
 @endif
 
+@if($isSelf && $target->minors->isNotEmpty())
+    <h6 class="mt-3">{{ __('Minors You Manage') }}</h6>
+    <table class="table table-sm">
+        <tbody>
+        @foreach($target->minors as $minor)
+            <tr><td><a href="{{ route('members.profile', $minor) }}">{{ $minor->name }}</a></td></tr>
+        @endforeach
+        </tbody>
+    </table>
+@endif
+
 @if($isSelf && $incoming->isNotEmpty())
     <h6 class="mt-3">{{ __('Pending — waiting on you') }}</h6>
     @foreach($incoming as $invite)

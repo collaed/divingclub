@@ -53,7 +53,7 @@ class ProfileController extends Controller
             abort(403);
         }
 
-        $target->load(['detail', 'emails', 'licences.federation', 'documents']);
+        $target->load(['detail', 'emails', 'licences.federation', 'documents', 'minors.detail']);
         $statuses = MemberStatus::offered($target->status_id);
         $statusSets = StatusSet::with('statuses:id')->orderBy('name')->get();
         $tab = $request->get('tab', 'info');
