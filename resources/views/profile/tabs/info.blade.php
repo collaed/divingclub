@@ -3,6 +3,9 @@
 <form method="POST" action="{{ $isBM && !$isSelf ? route('admin.profile.update.info', $target) : route('profile.update.info') }}">
     @csrf
     <input type="hidden" name="tab" value="info">
+    @if(!$isSelf && !$isBM)
+        <input type="hidden" name="target_user_id" value="{{ $target->id }}">
+    @endif
     <div class="row">
         <div class="col-md-6 mb-3">
             <label class="form-label">{{ __('First Name') }} *</label>

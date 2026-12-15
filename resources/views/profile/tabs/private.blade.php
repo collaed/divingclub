@@ -52,6 +52,9 @@
 <form method="POST" action="{{ $viewer->isBureau() && !$isSelf ? route('admin.profile.update.private', $target) : route('profile.update.private') }}">
     @csrf
     <input type="hidden" name="tab" value="private">
+    @if(!$isSelf && !$viewer->isBureau())
+        <input type="hidden" name="target_user_id" value="{{ $target->id }}">
+    @endif
     <div class="row">
         <div class="col-md-6 mb-3">
             <label class="form-label">{{ __('Date of Birth') }}</label>

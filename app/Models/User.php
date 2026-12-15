@@ -585,6 +585,20 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return $myFamilyId !== null && $target->detail?->family_id === $myFamilyId;
     }
 
+    /**
+     * Whether $this can view/edit $target's own Private Info (address,
+     * emergency contact, etc.) — needed before a minor with no login of
+     * their own can be registered for most sessions. Deliberately narrower
+     * than canActFor(): a same-family ADULT (e.g. a spouse) can already
+     * act for another adult on the 3 quick-pick screens, but that doesn't
+     * extend to editing their private/financial details without being
+     * bureau — only an actual guardian of a MINOR gets that here.
+     */
+    public function canManagePrivateInfoFor(User $target): bool
+    {
+        return $this->is($target) || $this->isBureau() || ($target->isMinor() && $this->canActFor($target));
+    }
+
     /** Check if profile has the minimum fields needed for dive/pool/training registration. */
     public function hasDiveProfile(): bool
     {

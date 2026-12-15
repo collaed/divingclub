@@ -59,9 +59,10 @@ class ProfileController extends Controller
         $tab = $request->get('tab', 'info');
         $medicalStatus = app(MedicalComplianceService::class)->getStatus($target);
 
-        $canEdit = $isSelf || $isBureau;
-        // Private Info tab + header email/mobile — self + bureau only.
-        $tierVault = $isSelf || $isBureau;
+        $canEdit = $viewer->canManagePrivateInfoFor($target);
+        // Private Info tab + header email/mobile — self + bureau + a
+        // guardian managing a minor who has no login to do it themselves.
+        $tierVault = $canEdit;
         // Medical Cert + Equipment on Loan tabs — self + bureau + instructors.
         $tierSensitive = $tierVault || $isInstructor;
         // Header-only precision (exact age, exact medical-expiry date).
@@ -136,11 +137,9 @@ class ProfileController extends Controller
     public function updateInfo(Request $request, ?User $user = null): RedirectResponse
     {
         $viewer = auth()->user();
-        $target = $user ?? $viewer;
+        $target = $user ?? ($request->target_user_id ? User::findOrFail($request->target_user_id) : $viewer);
 
-        if ($target->id !== $viewer->id && ! $viewer->isBureau()) {
-            abort(403);
-        }
+        abort_unless($viewer->canManagePrivateInfoFor($target), 403);
 
         $rules = [
             'first_name' => 'required|string|max:255',
@@ -265,11 +264,9 @@ class ProfileController extends Controller
     public function updatePrivate(UpdateProfileInfoRequest $request, ?User $user = null): RedirectResponse
     {
         $viewer = auth()->user();
-        $target = $user ?? $viewer;
+        $target = $user ?? ($request->target_user_id ? User::findOrFail($request->target_user_id) : $viewer);
 
-        if ($target->id !== $viewer->id && ! $viewer->isBureau()) {
-            abort(403);
-        }
+        abort_unless($viewer->canManagePrivateInfoFor($target), 403);
 
         $validated = $request->validated();
 
