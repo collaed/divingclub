@@ -5,7 +5,7 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
-## 2026-12-15 — prod at 394a1ff3
+## 2026-12-15 — prod at 437544a1
 
 ### New
 - Bureau can create a member profile with no personal email (e.g. a child
