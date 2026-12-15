@@ -5,7 +5,7 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
-## 2026-12-15 — prod at ebfb6555
+## 2026-12-15 — prod at 7527e54c
 
 ### Fixed
 - Minors & Consent: the "Link Guardian" field was a 200+ option list sorted
