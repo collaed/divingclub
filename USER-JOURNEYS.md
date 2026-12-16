@@ -673,7 +673,20 @@ Scenarios ordered from simplest (anonymous visitor) to most complex (system setu
 6. Records additional consents: "Events" (can participate), "Medical" (club can manage medical certs).
 7. Leaves "Photos" unchecked — parent doesn't want the child's photos published.
 8. Dashboard worklist no longer shows "Minors without guardian" for this child.
-9. When the minor turns 18, they manage their own consents via the Privacy page.
+9. The linked guardian can now also view and edit the minor's Info and Private Info tabs directly (address, emergency contact, etc.) and the minor appears as a quick-pick option on event registration, medical-cert upload, and dues preview — no separate "Family" grouping needed. A second, unrelated guardian (e.g. a separated co-parent) can be linked the same way without connecting the two guardians to each other — see Journey 34b.
+10. When the minor turns 18, they manage their own consents via the Privacy page.
+
+---
+
+## Journey 34b — A Second, Independent Guardian Manages the Same Minor
+
+**Actor:** Two separated parents, each a registered member, both guarding the same child — deliberately not linked to each other as "family".
+
+1. Bureau links both parents to the minor via **Minors & Consent** (Journey 34, step 4), once each — there's no limit on how many guardians a minor can have, and nothing connects the two guardians to one another.
+2. Each parent, independently, opens the minor's profile and sees the Private Info tab — not just bureau does.
+3. Either parent edits the emergency contact or address; the other parent immediately sees the same saved value, confirming they share the one minor's data without sharing anything else.
+4. Either parent sees the minor as a quick-pick option when registering for an event, uploading a medical certificate, or previewing dues.
+5. If one parent tries to add the minor to their own **Family** (My Profile → Family tab) and the minor already belongs to the other parent's Family group, they get: "That member already belongs to a different family — remove them from it first." This is expected — Family is a single shared group, not a fit for two independent guardians, and isn't needed here: the guardian link alone already grants everything in steps 2–4.
 
 ---
 

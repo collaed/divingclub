@@ -673,7 +673,8 @@ Scenarios ordered from simplest (anonymous visitor) to most complex (system setu
 6. Records additional consents: "Events" (can participate), "Medical" (club can manage medical certs).
 7. Leaves "Photos" unchecked — parent doesn't want the child's photos published.
 8. Dashboard worklist no longer shows "Minors without guardian" for this child.
-9. When the minor turns 18, they manage their own consents via the Privacy page.
+9. The linked guardian can now also view and edit the minor's Info and Private Info tabs directly (address, emergency contact, etc.) and the minor appears as a quick-pick option on event registration, medical-cert upload, and dues preview — no separate "Family" grouping needed. A second, unrelated guardian (e.g. a separated co-parent) can be linked the same way without connecting the two guardians to each other.
+10. When the minor turns 18, they manage their own consents via the Privacy page.
 
 ---
 

@@ -53,7 +53,7 @@ Go to **My Profile → Info tab**:
 - Full address (street, postal code, city, country)
 - Emergency contact (name, phone, relationship)
 
-This information is only visible to the bureau. It's used for emergency situations and federation submissions.
+This information is only visible to the bureau — or, for a minor's profile, to that minor's own linked guardian(s) (see 2.7). It's used for emergency situations and federation submissions.
 
 ### 2.3 Diving Credentials
 
@@ -89,6 +89,15 @@ You'll receive email reminders at 30, 15, 7, and 0 days before expiration. You c
 ### 2.6 Multiple Email Addresses
 
 You can have up to 5 email addresses linked to your account. The primary email is used for login and notifications.
+
+### 2.7 Family vs. Guardian — which one do I need?
+
+These are two different tools for two different situations:
+
+- **Guardian link** (set up by the bureau under Minors & Consent) is what actually matters for a child. Once linked, a guardian can see and edit that child's Info and Private Info tabs — including the address and emergency contact fields event registration needs — and the child shows up as a quick-pick option when registering for events, uploading a medical certificate, or previewing dues. A child can have **several independent guardians** (e.g. two separated parents) without those guardians being connected to each other in any way.
+- **Family** (**My Profile → Family tab**) is a lighter, self-service tool mostly meant for two *adults* who want to act for one another (e.g. spouses) — it requires both people to confirm, and everyone in it shares one group. You can add a minor to your Family too, but only if you're already their linked guardian, and it doesn't grant anything a guardian link didn't already grant.
+
+Because a Family group is shared, it can't represent "two separate guardians who aren't connected to each other" — if you try to add a child who already belongs to someone else's Family, you'll get an error telling you to remove them from it first. For a child with more than one independent guardian, don't use Family at all — the guardian link alone is enough.
 
 ---
 
@@ -323,7 +332,7 @@ First-time visitors see a cookie consent banner. No tracking occurs before you a
 
 ### 10.3 Minors
 
-For members under 18, a guardian must be linked to the account. The guardian manages consents (general, events, photos, medical) until the member turns 18, at which point they manage their own consents via the Privacy page.
+For members under 18, a guardian must be linked to the account. The guardian manages consents (general, events, photos, medical) until the member turns 18, at which point they manage their own consents via the Privacy page. A linked guardian can also fill in and edit the minor's Info and Private Info directly (see 2.7) — there's no need to also add the minor to your Family for this.
 
 ---
 

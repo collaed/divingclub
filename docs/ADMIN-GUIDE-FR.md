@@ -777,6 +777,8 @@ Administration → Mineurs et consentement. Cette page liste tous les membres de
 
 Chaque mineur a besoin d'au moins un tuteur lié. Développer la ligne du mineur et sélectionner un membre comme parent ou tuteur légal. Le tuteur doit aussi être un membre enregistré. Le tableau de bord affiche une alerte rouge pour tout mineur sans tuteur lié.
 
+Le lien tuteur suffit à lui seul : une fois créé, le tuteur peut voir et modifier les onglets Info et Info privée du mineur (adresse, contact d'urgence, etc.) et le mineur apparaît comme option rapide sur les écrans d'inscription aux événements, d'upload de certificat médical et de simulation de cotisation. Un mineur peut avoir plusieurs tuteurs liés indépendamment (par exemple deux parents séparés) sans qu'ils soient liés entre eux — ne pas utiliser la fonctionnalité « Famille » en libre-service (Mon Profil → onglet Famille) pour ce cas : elle est pensée pour deux adultes qui partagent un seul groupe, et refusera d'ajouter un mineur qui appartient déjà au groupe Famille de quelqu'un d'autre.
+
 ### 16.3 Enregistrer le consentement
 
 Quatre types de consentement sont suivis par mineur :

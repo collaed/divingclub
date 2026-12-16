@@ -53,7 +53,7 @@ Allez dans **Mon Profil → onglet Info** :
 - Adresse complète (rue, code postal, ville, pays)
 - Contact d'urgence (nom, téléphone, lien de parenté)
 
-Ces informations ne sont visibles que par le bureau. Elles sont utilisées pour les situations d'urgence et les soumissions fédérales.
+Ces informations ne sont visibles que par le bureau — ou, pour le profil d'un mineur, par son ou ses tuteurs liés (voir 2.7). Elles sont utilisées pour les situations d'urgence et les soumissions fédérales.
 
 ### 2.3 Diplômes de plongée
 
@@ -89,6 +89,15 @@ Vous recevrez des rappels par email à 30, 15, 7 et 0 jours avant l'expiration. 
 ### 2.6 Adresses email multiples
 
 Vous pouvez avoir jusqu'à 5 adresses email liées à votre compte. L'email principal est utilisé pour la connexion et les notifications.
+
+### 2.7 Famille ou Tuteur — lequel choisir ?
+
+Ce sont deux outils différents pour deux situations différentes :
+
+- **Le lien tuteur** (créé par le bureau dans Mineurs et consentement) est ce qui compte vraiment pour un enfant. Une fois lié, un tuteur peut voir et modifier les onglets Info et Info privée de cet enfant — y compris l'adresse et le contact d'urgence nécessaires à l'inscription aux événements — et l'enfant apparaît comme option rapide lors de l'inscription à un événement, de l'upload d'un certificat médical ou de la simulation de cotisation. Un enfant peut avoir **plusieurs tuteurs indépendants** (par exemple deux parents séparés) sans que ces tuteurs soient liés entre eux de quelque façon que ce soit.
+- **Famille** (**Mon Profil → onglet Famille**) est un outil plus léger, en libre-service, surtout pensé pour deux *adultes* qui veulent agir l'un pour l'autre (par exemple des conjoints) — il exige la confirmation des deux personnes, et tout le monde dans le groupe le partage. Vous pouvez aussi y ajouter un mineur, mais seulement si vous êtes déjà son tuteur lié, et cela n'apporte rien que le lien tuteur n'apportait déjà.
+
+Comme un groupe Famille est partagé, il ne peut pas représenter « deux tuteurs séparés qui ne sont pas liés entre eux » — si vous essayez d'ajouter un enfant qui appartient déjà à la Famille de quelqu'un d'autre, vous obtiendrez une erreur vous demandant de l'en retirer d'abord. Pour un enfant avec plusieurs tuteurs indépendants, n'utilisez pas Famille du tout — le lien tuteur seul suffit.
 
 ---
 
@@ -323,7 +332,7 @@ Les visiteurs voient une bannière de consentement cookies. Aucun suivi n'a lieu
 
 ### 10.3 Mineurs
 
-Pour les membres de moins de 18 ans, un tuteur doit être lié au compte. Le tuteur gère les consentements (général, événements, photos, médical) jusqu'à la majorité du membre, après quoi il gère ses propres consentements via la page Confidentialité.
+Pour les membres de moins de 18 ans, un tuteur doit être lié au compte. Le tuteur gère les consentements (général, événements, photos, médical) jusqu'à la majorité du membre, après quoi il gère ses propres consentements via la page Confidentialité. Un tuteur lié peut aussi remplir et modifier directement l'Info et l'Info privée du mineur (voir 2.7) — inutile d'ajouter aussi le mineur à votre Famille pour cela.
 
 ---
 
