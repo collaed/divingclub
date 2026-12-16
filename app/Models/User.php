@@ -564,6 +564,22 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     }
 
     /**
+     * Everyone this member can act for on the quick-pick screens (event
+     * registration, medical-cert upload, dues preview): family_id group
+     * members, plus any minor linked only via GuardianLink — e.g. two
+     * separated parents who each independently guard the same child but
+     * are deliberately not linked to each other as "family". Mirrors
+     * canActFor()'s own two paths, so a candidate shown here is always one
+     * those screens' backend would actually accept.
+     *
+     * @return SupportCollection<int, User>
+     */
+    public function actableFor(): SupportCollection
+    {
+        return $this->minors->merge($this->familyMembers())->unique('id')->values();
+    }
+
+    /**
      * Whether $this may act for $target on the family-scoped convenience
      * screens (event registration quick-pick, medical upload, dues preview):
      * always true for self; true for an existing guardian relation (minors,

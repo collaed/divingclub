@@ -217,7 +217,7 @@ class DuesCalculatorController extends Controller
             'actingUserId' => $user?->id,
             'actingLastName' => $user?->detail?->last_name,
             'actingFirstName' => $user?->detail?->first_name,
-            'familyMembers' => auth()->user()?->familyMembers() ?? new \Illuminate\Database\Eloquent\Collection,
+            'familyMembers' => auth()->user()?->actableFor() ?? new Collection,
         ];
     }
 

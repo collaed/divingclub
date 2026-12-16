@@ -295,7 +295,7 @@
                             @php
                                 $registeredIds = $event->registrations->whereIn('status', ['confirmed','waiting'])->pluck('user_id')->filter()->all();
                                 $availableMembers = $members->reject(fn($m) => in_array($m->id, $registeredIds))->map(fn($m) => ['id' => $m->id, 'name' => $m->name])->values();
-                                $familyAvailable = auth()->user()->familyMembers()->whereNotIn('id', $registeredIds)->whereIn('id', $members->pluck('id'));
+                                $familyAvailable = auth()->user()->actableFor()->whereNotIn('id', $registeredIds)->whereIn('id', $members->pluck('id'));
                             @endphp
                             <form method="POST" action="{{ route('events.register', $event) }}" id="register-other-form">
                                 @csrf
