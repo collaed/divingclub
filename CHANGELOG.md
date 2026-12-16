@@ -5,7 +5,7 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
-## 2026-12-16 — prod at 28799685
+## 2026-12-16 — prod at 5bc86ab5
 
 ### Fixed
 - Two guardians who each independently manage the same child (e.g.
