@@ -5,7 +5,17 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
-## 2026-12-15 — prod at ebb8f79a
+## 2026-12-16 — prod at 28799685
+
+### Fixed
+- Two guardians who each independently manage the same child (e.g.
+  separated parents, deliberately not linked to each other as "family")
+  could act for that child on the backend, but the event-registration,
+  medical-cert-upload and dues-preview "quick pick" lists only ever
+  offered family-grouped members, so the child never showed up there as
+  an option for either of them.
+
+## 2026-12-15 — prod at 5c814c9f
 
 ### New
 - A guardian can now fill in their minor's address, date of birth and
