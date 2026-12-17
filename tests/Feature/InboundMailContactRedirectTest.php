@@ -17,10 +17,10 @@ class InboundMailContactRedirectTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function processMessage(string $from, string $to, string $subject, string $body): void
+    private function processMessage(string $from, string $to, string $subject, string $body, array $attachments = []): void
     {
         $method = new ReflectionMethod(PollInboundMail::class, 'processMessage');
-        $method->invoke(new PollInboundMail, $from, $to, $subject, $body);
+        $method->invoke(new PollInboundMail, $from, $to, $subject, $body, $attachments);
     }
 
     public function test_mail_to_an_address_with_a_forwarding_rule_is_forwarded_unconditionally(): void
@@ -53,6 +53,31 @@ class InboundMailContactRedirectTest extends TestCase
         // So a rule's traffic can be traced back to which inbound address
         // triggered it — see MailForwardingRule::lastForwardedAt().
         $this->assertSame('info@example.com', $log->alias);
+    }
+
+    public function test_a_rule_forwards_the_original_messages_attachments(): void
+    {
+        MailForwardingRule::create(['from_address' => 'info@example.com', 'to_addresses' => 'club@gmail.example']);
+
+        $message = $this->createMock(Message::class);
+        $message->method('to')->willReturnSelf();
+        $message->method('replyTo')->willReturnSelf();
+        $message->method('subject')->willReturnSelf();
+        $message->expects($this->once())->method('attachData')
+            ->with('PDF-BYTES', 'invoice.pdf', ['mime' => 'application/pdf'])
+            ->willReturnSelf();
+
+        Mail::shouldReceive('html')
+            ->once()
+            ->withArgs(function ($html, $callback) use ($message): bool {
+                $callback($message);
+
+                return true;
+            });
+
+        $this->processMessage('random.stranger@external.test', 'info@example.com', 'Invoice', 'See attached', [
+            ['filename' => 'invoice.pdf', 'mime' => 'application/pdf', 'content' => 'PDF-BYTES'],
+        ]);
     }
 
     public function test_a_rule_can_forward_to_more_than_one_target(): void
