@@ -41,21 +41,28 @@ class MailBalancer
      * counter) so a deploy's `artisan optimize:clear` — which runs every
      * time and flushes the cache — can never reset rotation back to the
      * first provider or silently blow past a daily cap.
+     *
+     * @param  array<int, string>  $exclude  Providers to skip even if they'd
+     *                                       otherwise win — e.g. VerifyBrevoDelivery retrying a send Brevo
+     *                                       itself rejected excludes 'brevo', so the retry doesn't walk
+     *                                       straight back into the same rejection.
      */
-    public static function nextProvider(): string
+    public static function nextProvider(array $exclude = []): string
     {
         $counts = static::todayCounts();
 
         $available = array_filter(
             self::LIMITS,
-            fn ($limit, $provider) => ($counts[$provider] ?? 0) < $limit && self::isConfigured($provider),
+            fn ($limit, $provider) => ! in_array($provider, $exclude, true) && ($counts[$provider] ?? 0) < $limit && self::isConfigured($provider),
             ARRAY_FILTER_USE_BOTH
         );
 
         if ($available === []) {
             // All exhausted (or unconfigured) — use mailjet anyway (local
-            // Postfix relay, needs no API key, so always sendable).
-            return 'mailjet';
+            // Postfix relay, needs no API key, so always sendable), unless
+            // the caller excluded it too, in which case there's genuinely
+            // nothing left to pick.
+            return in_array('mailjet', $exclude, true) ? '' : 'mailjet';
         }
 
         uksort($available, fn ($a, $b) => $counts[$a] <=> $counts[$b]);
@@ -99,6 +106,25 @@ class MailBalancer
     public static function lastProvider(): ?string
     {
         return self::$lastProvider;
+    }
+
+    /**
+     * The transport-level message id of the most recent send, for providers
+     * that assign one (currently just Brevo — see BrevoTransport). Set by
+     * the MessageSent listener in AppServiceProvider, right after the send
+     * that lastProvider() above already describes, so callers can log a
+     * send's provider_message_id the same way they already log its provider.
+     */
+    private static ?string $lastMessageId = null;
+
+    public static function recordMessageId(?string $id): void
+    {
+        self::$lastMessageId = $id;
+    }
+
+    public static function lastMessageId(): ?string
+    {
+        return self::$lastMessageId;
     }
 
     /**
@@ -297,7 +323,7 @@ class MailBalancer
     }
 
     /** The Laravel mailer name (config('mail.mailers') key) for a provider. */
-    private static function mailerNameFor(string $provider): string
+    public static function mailerNameFor(string $provider): string
     {
         return match ($provider) {
             'resend_primary' => 'resend',

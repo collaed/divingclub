@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\Group;
@@ -13,6 +14,8 @@ use Tests\TestCase;
 #[Group('p1')]
 class BrevoTransportTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -37,6 +40,17 @@ class BrevoTransportTest extends TestCase
                 && $request['to'][0]['email'] === 'member@example.com'
                 && str_contains($request['htmlContent'], 'Hello there');
         });
+    }
+
+    public function test_captures_brevos_message_id_for_later_delivery_verification(): void
+    {
+        Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 'abc123'], 201)]);
+
+        $sent = Mail::mailer('brevo')->html('<p>Hello there</p>', function ($m) {
+            $m->to('member@example.com')->from('club@clubcep.eu')->subject('Test subject');
+        });
+
+        $this->assertSame('abc123', $sent?->getMessageId());
     }
 
     public function test_throws_when_brevo_rejects_the_send(): void

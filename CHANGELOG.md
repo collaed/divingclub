@@ -5,6 +5,15 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+### Fixed
+- Brevo can accept a send and only reject it later (e.g. an unverified
+  sending domain) — invisible to the moment it was sent, so the message
+  silently never arrived while still showing as sent. Every Brevo send is
+  now double-checked a couple of minutes later against Brevo's own
+  delivery records; a confirmed rejection is automatically retried on a
+  different mail provider and the log entry is corrected to show the
+  real failure.
+
 ## 2026-12-16 — prod at 5bc86ab5
 
 ### Fixed

@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $authorized
  * @property string|null $attempts
  * @property string|null $error
+ * @property string|null $provider_message_id
  * @property string|null $batch_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -48,7 +49,7 @@ class EmailLog extends Model
 
     protected $table = 'email_log';
 
-    protected $fillable = ['event_id', 'user_id', 'to_email', 'alias', 'from_name', 'from_email', 'subject', 'body', 'template_slug', 'status', 'direction', 'authorized', 'attempts', 'error', 'provider', 'batch_id'];
+    protected $fillable = ['event_id', 'user_id', 'to_email', 'alias', 'from_name', 'from_email', 'subject', 'body', 'template_slug', 'status', 'direction', 'authorized', 'attempts', 'error', 'provider', 'provider_message_id', 'batch_id'];
 
     /** @return BelongsTo<Event, $this> */
     public function event(): BelongsTo

@@ -303,6 +303,7 @@ class PollInboundMail implements ShouldQueue
                 'authorized' => ! $filtered['needs_review'],
                 'error' => $error,
                 'provider' => MailBalancer::lastProvider(),
+                'provider_message_id' => MailBalancer::lastMessageId(),
                 'batch_id' => $batchId,
             ]);
         }
@@ -345,6 +346,7 @@ class PollInboundMail implements ShouldQueue
                 'alias' => $to, 'body' => $displayBody, 'status' => $status,
                 'direction' => 'inbound', 'authorized' => true, 'error' => $error,
                 'provider' => MailBalancer::lastProvider(),
+                'provider_message_id' => MailBalancer::lastMessageId(),
                 'batch_id' => $batchId,
             ]);
         }

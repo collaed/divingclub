@@ -139,6 +139,19 @@ class MailBalancerHistoryTest extends TestCase
         $this->assertNotContains('brevo', $picks);
     }
 
+    /**
+     * VerifyBrevoDelivery retries a Brevo-rejected send by excluding 'brevo'
+     * from the pick — this confirms exclude works for any provider(s),
+     * including the otherwise-unconditional mailjet fallback, so a caller
+     * that excludes everything gets a clear "nothing available" signal
+     * rather than a provider it explicitly ruled out.
+     */
+    public function test_next_provider_can_exclude_the_mailjet_fallback_too(): void
+    {
+        $this->assertSame('', MailBalancer::nextProvider(['mailjet', 'resend_primary', 'resend_secondary', 'brevo']));
+        $this->assertSame('mailjet', MailBalancer::nextProvider(['resend_primary', 'resend_secondary', 'brevo']));
+    }
+
     public function test_rotation_survives_a_cache_flush(): void
     {
         // A deploy runs `artisan optimize:clear`, which flushes the cache —

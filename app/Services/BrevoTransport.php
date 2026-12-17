@@ -57,6 +57,15 @@ class BrevoTransport extends AbstractTransport
         if (! $response->successful()) {
             throw new TransportException('Brevo send failed ('.$response->status().'): '.$response->body());
         }
+
+        // Brevo accepts the send here and only validates it (e.g. sender
+        // domain authentication) asynchronously — a rejection never shows up
+        // in this response. Keep its messageId so a later check against
+        // Brevo's own events API (see VerifyBrevoDelivery) can look up what
+        // actually happened to this specific message.
+        if ($messageId = $response->json('messageId')) {
+            $message->setMessageId($messageId);
+        }
     }
 
     public function __toString(): string

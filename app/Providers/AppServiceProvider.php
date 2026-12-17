@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Auth\DivingClubUserProvider;
 use App\Jobs\ResolveLoginGeo;
+use App\Jobs\VerifyBrevoDelivery;
 use App\Models\EmailLog;
 use App\Models\LoginRecord;
 use App\Models\ThemeSetting;
@@ -201,6 +202,45 @@ class AppServiceProvider extends ServiceProvider
             MailBalancer::configureForNext();
         });
 
+        // Brevo's API can accept a send and only reject it later (e.g.
+        // unverified sender domain) — invisible to the synchronous response
+        // that made every such send log as "forwarded" (see incident of
+        // 2026-12-16). Stash the messageId Brevo assigned (so callers can
+        // log it on their EmailLog row the same way they already log
+        // lastProvider()) and schedule a delayed re-check against Brevo's
+        // own events API once it's actually had time to validate the send —
+        // carrying along what the message actually said, so a confirmed
+        // rejection can be retried on a different provider instead of just
+        // reported.
+        Event::listen(MessageSent::class, function (MessageSent $event): void {
+            if (MailBalancer::lastProvider() !== 'brevo') {
+                MailBalancer::recordMessageId(null);
+
+                return;
+            }
+
+            $id = $event->sent->getMessageId();
+            MailBalancer::recordMessageId($id ?: null);
+
+            if (! $id) {
+                return;
+            }
+
+            $message = $event->message;
+            $to = collect($message->getTo())->map(fn ($a) => ['address' => $a->getAddress(), 'name' => $a->getName() ?: null])->all();
+            $from = collect($message->getFrom())->map(fn ($a) => ['address' => $a->getAddress(), 'name' => $a->getName() ?: null])->first();
+            $replyTo = collect($message->getReplyTo())->map(fn ($a) => $a->getAddress())->first();
+
+            VerifyBrevoDelivery::dispatch(
+                $id,
+                $to,
+                $from,
+                $replyTo,
+                $message->getSubject() ?? '',
+                $message->getHtmlBody() ?: ''
+            )->delay(now()->addMinutes(2));
+        });
+
         // Default Reply-To (admin/settings → Technical → Email & Forwarding)
         // — only when the send didn't already set its own (e.g. inbound
         // forwarding replies to the original sender). Applied per-send via
@@ -240,6 +280,8 @@ class AppServiceProvider extends ServiceProvider
                         'from_name' => collect($message->getFrom())->map(fn ($a) => $a->getName())->first() ?: null,
                         'status' => 'sent',
                         'direction' => 'outbound',
+                        'provider' => MailBalancer::lastProvider(),
+                        'provider_message_id' => MailBalancer::lastMessageId(),
                     ]);
                 } catch (\Throwable $e) {
                     report($e);
