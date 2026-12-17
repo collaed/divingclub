@@ -5,6 +5,8 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-17 — prod at d3d67f58
+
 ### Fixed
 - Brevo can accept a send and only reject it later (e.g. an unverified
   sending domain) — invisible to the moment it was sent, so the message
