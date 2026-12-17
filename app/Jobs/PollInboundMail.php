@@ -130,11 +130,13 @@ class PollInboundMail implements ShouldQueue
         $messages = [];
         foreach (imap_search($imap, 'UNSEEN') ?: [] as $num) {
             $hdr = imap_headerinfo($imap, $num);
+            $struct = imap_fetchstructure($imap, $num);
             $messages[] = [
                 'from' => strtolower($hdr->from[0]->mailbox.'@'.$hdr->from[0]->host),
                 'to' => strtolower($hdr->to[0]->mailbox.'@'.$hdr->to[0]->host),
                 'subject' => $this->decodeImapSubject($hdr->subject ?? ''),
                 'body' => $this->getImapBody($imap, $num),
+                'attachments' => isset($struct->parts) ? $this->extractImapAttachments($imap, $num, $struct->parts, '') : [],
             ];
             imap_setflag_full($imap, (string) $num, '\\Seen');
         }
@@ -163,18 +165,49 @@ class PollInboundMail implements ShouldQueue
             return $this->decodeImapPart(imap_body($imap, $num), $struct->encoding ?? 0);
         }
 
-        foreach ($struct->parts as $i => $part) {
-            if ($part->subtype === 'HTML') {
-                return $this->decodeImapPart(imap_fetchbody($imap, $num, (string) ($i + 1)), $part->encoding ?? 0);
+        $leaves = $this->collectImapLeaves($struct->parts, '');
+
+        foreach ($leaves as $leaf) {
+            if ($leaf['subtype'] === 'HTML') {
+                return $this->decodeImapPart(imap_fetchbody($imap, $num, $leaf['section']), $leaf['encoding']);
             }
         }
-        foreach ($struct->parts as $i => $part) {
-            if ($part->subtype === 'PLAIN') {
-                return '<pre>'.e($this->decodeImapPart(imap_fetchbody($imap, $num, (string) ($i + 1)), $part->encoding ?? 0)).'</pre>';
+        foreach ($leaves as $leaf) {
+            if ($leaf['subtype'] === 'PLAIN') {
+                return '<pre>'.e($this->decodeImapPart(imap_fetchbody($imap, $num, $leaf['section']), $leaf['encoding'])).'</pre>';
             }
         }
 
         return imap_body($imap, $num);
+    }
+
+    /**
+     * Walks an IMAP BODYSTRUCTURE tree and returns every leaf (non-MULTIPART)
+     * part's section number ("1", "2", or dotted "1.1" for a part nested
+     * inside e.g. a MULTIPART/ALTERNATIVE), descending into any nested
+     * MULTIPART part instead of stopping at the first level — same fix as
+     * collectMultipartLeaves() for maildir mode.
+     *
+     * @param  array<int, object>  $parts
+     * @return list<array{subtype: string, section: string, encoding: int}>
+     */
+    private function collectImapLeaves(array $parts, string $prefix): array
+    {
+        $leaves = [];
+
+        foreach ($parts as $i => $part) {
+            $section = $prefix !== '' ? "{$prefix}.".($i + 1) : (string) ($i + 1);
+
+            if ($part->type === 1 && isset($part->parts)) { // 1 = TYPEMULTIPART
+                $leaves = [...$leaves, ...$this->collectImapLeaves($part->parts, $section)];
+
+                continue;
+            }
+
+            $leaves[] = ['subtype' => $part->subtype, 'section' => $section, 'encoding' => $part->encoding ?? 0];
+        }
+
+        return $leaves;
     }
 
     private function decodeImapPart(string $body, int $encoding): string
@@ -184,6 +217,58 @@ class PollInboundMail implements ShouldQueue
             4 => quoted_printable_decode($body),
             default => $body,
         };
+    }
+
+    /**
+     * @param  array<int, object>  $parts
+     * @return array<int, array{filename: string, mime: string, content: string}>
+     */
+    private function extractImapAttachments(Connection $imap, int $num, array $parts, string $prefix): array
+    {
+        $attachments = [];
+
+        foreach ($parts as $i => $part) {
+            $section = $prefix !== '' ? "{$prefix}.".($i + 1) : (string) ($i + 1);
+
+            if ($part->type === 1 && isset($part->parts)) {
+                $attachments = [...$attachments, ...$this->extractImapAttachments($imap, $num, $part->parts, $section)];
+
+                continue;
+            }
+
+            $filename = $this->imapPartFilename($part);
+            if ($filename === null) {
+                continue;
+            }
+
+            $attachments[] = [
+                'filename' => $filename,
+                'mime' => $this->imapMimeType($part),
+                'content' => $this->decodeImapPart(imap_fetchbody($imap, $num, $section), $part->encoding ?? 0),
+            ];
+        }
+
+        return $attachments;
+    }
+
+    private function imapPartFilename(object $part): ?string
+    {
+        foreach ([...($part->dparameters ?? []), ...($part->parameters ?? [])] as $p) {
+            if (in_array(strtolower($p->attribute), ['filename', 'name'], true)) {
+                return $this->decodeMimeHeader($p->value);
+            }
+        }
+
+        return null;
+    }
+
+    private function imapMimeType(object $part): string
+    {
+        $primary = match ($part->type) {
+            0 => 'text', 2 => 'message', 4 => 'audio', 5 => 'image', 6 => 'video', default => 'application',
+        };
+
+        return strtolower("{$primary}/{$part->subtype}");
     }
 
     // ─── Message processing ────────────────────────────────
@@ -205,7 +290,7 @@ class PollInboundMail implements ShouldQueue
             ->whereRaw('LOWER(from_address) = ?', [strtolower($to)])
             ->first();
         if ($rule) {
-            $this->forwardViaRule($from, $to, $subject, $body, $rule);
+            $this->forwardViaRule($from, $to, $subject, $body, $rule, $attachments);
 
             return;
         }
@@ -281,7 +366,12 @@ class PollInboundMail implements ShouldQueue
             $recipientBody = $body.MailAliasService::footerHtml($contactTokens[$email] ?? null);
 
             try {
-                Mail::html($recipientBody, fn ($m) => $m->to($email)->replyTo($from)->subject($finalSubject));
+                Mail::html($recipientBody, function ($m) use ($email, $from, $finalSubject, $attachments) {
+                    $m->to($email)->replyTo($from)->subject($finalSubject);
+                    foreach ($attachments as $attachment) {
+                        $m->attachData($attachment['content'], $attachment['filename'], ['mime' => $attachment['mime']]);
+                    }
+                });
                 $sent++;
             } catch (\Throwable $e) {
                 $status = 'failed';
@@ -319,7 +409,7 @@ class PollInboundMail implements ShouldQueue
      * bureau/instructor sender check entirely — just forward it,
      * unconditionally, to every target the rule lists.
      */
-    private function forwardViaRule(string $from, string $to, string $subject, string $body, MailForwardingRule $rule): void
+    private function forwardViaRule(string $from, string $to, string $subject, string $body, MailForwardingRule $rule, array $attachments = []): void
     {
         // One EmailLog row per target (not one for the whole rule) — same
         // reasoning as processMessage()'s forwarding loop: a failure on one
@@ -333,7 +423,12 @@ class PollInboundMail implements ShouldQueue
             $error = "Redirected to {$target}";
 
             try {
-                Mail::html($body, fn ($m) => $m->to($target)->replyTo($from)->subject($subject));
+                Mail::html($body, function ($m) use ($target, $from, $subject, $attachments) {
+                    $m->to($target)->replyTo($from)->subject($subject);
+                    foreach ($attachments as $attachment) {
+                        $m->attachData($attachment['content'], $attachment['filename'], ['mime' => $attachment['mime']]);
+                    }
+                });
             } catch (\Throwable $e) {
                 $status = 'failed';
                 $error = "Redirect to {$target} failed: {$e->getMessage()}";
@@ -455,29 +550,60 @@ class PollInboundMail implements ShouldQueue
     private function parseRawBody(string $raw): string
     {
         $parts = preg_split('/\r?\n\r?\n/', $raw, 2);
+        $headers = $parts[0] ?? '';
         $body = $parts[1] ?? '';
 
-        if (preg_match('/boundary="?([^"\s;]+)"?/i', $parts[0] ?? '', $m)) {
-            $boundary = $m[1];
-            foreach (explode("--{$boundary}", $body) as $section) {
-                if (stripos($section, 'text/html') !== false) {
-                    $sp = preg_split('/\r?\n\r?\n/', $section, 2);
+        $leaves = preg_match('/boundary="?([^"\s;]+)"?/i', $headers, $m)
+            ? $this->collectMultipartLeaves($body, $m[1])
+            : [['headers' => $headers, 'body' => $body]];
 
-                    return $this->decodeRawPart($sp[1] ?? '', $section);
-                }
+        foreach ($leaves as $leaf) {
+            if (stripos($leaf['headers'], 'text/html') !== false) {
+                return $this->decodeRawPart($leaf['body'], $leaf['headers']);
             }
-            foreach (explode("--{$boundary}", $body) as $section) {
-                if (stripos($section, 'text/plain') !== false) {
-                    $sp = preg_split('/\r?\n\r?\n/', $section, 2);
-
-                    return '<pre>'.e($this->decodeRawPart($sp[1] ?? '', $section)).'</pre>';
-                }
+        }
+        foreach ($leaves as $leaf) {
+            if (stripos($leaf['headers'], 'text/plain') !== false) {
+                return '<pre>'.e($this->decodeRawPart($leaf['body'], $leaf['headers'])).'</pre>';
             }
         }
 
-        return stripos($parts[0] ?? '', 'text/html') !== false
-            ? $this->decodeRawPart($body, $parts[0] ?? '')
-            : '<pre>'.e($this->decodeRawPart($body, $parts[0] ?? '')).'</pre>';
+        return stripos($headers, 'text/html') !== false
+            ? $this->decodeRawPart($body, $headers)
+            : '<pre>'.e($this->decodeRawPart($body, $headers)).'</pre>';
+    }
+
+    /**
+     * Splits a multipart body on its boundary and returns every leaf
+     * (non-multipart) part's [headers, body], descending into any nested
+     * multipart/* part — e.g. a multipart/alternative text+html pair
+     * sitting inside an outer multipart/mixed alongside attachments —
+     * instead of treating that nested part's own raw, still-undecoded
+     * content (boundary markers and all) as if it were already a leaf.
+     *
+     * @return list<array{headers: string, body: string}>
+     */
+    private function collectMultipartLeaves(string $body, string $boundary): array
+    {
+        $leaves = [];
+
+        foreach (explode("--{$boundary}", $body) as $section) {
+            $sp = preg_split('/\r?\n\r?\n/', $section, 2);
+            $partHeaders = $sp[0] ?? '';
+            $partBody = $sp[1] ?? '';
+
+            if (preg_match('/Content-Type:\s*multipart\/[^;]+;.*?boundary="?([^"\s;]+)"?/is', $partHeaders, $nm)) {
+                $leaves = [...$leaves, ...$this->collectMultipartLeaves($partBody, $nm[1])];
+
+                continue;
+            }
+
+            if (trim($partHeaders) !== '') {
+                $leaves[] = ['headers' => $partHeaders, 'body' => $partBody];
+            }
+        }
+
+        return $leaves;
     }
 
     private function decodeRawPart(string $body, string $headers): string
