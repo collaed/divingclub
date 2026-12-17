@@ -5,6 +5,15 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+### Fixed
+- A forwarded mail (personal alias, or any other forwarding rule) whose
+  message had both a text+HTML body and file attachments — e.g. an
+  email forwarded with PDFs attached — came through with its body
+  garbled (stray MIME markers, undecoded characters) and every
+  attachment silently missing. Both are fixed; forwarded mail now
+  carries its attachments and a clean body regardless of how deeply
+  nested the original message's parts were.
+
 ## 2026-12-16 — prod at 5bc86ab5
 
 ### Fixed
