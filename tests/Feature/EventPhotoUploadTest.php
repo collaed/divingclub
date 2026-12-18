@@ -64,6 +64,28 @@ class EventPhotoUploadTest extends TestCase
         $photo = EventPhoto::first();
         $this->assertStringStartsWith('event-photos/'.$this->event->id.'/', $photo->path);
         $this->assertNotNull($photo->mime_type);
+        $this->assertNotNull($photo->thumbnail_path);
+        $this->assertStringContainsString('/thumbs/', $photo->thumbnail_path);
+        Storage::disk('public')->assertExists($photo->thumbnail_path);
+        $this->assertNotEquals($photo->url, $photo->thumb_url);
+    }
+
+    /** A source Intervention Image can't decode (e.g. HEIC on a GD-only install) must not block the upload. */
+    public function test_upload_with_undecodable_image_still_stores_the_photo(): void
+    {
+        $response = $this->actingAs($this->user)->post(
+            route('events.photo.upload', $this->event),
+            [
+                'photos' => [UploadedFile::fake()->create('dive.heic', 50, 'image/heic')],
+                'gdpr_consent' => '1',
+            ]
+        );
+
+        $response->assertRedirect();
+        $this->assertDatabaseCount('event_photos', 1);
+        $photo = EventPhoto::first();
+        $this->assertNull($photo->thumbnail_path);
+        $this->assertEquals($photo->url, $photo->thumb_url);
     }
 
     public function test_upload_video_file(): void

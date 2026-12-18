@@ -17,6 +17,19 @@ What reached production, newest first. Conventions are in
   sender who already has a permanent personal alias gets that address
   instead of a new one. Replies are guarded against auto-reply loops,
   bounce loops, and forwarding storms (rate-limited, bureau notified).
+- Event photo thumbnails: newly uploaded photos now get a small (480px)
+  thumbnail generated for gallery grids, instead of loading the full-size
+  original every time. Stored originals are also recompressed to JPEG
+  quality 85 on upload (only kept if actually smaller than the source).
+  A `photos:scan --thumbnails --compress` command backfills both for
+  existing photos.
+
+### Fixed
+- Dates and times shown across the app (event schedules, vote windows,
+  audit logs, document dispatch, newsletters, backups, security-fiche
+  PDFs, trip-settlement PDFs, …) were off by the current UTC offset
+  (1h in winter, 2h in summer) — they're now rendered in the club's own
+  timezone (Europe/Luxembourg) everywhere, including PDF exports.
 
 ## 2026-12-17 — prod at d3d67f58
 

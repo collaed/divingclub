@@ -33,7 +33,7 @@
         @foreach($card->comments as $comment)
             <div class="small mb-1">
                 <span class="dc-user-initials" style="width:20px;height:20px;font-size:0.65rem">{{ $comment->user?->initials() ?? '?' }}</span>
-                <span class="text-muted">{{ $comment->created_at->format('d/m/Y H:i') }}</span>
+                <span class="text-muted">@localdate($comment->created_at, 'd/m/Y H:i')</span>
                 {{ $comment->body }}
             </div>
         @endforeach

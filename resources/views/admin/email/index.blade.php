@@ -41,7 +41,7 @@
                                 <td class="small">{{ $l->to_email }}</td>
                                 <td class="small">{{ Str::limit($l->subject, 30) }}</td>
                                 <td><span class="badge bg-{{ $l->status === 'sent' ? 'success' : ($l->status === 'failed' ? 'danger' : 'warning') }}" style="font-size:0.6rem">{{ $l->status }}</span></td>
-                                <td class="small">{{ $l->created_at->format('d/m H:i') }}</td>
+                                <td class="small">@localdate($l->created_at, 'd/m H:i')</td>
                             </tr>
                         @endforeach
                         </tbody>

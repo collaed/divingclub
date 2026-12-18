@@ -15,7 +15,7 @@
                 <div class="card-body">
                     @if($manifest)
                         <table class="table table-sm table-borderless mb-0">
-                            <tr><th class="text-muted" style="width:160px">{{ __('Created') }}</th><td>{{ \Carbon\Carbon::parse($manifest['created_at'])->format('d/m/Y H:i:s') }}</td></tr>
+                            <tr><th class="text-muted" style="width:160px">{{ __('Created') }}</th><td>@localdate($manifest['created_at'], 'd/m/Y H:i:s')</td></tr>
                             <tr><th class="text-muted">{{ __('Archive size') }}</th><td>{{ $size_human }}</td></tr>
                             <tr><th class="text-muted">{{ __('DB driver') }}</th><td><span class="badge bg-primary">{{ $manifest['driver'] }}</span> {{ $manifest['database'] }}</td></tr>
                             <tr><th class="text-muted">{{ __('Total rows') }}</th><td>{{ number_format($manifest['total_rows']) }}</td></tr>

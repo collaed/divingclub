@@ -18,6 +18,8 @@ use App\Models\EventPhoto;
 use App\Models\User;
 use App\Services\FaceDetectionService;
 use App\Services\ImageQualityService;
+use App\Services\PhotoCompressionService;
+use App\Services\PhotoThumbnailService;
 use Illuminate\Console\Command;
 use Illuminate\Http\File;
 use Illuminate\Support\Facades\Storage;
@@ -33,7 +35,7 @@ class ImportPhotos extends Command
 
     protected $description = 'Import photos from a local directory into an event';
 
-    public function handle(ImageQualityService $quality, FaceDetectionService $faces): int
+    public function handle(ImageQualityService $quality, FaceDetectionService $faces, PhotoThumbnailService $thumbnails, PhotoCompressionService $compression): int
     {
         $event = Event::findOrFail($this->argument('event'));
         $dir = $this->argument('directory');
@@ -62,6 +64,7 @@ class ImportPhotos extends Command
 
         foreach ($files as $file) {
             $path = Storage::disk('public')->putFile("event-photos/{$event->id}", new File($file));
+            ['path' => $path] = $compression->compress($path, (string) mime_content_type($file));
 
             $score = $quality->score($file);
             $hasFaces = $faces->hasFaces($file);
@@ -73,6 +76,7 @@ class ImportPhotos extends Command
                 'caption' => null,
                 'quality_score' => $score,
                 'has_faces' => $hasFaces,
+                'thumbnail_path' => $thumbnails->generate($path),
                 'approved' => $this->option('approve'),
                 'gdpr_consent' => true,
             ]);

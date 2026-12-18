@@ -19,9 +19,9 @@
     <h1>{{ __('Eligible-voter list') }} — {{ $group->title }}</h1>
     <p class="meta">
         {{ __('Cotisation season') }}: {{ $seasonYear }}
-        &nbsp;·&nbsp; {{ __('Opens') }}: {{ $group->opens_at?->format('d/m/Y H:i') ?? '—' }}
-        &nbsp;·&nbsp; {{ __('Closes') }}: {{ $group->closes_at?->format('d/m/Y H:i') ?? '—' }}
-        &nbsp;·&nbsp; {{ __('Generated') }}: {{ now()->format('d/m/Y H:i') }}
+        &nbsp;·&nbsp; {{ __('Opens') }}: {{ $group->opens_at ? \App\Helpers\LocalDateFormatter::format($group->opens_at) : '—' }}
+        &nbsp;·&nbsp; {{ __('Closes') }}: {{ $group->closes_at ? \App\Helpers\LocalDateFormatter::format($group->closes_at) : '—' }}
+        &nbsp;·&nbsp; {{ __('Generated') }}: @localdate(now())
         &nbsp;·&nbsp; {{ __('Total') }}: {{ $tokens->count() }}
     </p>
 

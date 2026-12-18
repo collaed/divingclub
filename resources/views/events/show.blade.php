@@ -606,7 +606,7 @@
                             <div class="border-bottom p-2 small">
                                 <div class="d-flex justify-content-between text-muted" style="font-size:0.7rem">
                                     <span>{{ $mail->from_name ?? $mail->user?->name ?? __('System') }} @if($mail->from_email)<{{ $mail->from_email }}>@endif</span>
-                                    <span>{{ $mail->created_at->format('d/m/Y H:i') }}</span>
+                                    <span>@localdate($mail->created_at, 'd/m/Y H:i')</span>
                                 </div>
                                 <div class="fw-bold">{{ $mail->subject }}</div>
                                 <div class="text-muted mt-1" style="font-size:0.7rem">

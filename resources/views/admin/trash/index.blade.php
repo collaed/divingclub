@@ -52,7 +52,7 @@
                     @endif
 
                     @unless($cancelledMode)
-                        <td class="small text-muted text-nowrap">{{ $row->deleted_at?->format('d/m/Y H:i') }}</td>
+                        <td class="small text-muted text-nowrap">@localdate($row->deleted_at, 'd/m/Y H:i')</td>
                         <td class="small text-muted">{{ $actors->get($row->id)?->user?->name ?? '—' }}</td>
                     @endunless
 

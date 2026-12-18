@@ -9,7 +9,7 @@
             <div class="row small text-muted mb-2">
                 <div class="col-auto"><strong>To:</strong> {{ $mail->to_email }}</div>
                 <div class="col-auto"><strong>From:</strong> {{ $mail->from_name }} &lt;{{ $mail->from_email }}&gt;</div>
-                <div class="col-auto"><strong>Date:</strong> {{ $mail->created_at->format('d/m/Y H:i:s') }}</div>
+                <div class="col-auto"><strong>Date:</strong> @localdate($mail->created_at, 'd/m/Y H:i:s')</div>
             </div>
             <hr>
             @if(str_contains($mail->body, '<'))

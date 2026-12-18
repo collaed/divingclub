@@ -13,8 +13,8 @@
     @php $badges = ['draft'=>'secondary','open'=>'success','closed'=>'dark']; @endphp
     <p>
         <span class="badge bg-{{ $badges[$group->status] ?? 'secondary' }} fs-6">{{ ucfirst($group->status) }}</span>
-        @if($group->opens_at) <span class="text-muted ms-2">{{ __('Opens') }}: {{ $group->opens_at->format('d/m/Y H:i') }}</span> @endif
-        @if($group->closes_at) <span class="text-muted ms-2">{{ __('Closes') }}: {{ $group->closes_at->format('d/m/Y H:i') }}</span> @endif
+        @if($group->opens_at) <span class="text-muted ms-2">{{ __('Opens') }}: @localdate($group->opens_at)</span> @endif
+        @if($group->closes_at) <span class="text-muted ms-2">{{ __('Closes') }}: @localdate($group->closes_at)</span> @endif
     </p>
     @if($group->description)<p class="text-muted">{{ $group->description }}</p>@endif
 

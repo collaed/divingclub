@@ -126,7 +126,7 @@
     </p>
 
     <div class="footer">
-        {{ __('Generated') }} {{ now()->format('d/m/Y H:i') }} — {{ config('app.name') }}
+        {{ __('Generated') }} @localdate(now()) — {{ config('app.name') }}
         @if($event->settlement_status === 'closed')
             — <strong>{{ __('LEDGER CLOSED') }}</strong>
         @else

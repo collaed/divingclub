@@ -55,7 +55,7 @@
                     GPS: {{ number_format($site->latitude, 5) }}, {{ number_format($site->longitude, 5) }}<br>
                 @endif
             @endif
-            Généré le {{ now()->format('d/m/Y H:i') }}
+            Généré le @localdate(now(), 'd/m/Y H:i')
         </td>
     </tr>
 </table>

@@ -26,7 +26,7 @@
         @if($token->is_consumed && ! $group->votes->contains(fn($v) => $v->allow_change))
             <div class="alert alert-success text-center mb-4">
                 <strong>✅ {{ __('Your vote has already been recorded.') }}</strong><br>
-                <small class="text-muted">{{ __('Submitted on') }} {{ $token->consumed_at?->format('d/m/Y H:i') }}</small>
+                <small class="text-muted">{{ __('Submitted on') }} @localdate($token->consumed_at, 'd/m/Y H:i')</small>
             </div>
 
             @foreach($group->votes as $vote)
