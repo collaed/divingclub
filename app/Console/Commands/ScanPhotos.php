@@ -82,9 +82,14 @@ class ScanPhotos extends Command
             $updates = [];
             $currentPath = $photo->path;
             $currentMime = $photo->mime_type;
+            // mime_type is frequently empty for photos from older imports even
+            // though the file is a real image — mirror EventPhoto::isVideo()'s
+            // own convention of treating anything not explicitly "video/" as
+            // not a video, rather than requiring "image/" to be set.
+            $isVideo = str_starts_with($currentMime ?? '', 'video/');
 
-            if ($doCompress && str_starts_with($currentMime ?? '', 'image/')) {
-                $compressed = $compressionService->compress($currentPath, $currentMime);
+            if ($doCompress && ! $isVideo) {
+                $compressed = $compressionService->compress($currentPath, $currentMime ?? '');
                 if ($compressed['path'] !== $currentPath) {
                     $updates['path'] = $currentPath = $compressed['path'];
                     $updates['mime_type'] = $currentMime = $compressed['mime'];
@@ -102,7 +107,7 @@ class ScanPhotos extends Command
                     $facesFound++;
                 }
             }
-            if ($doThumbnails && str_starts_with($currentMime ?? '', 'image/') && ($force || ! $photo->thumbnail_path)) {
+            if ($doThumbnails && ! $isVideo && ($force || ! $photo->thumbnail_path)) {
                 $updates['thumbnail_path'] = $thumbnailService->generate($currentPath);
                 if ($updates['thumbnail_path']) {
                     $thumbnailsGenerated++;

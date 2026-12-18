@@ -50,8 +50,23 @@ class ScanPhotosCommandTest extends TestCase
         $this->assertLessThan($originalSize, Storage::disk('public')->size($photo->path));
     }
 
+    /** Older imports often left mime_type empty even though the file is a real image. */
+    public function test_backfill_still_processes_photos_with_an_empty_mime_type(): void
+    {
+        $original = $this->gradientJpeg(98);
+        $photo = $this->seedPhoto($original, mime: '');
+        $originalSize = strlen($original);
+
+        $this->artisan('photos:scan', ['--thumbnails' => true, '--compress' => true])->assertExitCode(0);
+
+        $photo->refresh();
+        $this->assertNotNull($photo->thumbnail_path);
+        Storage::disk('public')->assertExists($photo->thumbnail_path);
+        $this->assertLessThan($originalSize, Storage::disk('public')->size($photo->path));
+    }
+
     /** Seed a fresh event + photo backed by a real stored image, returning the model. */
-    private function seedPhoto(string $jpegBytes): EventPhoto
+    private function seedPhoto(string $jpegBytes, string $mime = 'image/jpeg'): EventPhoto
     {
         Storage::fake('public');
 
@@ -83,7 +98,7 @@ class ScanPhotosCommandTest extends TestCase
             'event_id' => $event->id,
             'uploaded_by' => $user->id,
             'path' => $path,
-            'mime_type' => 'image/jpeg',
+            'mime_type' => $mime,
             'quality_score' => 50,
             'has_faces' => false,
             'gdpr_consent' => true,
