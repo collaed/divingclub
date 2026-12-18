@@ -9,6 +9,7 @@ use App\Http\Requests\StoreMaintenanceRuleRequest;
 use App\Http\Requests\StoreMedicalRuleRequest;
 use App\Http\Requests\StoreMembershipFeeRequest;
 use App\Models\EquipmentMaintenanceRule;
+use App\Models\ExternalContact;
 use App\Models\Federation;
 use App\Models\MailForwardingRule;
 use App\Models\MedicalComplianceRule;
@@ -41,6 +42,7 @@ class SettingsController extends Controller
             'statusSets' => StatusSet::with('statuses')->orderBy('name')->get(),
             'forwardingRules' => MailForwardingRule::whereNull('user_id')->orderBy('from_address')->get(),
             'personalAliases' => MailForwardingRule::whereNotNull('user_id')->with('user.detail')->orderBy('from_address')->get(),
+            'externalContacts' => ExternalContact::orderBy('email')->get(),
         ]);
     }
 
@@ -275,7 +277,7 @@ class SettingsController extends Controller
     {
         abort_unless(auth()->user()?->can('manage settings'), 403);
 
-        $allowed = ['primary_color', 'secondary_color', 'accent_color', 'header_gradient_start', 'header_gradient_end', 'footer_bg', 'body_bg', 'body_color', 'logo_text', 'logo_emoji', 'logo_accent_text', 'logo_plain_text', 'club_full_name', 'layout_width', 'card_style', 'header_bubbles', 'winter_mode', 'preset', 'club_iban', 'club_bic', 'club_email', 'club_address', 'club_phone', 'club_country', 'club_bank_name', 'dues_cutoff_grace_days', 'fee_taper_reference_date', 'warehouse_address', 'warehouse_lat', 'warehouse_lon', 'club_short_code', 'social_auto_publish', 'fb_group_is_closed', 'fb_group_id', 'fb_publish_enabled', 'ig_publish_enabled', 'ig_account_id', 'license_key', 'ui_style', 'ui_show_icons', 'training_locations', 'social_facebook', 'social_instagram', 'social_youtube', 'social_tiktok', 'social_whatsapp', 'social_x', 'newsletter_article_base_url', 'newsletter_font', 'default_locale', 'site_layout', 'landing_cta_text', 'landing_cta_url', 'landing_cta_until', 'mail_from_address', 'mail_from_name', 'mail_reply_to', 'mail_inbound_address', 'mail_bare_aliases', 'mail_personal_alias_cc'];
+        $allowed = ['primary_color', 'secondary_color', 'accent_color', 'header_gradient_start', 'header_gradient_end', 'footer_bg', 'body_bg', 'body_color', 'logo_text', 'logo_emoji', 'logo_accent_text', 'logo_plain_text', 'club_full_name', 'layout_width', 'card_style', 'header_bubbles', 'winter_mode', 'preset', 'club_iban', 'club_bic', 'club_email', 'club_address', 'club_phone', 'club_country', 'club_bank_name', 'dues_cutoff_grace_days', 'fee_taper_reference_date', 'warehouse_address', 'warehouse_lat', 'warehouse_lon', 'club_short_code', 'social_auto_publish', 'fb_group_is_closed', 'fb_group_id', 'fb_publish_enabled', 'ig_publish_enabled', 'ig_account_id', 'license_key', 'ui_style', 'ui_show_icons', 'training_locations', 'social_facebook', 'social_instagram', 'social_youtube', 'social_tiktok', 'social_whatsapp', 'social_x', 'newsletter_article_base_url', 'newsletter_font', 'default_locale', 'site_layout', 'landing_cta_text', 'landing_cta_url', 'landing_cta_until', 'mail_from_address', 'mail_from_name', 'mail_reply_to', 'mail_inbound_address', 'mail_bare_aliases', 'mail_personal_alias_cc', 'mail_contact_cc'];
 
         // Handle enabled_locales checkbox array separately
         if ($request->has('enabled_locales')) {
@@ -390,5 +392,64 @@ class SettingsController extends Controller
         }
 
         return back()->with('success', __('Forwarding rule deleted.'));
+    }
+
+    // --- External Contacts ---
+    public function storeExternalContact(Request $request): RedirectResponse|JsonResponse
+    {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
+        $v = $request->validate([
+            'email' => 'required|email|max:255|unique:external_contacts,email',
+            'name' => 'nullable|string|max:255',
+            'company' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:50',
+            'purpose' => 'nullable|string|max:255',
+            'notes' => 'nullable|string',
+            'category' => 'nullable|string|max:100',
+        ]);
+
+        $contact = ExternalContact::findOrCreateFor($v['email'], $v['name'] ?? null);
+        $contact->update(collect($v)->except('email')->toArray() + ['created_by' => auth()->id()]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'contact' => $contact->fresh()]);
+        }
+
+        return back()->with('success', __('External contact added.'));
+    }
+
+    public function updateExternalContact(Request $request, ExternalContact $contact): RedirectResponse|JsonResponse
+    {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
+        $v = $request->validate([
+            'name' => 'nullable|string|max:255',
+            'company' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:50',
+            'purpose' => 'nullable|string|max:255',
+            'notes' => 'nullable|string',
+            'category' => 'nullable|string|max:100',
+        ]);
+        $contact->update($v);
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'contact' => $contact->fresh()]);
+        }
+
+        return back()->with('success', __('External contact updated.'));
+    }
+
+    public function destroyExternalContact(Request $request, ExternalContact $contact): RedirectResponse|JsonResponse
+    {
+        abort_unless(auth()->user()?->can('manage settings'), 403);
+
+        $contact->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true]);
+        }
+
+        return back()->with('success', __('External contact deleted.'));
     }
 }

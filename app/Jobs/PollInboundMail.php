@@ -6,7 +6,9 @@ namespace App\Jobs;
 
 use App\Models\Document;
 use App\Models\EmailLog;
+use App\Models\ExternalContact;
 use App\Models\MailForwardingRule;
+use App\Models\ThemeSetting;
 use App\Models\User;
 use App\Services\InboundMailFilter;
 use App\Services\MailAliasService;
@@ -33,6 +35,10 @@ class PollInboundMail implements ShouldQueue
 {
     use Dispatchable, Queueable;
 
+    private const RATE_LIMIT_MAX_PER_WINDOW = 5;
+
+    private const RATE_LIMIT_WINDOW_MINUTES = 10;
+
     public function handle(): void
     {
         if (! config('services.inbound_mail.enabled')) {
@@ -53,7 +59,7 @@ class PollInboundMail implements ShouldQueue
         $processed = 0;
         foreach ($messages as $msg) {
             try {
-                $this->processMessage($msg['from'], $msg['to'], $msg['subject'], $msg['body'], $msg['attachments'] ?? []);
+                $this->processMessage($msg['from'], $msg['to'], $msg['subject'], $msg['body'], $msg['attachments'] ?? [], $msg['headers'] ?? []);
                 $processed++;
             } catch (\Throwable $e) {
                 Log::error("Inbound mail error: {$e->getMessage()}");
@@ -96,6 +102,7 @@ class PollInboundMail implements ShouldQueue
                 'subject' => $this->decodeMimeHeader($headers['subject'] ?? '(no subject)'),
                 'body' => $this->parseRawBody($raw),
                 'attachments' => $this->extractAttachments($raw),
+                'headers' => $headers,
             ];
 
             @rename($file, $curDir.'/'.basename($file).':2,S');
@@ -137,6 +144,7 @@ class PollInboundMail implements ShouldQueue
                 'subject' => $this->decodeImapSubject($hdr->subject ?? ''),
                 'body' => $this->getImapBody($imap, $num),
                 'attachments' => isset($struct->parts) ? $this->extractImapAttachments($imap, $num, $struct->parts, '') : [],
+                'headers' => $this->parseRawHeaders(imap_fetchheader($imap, $num)),
             ];
             imap_setflag_full($imap, (string) $num, '\\Seen');
         }
@@ -273,7 +281,7 @@ class PollInboundMail implements ShouldQueue
 
     // ─── Message processing ────────────────────────────────
 
-    private function processMessage(string $from, string $to, string $subject, string $body, array $attachments = []): void
+    private function processMessage(string $from, string $to, string $subject, string $body, array $attachments = [], array $headers = []): void
     {
         // cep+medical@... is a dedicated intake address, not a club alias —
         // it never forwards anywhere and bypasses the rule/alias resolution
@@ -282,6 +290,17 @@ class PollInboundMail implements ShouldQueue
         $tag = str_contains($local, '+') ? substr($local, strpos($local, '+') + 1) : $local;
         if ($tag === 'medical') {
             $this->processMedicalIntake($from, $attachments);
+
+            return;
+        }
+
+        // sas+...@... is a reusable external-contact reply proxy minted by
+        // forwardViaRule() below — distinct from the member-only "sas."
+        // dot-prefix personal-alias namespace already handled by
+        // MailForwardingRule rows. A reply here must route back to the real
+        // external address, not through the normal alias/rule resolution.
+        if (str_starts_with($local, 'sas+')) {
+            $this->forwardExternalContactReply($from, $to, $subject, $body, $attachments, $headers);
 
             return;
         }
@@ -412,6 +431,8 @@ class PollInboundMail implements ShouldQueue
      */
     private function forwardViaRule(string $from, string $to, string $subject, string $body, MailForwardingRule $rule, array $attachments = []): void
     {
+        [$replyTo, $replyToName] = $this->resolveReplyTo($from);
+
         // One EmailLog row per target (not one for the whole rule) — same
         // reasoning as processMessage()'s forwarding loop: a failure on one
         // address must not hide whether the others went through, or which
@@ -424,8 +445,8 @@ class PollInboundMail implements ShouldQueue
             $error = "Redirected to {$target}";
 
             try {
-                Mail::html($body, function ($m) use ($target, $from, $subject, $attachments) {
-                    $m->to($target)->replyTo($from)->subject($subject);
+                Mail::html($body, function ($m) use ($target, $replyTo, $replyToName, $subject, $attachments) {
+                    $m->to($target)->replyTo($replyTo, $replyToName)->subject($subject);
                     foreach ($attachments as $attachment) {
                         $m->attachData($attachment['content'], $attachment['filename'], ['mime' => $attachment['mime']]);
                     }
@@ -445,6 +466,174 @@ class PollInboundMail implements ShouldQueue
                 'batch_id' => $batchId,
             ]);
         }
+    }
+
+    /**
+     * Decides what forwardViaRule() should put in the outgoing Reply-To —
+     * never From, which stays the club's own configured default (see the
+     * external-contact-reply-routing plan). A sender who already has a
+     * permanent personal alias (sas.{name}@...) replies through that
+     * existing, stable address rather than getting a brand-new, temporary
+     * ExternalContact proxy minted for the same person.
+     *
+     * @return array{0: string, 1: string|null}
+     */
+    private function resolveReplyTo(string $from): array
+    {
+        $alias = $this->matchingPersonalAlias($from);
+        if ($alias) {
+            return [$alias->from_address, $alias->label];
+        }
+
+        $contact = ExternalContact::findOrCreateFor($from);
+        $contact->update(['last_forwarded_at' => now()]);
+
+        return [$contact->proxy_address, $contact->name];
+    }
+
+    /**
+     * Prefers the personal-alias row on the domain this app's inbound
+     * pipeline actually polls today (the "Inbound Alias Base" admin
+     * setting) when the same alias also has a mirror on another domain —
+     * see the 2026-12-17 mail-routing-sync work.
+     */
+    private function matchingPersonalAlias(string $from): ?MailForwardingRule
+    {
+        $matches = MailForwardingRule::whereNotNull('user_id')->where('enabled', true)->get()
+            ->filter(fn (MailForwardingRule $rule): bool => strtolower($rule->targets()[0] ?? '') === strtolower($from));
+
+        if ($matches->isEmpty()) {
+            return null;
+        }
+
+        $base = ThemeSetting::get('mail_inbound_address', config('club.mail_address', 'club@example.com'));
+        $preferredDomain = explode('@', $base, 2)[1] ?? null;
+
+        return $matches->first(fn (MailForwardingRule $rule): bool => $preferredDomain && str_ends_with(strtolower($rule->from_address), '@'.strtolower($preferredDomain)))
+            ?? $matches->first();
+    }
+
+    /**
+     * sas+...@...: a reply to a reusable external-contact proxy address
+     * minted by forwardViaRule() via resolveReplyTo() above. Guards against
+     * auto-replies, a two-system bounce loop, and a runaway forward storm
+     * before relaying the reply on to the real external address.
+     */
+    private function forwardExternalContactReply(string $from, string $to, string $subject, string $body, array $attachments, array $headers): void
+    {
+        $displayBody = substr($this->toDisplayText($body), 0, 5000);
+
+        $contact = ExternalContact::resolveByProxyAddress($to);
+        if (! $contact) {
+            EmailLog::create([
+                'to_email' => $to, 'from_email' => $from, 'subject' => $subject,
+                'body' => $displayBody, 'status' => 'rejected',
+                'direction' => 'inbound', 'error' => 'Unknown external-contact proxy address',
+            ]);
+
+            return;
+        }
+
+        if ($this->looksLikeAutoReply($headers)) {
+            EmailLog::create([
+                'to_email' => $to, 'from_email' => $from, 'subject' => $subject,
+                'alias' => $to, 'body' => $displayBody, 'status' => 'auto_reply_suppressed',
+                'direction' => 'inbound', 'authorized' => true,
+                'error' => 'Suppressed: auto-reply/auto-submitted header',
+            ]);
+
+            return;
+        }
+
+        if (ExternalContact::resolveByProxyAddress($from)) {
+            EmailLog::create([
+                'to_email' => $to, 'from_email' => $from, 'subject' => $subject,
+                'alias' => $to, 'body' => $displayBody, 'status' => 'rejected',
+                'direction' => 'inbound', 'authorized' => true,
+                'error' => 'Self-loop: sender is itself a known proxy address',
+            ]);
+
+            return;
+        }
+
+        $recentCount = EmailLog::where('alias', $to)->where('created_at', '>=', now()->subMinutes(self::RATE_LIMIT_WINDOW_MINUTES))->count();
+        if ($recentCount >= self::RATE_LIMIT_MAX_PER_WINDOW) {
+            $this->notifyRateLimited($contact, $to);
+            EmailLog::create([
+                'to_email' => $to, 'from_email' => $from, 'subject' => $subject,
+                'alias' => $to, 'body' => $displayBody, 'status' => 'rate_limited',
+                'direction' => 'inbound', 'authorized' => true,
+                'error' => 'Rate limit: more than '.self::RATE_LIMIT_MAX_PER_WINDOW.' forwards to this address in '.self::RATE_LIMIT_WINDOW_MINUTES.' minutes',
+            ]);
+
+            return;
+        }
+
+        $ccAddress = ThemeSetting::get('mail_contact_cc', config('club.contact_email'));
+        $targets = array_values(array_unique(array_filter([$contact->email, $ccAddress])));
+
+        $batchId = (string) Str::uuid();
+        foreach ($targets as $target) {
+            $status = 'forwarded';
+            $error = null;
+
+            try {
+                Mail::html($body, function ($m) use ($target, $contact, $subject, $attachments) {
+                    $m->to($target)->replyTo($contact->proxy_address, $contact->name)->subject($subject);
+                    foreach ($attachments as $attachment) {
+                        $m->attachData($attachment['content'], $attachment['filename'], ['mime' => $attachment['mime']]);
+                    }
+                });
+            } catch (\Throwable $e) {
+                $status = 'failed';
+                $error = $e->getMessage();
+                Log::warning("External-contact reply forward failed to {$target}: {$e->getMessage()}");
+            }
+
+            EmailLog::create([
+                'to_email' => $target, 'from_email' => $from, 'subject' => $subject,
+                'alias' => $to, 'body' => $displayBody, 'status' => $status,
+                'direction' => 'inbound', 'authorized' => true, 'error' => $error,
+                'provider' => MailBalancer::lastProvider(),
+                'provider_message_id' => MailBalancer::lastMessageId(),
+                'batch_id' => $batchId,
+            ]);
+        }
+
+        $contact->update(['last_forwarded_at' => now()]);
+    }
+
+    private function looksLikeAutoReply(array $headers): bool
+    {
+        if (preg_match('/auto-replied|auto-generated/i', $headers['auto-submitted'] ?? '')) {
+            return true;
+        }
+        if (isset($headers['x-autoreply']) || isset($headers['x-autorespond'])) {
+            return true;
+        }
+
+        return (bool) preg_match('/auto_reply|bulk/i', $headers['precedence'] ?? '');
+    }
+
+    /**
+     * Only one bureau notification per rate-limit window — otherwise every
+     * subsequent suppressed message in the same 10-minute window would also
+     * trip its own notification.
+     */
+    private function notifyRateLimited(ExternalContact $contact, string $to): void
+    {
+        $alreadyNotified = EmailLog::where('alias', $to)->where('status', 'rate_limited')
+            ->where('created_at', '>=', now()->subMinutes(self::RATE_LIMIT_WINDOW_MINUTES))
+            ->exists();
+        if ($alreadyNotified) {
+            return;
+        }
+
+        $bureauEmails = User::role(['bureau_master', 'bureau_technical'])->pluck('primary_email');
+        Mail::raw(
+            "Replies to {$to} (external contact {$contact->email}) are being rate-limited — more than ".self::RATE_LIMIT_MAX_PER_WINDOW.' forwards in '.self::RATE_LIMIT_WINDOW_MINUTES.' minutes. Possible mail loop or spam.',
+            fn ($m) => $m->to($bureauEmails->all())->subject('External-contact reply rate limit tripped')
+        );
     }
 
     /**

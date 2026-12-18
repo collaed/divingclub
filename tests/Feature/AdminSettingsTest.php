@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ExternalContact;
 use App\Models\Federation;
 use App\Models\MailForwardingRule;
 use App\Models\ThemeSetting;
@@ -192,6 +193,54 @@ class AdminSettingsTest extends TestCase
         $this->assertSame(1, MailForwardingRule::where('from_address', 'info@example.com')->count());
     }
 
+    public function test_guest_cannot_manage_external_contacts(): void
+    {
+        $this->post(route('admin.settings.external-contact.store'), [
+            'email' => 'contact@external.test',
+        ])->assertRedirect(route('login'));
+    }
+
+    public function test_bureau_can_crud_an_external_contact(): void
+    {
+        ThemeSetting::set('mail_inbound_address', 'club@prod.clubcep.eu');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.settings.external-contact.store'), [
+                'email' => 'contact@external.test', 'name' => 'Contact Name', 'company' => 'ACME',
+            ])
+            ->assertRedirect();
+
+        $contact = ExternalContact::where('email', 'contact@external.test')->first();
+        $this->assertNotNull($contact);
+        $this->assertSame('sas+contact-at-external.test@prod.clubcep.eu', $contact->proxy_address);
+        $this->assertSame('ACME', $contact->company);
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.settings.external-contact.update', $contact), [
+                'name' => 'Renamed', 'category' => 'Trip',
+            ])
+            ->assertRedirect();
+
+        $contact->refresh();
+        $this->assertSame('Renamed', $contact->name);
+        $this->assertSame('Trip', $contact->category);
+
+        $this->actingAs($this->admin)
+            ->delete(route('admin.settings.external-contact.destroy', $contact))
+            ->assertRedirect();
+
+        $this->assertNull(ExternalContact::find($contact->id));
+    }
+
+    public function test_external_contact_email_must_be_unique(): void
+    {
+        ExternalContact::create(['email' => 'contact@external.test', 'proxy_address' => 'sas+contact-at-external.test@prod.clubcep.eu']);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.settings.external-contact.store'), ['email' => 'contact@external.test'])
+            ->assertSessionHasErrors('email');
+    }
+
     /**
      * Every mutating settings endpoint except storeMedicalRule/
      * storeMaintenanceRule/storeMembershipFee sat only behind the generic
@@ -215,6 +264,10 @@ class AdminSettingsTest extends TestCase
 
         $this->actingAs($finance)
             ->post(route('admin.settings.forwarding-rule.store'), ['from_address' => 'a@b.com', 'to_addresses' => 'c@d.com'])
+            ->assertStatus(403);
+
+        $this->actingAs($finance)
+            ->post(route('admin.settings.external-contact.store'), ['email' => 'a@b.com'])
             ->assertStatus(403);
     }
 
