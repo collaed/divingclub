@@ -6,16 +6,27 @@ namespace Tests\Feature;
 
 use App\Jobs\PollInboundMail;
 use App\Models\EmailLog;
+use App\Models\ExternalContact;
 use App\Models\MailForwardingRule;
+use App\Models\ThemeSetting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Mail;
 use ReflectionMethod;
+use Tests\Feature\Concerns\SeedsRoles;
 use Tests\TestCase;
 
 class InboundMailContactRedirectTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsRoles;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+    }
 
     private function processMessage(string $from, string $to, string $subject, string $body, array $attachments = []): void
     {
@@ -29,7 +40,11 @@ class InboundMailContactRedirectTest extends TestCase
 
         $message = $this->createMock(Message::class);
         $message->expects($this->once())->method('to')->with('club@gmail.example')->willReturnSelf();
-        $message->expects($this->once())->method('replyTo')->with('random.stranger@external.test')->willReturnSelf();
+        // Reply-To is rewritten to a reusable external-contact proxy, not
+        // the sender's raw address — From stays the club default (untouched
+        // by this path) so a reply routes back through our own domain. See
+        // the external-contact-reply-routing plan.
+        $message->expects($this->once())->method('replyTo')->with('sas+random.stranger-at-external.test@example.com', null)->willReturnSelf();
         $message->expects($this->once())->method('subject')->with('Question about joining')->willReturnSelf();
 
         Mail::shouldReceive('html')
@@ -53,6 +68,78 @@ class InboundMailContactRedirectTest extends TestCase
         // So a rule's traffic can be traced back to which inbound address
         // triggered it — see MailForwardingRule::lastForwardedAt().
         $this->assertSame('info@example.com', $log->alias);
+        // The real sender stays in the audit trail — only the Reply-To
+        // header on the wire changes.
+        $this->assertSame('random.stranger@external.test', $log->from_email);
+
+        $contact = ExternalContact::where('email', 'random.stranger@external.test')->first();
+        $this->assertNotNull($contact);
+        $this->assertSame('sas+random.stranger-at-external.test@example.com', $contact->proxy_address);
+        $this->assertNotNull($contact->last_forwarded_at);
+    }
+
+    public function test_a_sender_with_a_permanent_personal_alias_gets_that_address_as_reply_to_instead_of_a_new_proxy(): void
+    {
+        $member = User::factory()->create(['primary_email' => 'member.own.address@gmail.example']);
+        MailForwardingRule::create([
+            'user_id' => $member->id,
+            'from_address' => 'sas.member@prod.clubcep.eu',
+            'to_addresses' => 'member.own.address@gmail.example,clubcep@gmail.com',
+            'label' => 'Member Name',
+        ]);
+        MailForwardingRule::create(['from_address' => 'info@example.com', 'to_addresses' => 'club@gmail.example']);
+
+        $message = $this->createMock(Message::class);
+        $message->expects($this->once())->method('replyTo')->with('sas.member@prod.clubcep.eu', 'Member Name')->willReturnSelf();
+        $message->method('to')->willReturnSelf();
+        $message->method('subject')->willReturnSelf();
+
+        Mail::shouldReceive('html')
+            ->once()
+            ->withArgs(function ($html, $callback) use ($message): bool {
+                $callback($message);
+
+                return true;
+            });
+
+        $this->processMessage('member.own.address@gmail.example', 'info@example.com', 'Hi', 'Hello there');
+
+        $this->assertSame(0, ExternalContact::count());
+    }
+
+    public function test_a_permanent_alias_on_both_domains_prefers_the_inbound_pipelines_own_domain(): void
+    {
+        ThemeSetting::set('mail_inbound_address', 'club@prod.clubcep.eu');
+
+        $member = User::factory()->create(['primary_email' => 'member.own.address@gmail.example']);
+        MailForwardingRule::create([
+            'user_id' => $member->id,
+            'from_address' => 'sas.member@clubcep.eu',
+            'to_addresses' => 'member.own.address@gmail.example,clubcep@gmail.com',
+            'label' => 'Member Name',
+        ]);
+        MailForwardingRule::create([
+            'user_id' => $member->id,
+            'from_address' => 'sas.member@prod.clubcep.eu',
+            'to_addresses' => 'member.own.address@gmail.example,clubcep@gmail.com',
+            'label' => 'Member Name',
+        ]);
+        MailForwardingRule::create(['from_address' => 'info@example.com', 'to_addresses' => 'club@gmail.example']);
+
+        $message = $this->createMock(Message::class);
+        $message->expects($this->once())->method('replyTo')->with('sas.member@prod.clubcep.eu', 'Member Name')->willReturnSelf();
+        $message->method('to')->willReturnSelf();
+        $message->method('subject')->willReturnSelf();
+
+        Mail::shouldReceive('html')
+            ->once()
+            ->withArgs(function ($html, $callback) use ($message): bool {
+                $callback($message);
+
+                return true;
+            });
+
+        $this->processMessage('member.own.address@gmail.example', 'info@example.com', 'Hi', 'Hello there');
     }
 
     public function test_a_rule_forwards_the_original_messages_attachments(): void

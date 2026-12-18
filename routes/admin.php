@@ -236,6 +236,9 @@ Route::delete('/settings/membership-fee/{fee}', [SettingsController::class, 'des
 Route::post('/settings/forwarding-rule', [SettingsController::class, 'storeForwardingRule'])->name('settings.forwarding-rule.store');
 Route::put('/settings/forwarding-rule/{rule}', [SettingsController::class, 'updateForwardingRule'])->name('settings.forwarding-rule.update');
 Route::delete('/settings/forwarding-rule/{rule}', [SettingsController::class, 'destroyForwardingRule'])->name('settings.forwarding-rule.destroy');
+Route::post('/settings/external-contact', [SettingsController::class, 'storeExternalContact'])->name('settings.external-contact.store');
+Route::put('/settings/external-contact/{contact}', [SettingsController::class, 'updateExternalContact'])->name('settings.external-contact.update');
+Route::delete('/settings/external-contact/{contact}', [SettingsController::class, 'destroyExternalContact'])->name('settings.external-contact.destroy');
 
 Route::get('/mail-aliases', [MailAliasController::class, 'index'])->name('mail-aliases.index');
 Route::post('/mail-aliases/preview', [MailAliasController::class, 'preview'])->name('mail-aliases.preview');

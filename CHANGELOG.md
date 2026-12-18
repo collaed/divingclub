@@ -5,6 +5,19 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+### New
+- A reply to mail forwarded through a forwarding rule (e.g. a member's
+  personal vanity alias) no longer goes straight back to the original
+  external sender's real inbox — it now carries a reusable `sas+...@...`
+  reply address instead, so the reply routes back through the club's own
+  mail system and stays visible to the oversight cc. Each external
+  correspondent gets one stable address (reused on every subsequent
+  forward, not re-minted), manageable from Admin → Settings → Technical →
+  External Contacts (name, company, phone, purpose, category, notes). A
+  sender who already has a permanent personal alias gets that address
+  instead of a new one. Replies are guarded against auto-reply loops,
+  bounce loops, and forwarding storms (rate-limited, bureau notified).
+
 ## 2026-12-17 — prod at d3d67f58
 
 ### Fixed
