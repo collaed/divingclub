@@ -109,7 +109,7 @@
                                         <span class="text-muted">{{ __('deleted user') }}</span>
                                     @endif
                                 </td>
-                                <td class="text-nowrap" data-sort-value="{{ $login->created_at?->timestamp ?? 0 }}" title="{{ $login->created_at?->format('Y-m-d H:i:s') }}">
+                                <td class="text-nowrap" data-sort-value="{{ $login->created_at?->timestamp ?? 0 }}" title="@localdate($login->created_at, 'Y-m-d H:i:s')">
                                     {{ $login->created_at?->diffForHumans() }}
                                 </td>
                                 <td class="text-nowrap"><code>{{ $login->ip_address ?? '—' }}</code></td>
@@ -190,8 +190,8 @@
                                         <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">{{ __('online') }}</span>
                                     @endif
                                 </td>
-                                <td class="text-nowrap" data-sort-value="{{ $member->last_seen_at?->timestamp ?? 0 }}" title="{{ $member->last_seen_at?->format('Y-m-d H:i:s') }}">{{ $member->last_seen_at?->diffForHumans() }}</td>
-                                <td class="text-nowrap text-muted" data-sort-value="{{ $member->last_login_at ? \Illuminate\Support\Carbon::parse($member->last_login_at)->timestamp : 0 }}" title="{{ $member->last_login_at ? \Illuminate\Support\Carbon::parse($member->last_login_at)->format('Y-m-d H:i:s') : '' }}">
+                                <td class="text-nowrap" data-sort-value="{{ $member->last_seen_at?->timestamp ?? 0 }}" title="@localdate($member->last_seen_at, 'Y-m-d H:i:s')">{{ $member->last_seen_at?->diffForHumans() }}</td>
+                                <td class="text-nowrap text-muted" data-sort-value="{{ $member->last_login_at ? \Illuminate\Support\Carbon::parse($member->last_login_at)->timestamp : 0 }}" title="@localdate($member->last_login_at, 'Y-m-d H:i:s')">
                                     {{ $member->last_login_at ? \Illuminate\Support\Carbon::parse($member->last_login_at)->diffForHumans() : '—' }}
                                 </td>
                             </tr>
@@ -242,7 +242,7 @@
                                     @php($vu = $trailUser ?: ($visit->user_id ? ($trailUsers[$visit->user_id] ?? null) : null))
                                     <tr>
                                         @unless($trailUser)<td class="small">{{ $vu ? $memberName($vu) : __('deleted user') }}</td>@endunless
-                                        <td class="text-nowrap small" data-sort-value="{{ $visit->created_at?->timestamp ?? 0 }}" title="{{ $visit->created_at?->format('Y-m-d H:i:s') }}">{{ $visit->created_at?->diffForHumans() }}</td>
+                                        <td class="text-nowrap small" data-sort-value="{{ $visit->created_at?->timestamp ?? 0 }}" title="@localdate($visit->created_at, 'Y-m-d H:i:s')">{{ $visit->created_at?->diffForHumans() }}</td>
                                         <td class="small"><code>{{ $visit->path }}</code></td>
                                         <td class="small" style="max-width: 220px;">
                                             <span class="d-inline-block text-truncate align-bottom" style="max-width: 220px;" title="{{ $trailTitles[$visit->id] ?? '' }}">{{ $trailTitles[$visit->id] ?? '—' }}</span>
@@ -273,7 +273,7 @@
                                     @php($cu = $conn->user_id ? $connectionUsers->get($conn->user_id) : null)
                                     <tr>
                                         <td>{{ $cu ? $memberName($cu) : __('deleted user') }}</td>
-                                        <td class="text-nowrap" data-sort-value="{{ \Illuminate\Support\Carbon::parse($conn->last_at)->timestamp }}" title="{{ \Illuminate\Support\Carbon::parse($conn->last_at)->format('Y-m-d H:i:s') }}">{{ \Illuminate\Support\Carbon::parse($conn->last_at)->diffForHumans() }}</td>
+                                        <td class="text-nowrap" data-sort-value="{{ \Illuminate\Support\Carbon::parse($conn->last_at)->timestamp }}" title="@localdate($conn->last_at, 'Y-m-d H:i:s')">{{ \Illuminate\Support\Carbon::parse($conn->last_at)->diffForHumans() }}</td>
                                         <td class="text-nowrap text-muted small" data-sort-value="{{ \Illuminate\Support\Carbon::parse($conn->first_at)->timestamp }}">{{ \Illuminate\Support\Carbon::parse($conn->first_at)->diffForHumans() }}</td>
                                         <td class="text-end">{{ $conn->hits }}</td>
                                         <td class="text-end">

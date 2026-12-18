@@ -20,7 +20,7 @@
                     @if($voteToken->is_consumed && ! $vote->allow_change)
                         <div class="alert alert-success">
                             <strong>✅ {{ __('Your vote has already been recorded.') }}</strong><br>
-                            <small class="text-muted">{{ __('Submitted on') }} {{ $voteToken->consumed_at?->format('d/m/Y H:i') }}</small>
+                            <small class="text-muted">{{ __('Submitted on') }} @localdate($voteToken->consumed_at)</small>
                         </div>
                         @foreach($vote->options as $opt)
                             <div class="form-check mb-2">

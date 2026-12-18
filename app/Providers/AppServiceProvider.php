@@ -300,5 +300,12 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('money', function (string $expression) {
             return "<?php echo \App\Helpers\MoneyFormatter::format({$expression}); ?>";
         });
+
+        // @localdate($datetime, $format) — renders in config('club.timezone')
+        // instead of a bare ->format() call, which renders in app.timezone
+        // (UTC, as stored) and is off by the current UTC offset.
+        Blade::directive('localdate', function (string $expression) {
+            return "<?php echo \App\Helpers\LocalDateFormatter::format({$expression}); ?>";
+        });
     }
 }

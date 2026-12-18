@@ -50,7 +50,7 @@
                                         @icon('📦') {{ $b['filename'] }}
                                     </a>
                                 </td>
-                                <td>{{ $b['created_at']->format('d/m/Y H:i') }}</td>
+                                <td>@localdate($b['created_at'])</td>
                                 <td>{{ $b['size_human'] }}</td>
                                 <td>
                                     @if($b['manifest'])

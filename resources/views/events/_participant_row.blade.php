@@ -78,7 +78,7 @@
     </div>
     {{-- Audit line --}}
     <div class="text-muted" style="font-size:0.7rem">
-        {{ $reg->created_at?->format('d/m/y H:i') }}
+        @localdate($reg->created_at, 'd/m/y H:i')
         @if($reg->registeredByUser)
             — {{ __('Registered by') }} {{ $reg->registeredByUser->name }}
         @endif
@@ -127,7 +127,7 @@
     {{-- Cancellation info --}}
     @if(isset($showCancel) && $isCancelled)
         <div class="text-danger" style="font-size:0.7rem">
-            @icon('✗') {{ $reg->cancelled_at?->format('d/m/y H:i') }}
+            @icon('✗') @localdate($reg->cancelled_at, 'd/m/y H:i')
             @if($reg->cancelledByUser)
                 — {{ __('Unregistered by') }} {{ $reg->cancelledByUser->name }}
             @endif

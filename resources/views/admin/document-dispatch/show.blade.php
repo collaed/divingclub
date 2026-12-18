@@ -10,7 +10,7 @@
     <p class="text-muted small mb-3">
         {{ $dispatch->file?->original_name ?? '—' }} ·
         {{ __('sent by') }} {{ $dispatch->creator?->name ?? '—' }} ·
-        {{ $dispatch->created_at?->format('d/m/Y H:i') }} ·
+        @localdate($dispatch->created_at) ·
         {{ $dispatch->recipient_summary }}
     </p>
 
@@ -40,17 +40,17 @@
                     <td>{{ $r->user?->name ?? $r->email }}</td>
                     <td class="small text-muted"><code>{{ $r->email }}</code>@if($r->send_error)<span class="badge bg-danger ms-1" title="{{ $r->send_error }}">{{ __('send failed') }}</span>@elseif(! $r->sent_at)<span class="badge bg-warning text-dark ms-1">{{ __('queued') }}</span>@endif</td>
                     <td class="text-end">{{ $r->opens_count }}</td>
-                    <td class="small text-muted text-nowrap">{{ $r->first_opened_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                    <td class="small text-muted text-nowrap">{{ $r->first_opened_at ? \App\Helpers\LocalDateFormatter::format($r->first_opened_at) : '—' }}</td>
                     <td class="small text-muted">
                         @if($last)
                             <code>{{ $last->ip_address ?? '—' }}</code>
                             @if($last->country_code) · {{ \App\Support\GeoLocator::flag($last->country_code) }} {{ $last->country_code }}@endif
                             <span title="{{ $last->user_agent }}"> · {{ \Illuminate\Support\Str::limit($last->user_agent, 40) }}</span>
-                            · {{ $last->opened_at?->format('d/m/Y H:i') }}
+                            · @localdate($last->opened_at)
                             @if($r->opens_count > 1)
                                 <details class="mt-1"><summary class="text-primary" style="cursor:pointer">{{ __('all :n opens', ['n' => $r->opens_count]) }}</summary>
                                     @foreach($r->opens as $o)
-                                        <div><code>{{ $o->ip_address ?? '—' }}</code> · {{ $o->country_code ? \App\Support\GeoLocator::flag($o->country_code).' '.$o->country_code : '' }} · {{ \Illuminate\Support\Str::limit($o->user_agent, 40) }} · {{ $o->opened_at?->format('d/m/Y H:i:s') }}</div>
+                                        <div><code>{{ $o->ip_address ?? '—' }}</code> · {{ $o->country_code ? \App\Support\GeoLocator::flag($o->country_code).' '.$o->country_code : '' }} · {{ \Illuminate\Support\Str::limit($o->user_agent, 40) }} · @localdate($o->opened_at, 'd/m/Y H:i:s')</div>
                                     @endforeach
                                 </details>
                             @endif

@@ -21,7 +21,7 @@
                 <tr>
                     <td><a href="{{ route('admin.document-dispatch.show', $d) }}" class="text-decoration-none fw-medium">{{ $d->subject }}</a></td>
                     <td class="small text-muted">{{ $d->file?->original_name ?? '—' }}</td>
-                    <td class="small text-muted text-nowrap">{{ $d->created_at?->format('d/m/Y H:i') }}</td>
+                    <td class="small text-muted text-nowrap">@localdate($d->created_at)</td>
                     <td class="text-end">{{ $d->recipients_count }}</td>
                     <td class="text-end">{{ $d->opened_count }} / {{ $d->recipients_count }}</td>
                     <td class="small text-muted">{{ $d->creator?->name ?? '—' }}</td>

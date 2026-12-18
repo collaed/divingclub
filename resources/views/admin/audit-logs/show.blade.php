@@ -7,7 +7,7 @@
     <div class="card dc-card mb-4">
         <div class="card-body">
             <div class="row">
-                <div class="col-md-3"><strong>{{ __('Time') }}</strong><br>{{ $log->created_at->format('d/m/Y H:i:s') }}</div>
+                <div class="col-md-3"><strong>{{ __('Time') }}</strong><br>@localdate($log->created_at, 'd/m/Y H:i:s')</div>
                 <div class="col-md-3"><strong>{{ __('User') }}</strong><br>{{ $log->user?->name ?? __('System') }} (ID: {{ $log->user_id }})</div>
                 <div class="col-md-2"><strong>{{ __('Action') }}</strong><br><span class="badge bg-{{ $log->action === 'deleted' ? 'danger' : ($log->action === 'created' ? 'success' : 'info') }}">{{ $log->action }}</span></div>
                 <div class="col-md-2"><strong>{{ __('Model') }}</strong><br>{{ class_basename($log->model_type) }}</div>

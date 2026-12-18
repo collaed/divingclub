@@ -58,7 +58,7 @@
                         </td>
                         <td>{!! $a->is_public ? '<span class="badge bg-info">Public</span>' : '<span class="badge bg-warning text-dark">Members</span>' !!}</td>
                         <td>{{ $a->expires_at?->format('d/m/Y') ?? '—' }}</td>
-                        <td>{{ $a->updated_at->format('d/m/Y H:i') }}</td>
+                        <td>@localdate($a->updated_at)</td>
                         <td class="text-end">
                             <a href="{{ route('admin.articles.edit', $a) }}" class="btn btn-sm btn-outline-primary">{{ __('Edit') }}</a>
                             <form method="POST" action="{{ route('admin.articles.destroy', $a) }}" class="d-inline" data-confirm="Delete?" data-confirm-style="danger" data-confirm-btn="{{ __('Confirm') }}">

@@ -39,7 +39,7 @@
             <span class="badge bg-{{ $badges[$newsletter->status] ?? 'secondary' }} fs-6">{{ ucfirst($newsletter->status) }}</span>
             <span class="text-muted ms-2">{{ $newsletter->month }} · {{ __('by') }} {{ $newsletter->creator?->name }}</span>
             @if($newsletter->sent_at)
-                <span class="text-muted ms-2">· {{ __('Sent') }} {{ $newsletter->sent_at->format('d/m/Y H:i') }}</span>
+                <span class="text-muted ms-2">· {{ __('Sent') }} @localdate($newsletter->sent_at)</span>
             @endif
         </div>
         <div class="col-md-4 text-end">
@@ -57,7 +57,7 @@
                 @if($newsletter->approvals->count())
                     <ul class="list-unstyled mb-3">
                         @foreach($newsletter->approvals->where('approved', true) as $a)
-                            <li>✅ {{ $a->user->name }} <span class="text-muted small">{{ $a->created_at->format('d/m H:i') }}</span>
+                            <li>✅ {{ $a->user->name }} <span class="text-muted small">@localdate($a->created_at, 'd/m H:i')</span>
                                 @if($a->comment) — <em>{{ $a->comment }}</em> @endif
                             </li>
                         @endforeach

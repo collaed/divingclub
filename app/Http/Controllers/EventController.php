@@ -41,6 +41,8 @@ use App\Services\EventRegistrationService;
 use App\Services\FaceDetectionService;
 use App\Services\ImageQualityService;
 use App\Services\MailAliasService;
+use App\Services\PhotoCompressionService;
+use App\Services\PhotoThumbnailService;
 use App\Services\PushNotificationService;
 use App\Services\SocialPublishService;
 use Carbon\Carbon;
@@ -510,12 +512,15 @@ class EventController extends Controller
         $score = 50;
         $hasFaces = null;
         $duration = null;
+        $thumbnailPath = null;
 
         if ($isVideo) {
             $duration = $this->getVideoDuration(Storage::disk('public')->path($path));
         } else {
+            ['path' => $path, 'mime' => $mime] = app(PhotoCompressionService::class)->compress($path, $mime);
             $score = app(ImageQualityService::class)->score($realPath);
             $hasFaces = app(FaceDetectionService::class)->hasFaces($realPath);
+            $thumbnailPath = app(PhotoThumbnailService::class)->generate($path);
         }
 
         $photo = EventPhoto::create([
@@ -527,6 +532,7 @@ class EventController extends Controller
             'caption' => $caption,
             'quality_score' => $score,
             'has_faces' => $hasFaces,
+            'thumbnail_path' => $thumbnailPath,
             'gdpr_consent' => true,
             'file_hash' => $fileHash,
         ]);

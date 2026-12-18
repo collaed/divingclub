@@ -31,7 +31,7 @@
         @foreach($tx->operations as $op)<span class="lg-chip">{{ $op->name }}</span>@endforeach
     </td>
     <td class="small text-muted">
-        {{ $tx->confirmed_at?->format('d/m/Y H:i') }}
+        @localdate($tx->confirmed_at)
         @if($tx->confirmedBy)<div>{{ __('by :name', ['name' => $tx->confirmedBy->username ?? $tx->confirmedBy->primary_email]) }}</div>@endif
     </td>
     <td>

@@ -27,7 +27,7 @@
                 <tbody>
                     @foreach($mails as $mail)
                         <tr>
-                            <td class="text-nowrap small">{{ $mail->created_at->format('d/m H:i:s') }}</td>
+                            <td class="text-nowrap small">@localdate($mail->created_at, 'd/m H:i:s')</td>
                             <td>{{ $mail->to_email }}</td>
                             <td><a href="{{ route('staging.mail.show', $mail) }}">{{ $mail->subject }}</a></td>
                             <td><a href="{{ route('staging.mail.raw', $mail) }}" target="_blank" class="btn btn-sm btn-outline-secondary">HTML</a></td>

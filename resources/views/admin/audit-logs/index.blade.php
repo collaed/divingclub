@@ -71,7 +71,7 @@
             <tbody>
                 @foreach($logs as $log)
                     <tr>
-                        <td class="small">{{ $log->created_at->format('d/m/Y H:i:s') }}</td>
+                        <td class="small">@localdate($log->created_at, 'd/m/Y H:i:s')</td>
                         <td>{{ $log->user?->name ?? $log->user_id }}</td>
                         <td><span class="badge bg-{{ $log->action === 'deleted' ? 'danger' : ($log->action === 'created' ? 'success' : 'info') }}">{{ $log->action }}</span></td>
                         <td class="small">{{ class_basename($log->model_type) }}</td>
