@@ -38,7 +38,6 @@ class SettingsController extends Controller
             'maintenanceRules' => EquipmentMaintenanceRule::orderBy('equipment_type')->get(),
             'themeSettings' => ThemeSetting::all_settings(),
             'themePresets' => ThemeService::presets(),
-            'membershipFees' => MembershipFee::with('status')->orderBy('season_year', 'desc')->orderBy('status_id')->get(),
             'statusSets' => StatusSet::with('statuses')->orderBy('name')->get(),
             'forwardingRules' => MailForwardingRule::whereNull('user_id')->orderBy('from_address')->get(),
             'personalAliases' => MailForwardingRule::whereNotNull('user_id')->with('user.detail')->orderBy('from_address')->get(),
