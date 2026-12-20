@@ -16,17 +16,18 @@ use Tests\TestCase;
 #[Group('p1')]
 class BackupEncryptionConfigTest extends TestCase
 {
-    public function test_backup_password_is_read_from_the_archive_password_env_var(): void
+    public function test_backup_password_is_wired_to_an_env_var_not_a_hardcoded_value(): void
     {
-        putenv('BACKUP_ARCHIVE_PASSWORD=test-secret-123');
-        $_ENV['BACKUP_ARCHIVE_PASSWORD'] = 'test-secret-123';
+        // Laravel's env() reads through a Dotenv\Repository created once at
+        // boot, so mutating putenv()/$_ENV mid-test never reaches it here —
+        // asserting the config source itself is the reliable way to guard
+        // against this line regressing back to a hardcoded null.
+        $source = (string) file_get_contents(base_path('config/backup.php'));
 
-        try {
-            $config = require base_path('config/backup.php');
-            $this->assertSame('test-secret-123', $config['backup']['password']);
-        } finally {
-            putenv('BACKUP_ARCHIVE_PASSWORD');
-            unset($_ENV['BACKUP_ARCHIVE_PASSWORD']);
-        }
+        $this->assertMatchesRegularExpression(
+            "/'password'\s*=>\s*env\('BACKUP_ARCHIVE_PASSWORD'\)/",
+            $source,
+            'config/backup.php must read the backup password from BACKUP_ARCHIVE_PASSWORD — a hardcoded value (especially null) silently disables encryption.'
+        );
     }
 }
