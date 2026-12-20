@@ -41,8 +41,14 @@
     <p>{{ __('To exercise these rights, contact us at') }} <a href="mailto:clubcep@clubcep.eu">clubcep@clubcep.eu</a>.</p>
     <p>{{ __('You may also lodge a complaint with the') }} <a href="https://cnpd.public.lu" target="_blank" rel="noopener">{{ __('Luxembourg data protection authority (CNPD)') }}</a>.</p>
 
-    <h2>7. {{ __('Cookies') }}</h2>
-    <p>{{ __('We use only essential session cookies required for authentication and security. We do not use advertising or tracking cookies. Analytics are provided by a self-hosted, privacy-respecting tool (Umami) that does not use cookies.') }}</p>
+    <h2>7. {{ __('Cookies & Technical Logs') }}</h2>
+    <p>{{ __('We use only essential session cookies required for authentication and security — no advertising or tracking cookies.') }}</p>
+    <p>{{ __('Beyond cookies, the application keeps two short-lived technical logs for security, support, and abuse prevention:') }}</p>
+    <ul>
+        <li><strong>{{ __('Signed-in page views:') }}</strong> {{ __('while you\'re logged in, each page you visit is logged together with your account and IP address, so the Bureau can diagnose a problem you report ("it doesn\'t work"). Kept for 3 days, then deleted.') }}</li>
+        <li><strong>{{ __('Visit counts by IP address:') }}</strong> {{ __('for all visitors, including anonymous ones, how many times an IP address reached the site each day. Kept for 30 days, then deleted. Aggregate traffic statistics that no longer include an IP address are kept longer, up to 90 days.') }}</li>
+    </ul>
+    <p>{{ __('We also use Umami, a self-hosted, cookieless analytics tool, for aggregate visit statistics (pages viewed, referrers). It does not identify you individually and sets no cookies.') }}</p>
 
     <h2>8. {{ __('Security') }}</h2>
     <p>{{ __('All data is transmitted over encrypted connections (TLS). The application is hosted on a dedicated server in the EU. Database backups are encrypted.') }}</p>
