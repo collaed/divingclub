@@ -5,6 +5,27 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-20 — prod at 154a8784
+
+### Changed
+- The privacy policy's account-data retention period is now 3 years after
+  membership ends (was 2), and is actually enforced automatically — an
+  account inactive ("Ancien membre") for more than 3 years is now erased
+  the same way a member's own deletion request works, rather than only
+  ever happening if someone asks. Bureau can adjust the 3-year period via
+  the `member_data_retention_years` setting.
+- The two most recent privacy-policy additions (the technical-logs
+  disclosure, and the retention wording above) are now available in all
+  15 languages, not just English.
+
+### Data changes
+- Added a "became inactive" timestamp on member accounts, backfilled for
+  existing "Ancien membre" accounts from their last-modified date (the
+  closest available approximation — there was no earlier record of the
+  exact lapse date). Drives the new automatic retention purge above.
+
+## 2026-12-20 — prod at bfa1b435
+
 ### New
 - A reply to mail forwarded through a forwarding rule (e.g. a member's
   personal vanity alias) no longer goes straight back to the original
@@ -23,13 +44,29 @@ What reached production, newest first. Conventions are in
   quality 85 on upload (only kept if actually smaller than the source).
   A `photos:scan --thumbnails --compress` command backfills both for
   existing photos.
+- The privacy policy now discloses the app's own short-lived technical
+  logs (signed-in page views kept 3 days, IP-based visit counts kept
+  30 days) alongside the existing cookie disclosure.
 
 ### Fixed
+- Backup archives (database dump + stored files, including medical
+  certificates) are now actually encrypted at rest — the privacy policy
+  already claimed this, but the encryption password was never configured,
+  so backups were in practice plain zip files.
 - Dates and times shown across the app (event schedules, vote windows,
   audit logs, document dispatch, newsletters, backups, security-fiche
   PDFs, trip-settlement PDFs, …) were off by the current UTC offset
   (1h in winter, 2h in summer) — they're now rendered in the club's own
   timezone (Europe/Luxembourg) everywhere, including PDF exports.
+- The photo-gallery backfill command (`photos:scan`) was skipping photos
+  whose stored file had no recorded MIME type, leaving them without
+  thumbnails after the thumbnail feature above shipped.
+
+### Needs attention
+- The offsite backup destination changed from a broken SFTP push
+  (`BACKUP_OFFSITE_HOST`, disabled on staging) to a pull from a separate
+  dev host on a weekly cron — no admin action needed, mentioned here only
+  because it's an infra change with no code commit to point to.
 
 ## 2026-12-17 — prod at d3d67f58
 
