@@ -32,6 +32,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $password
  * @property int|null $role_id
  * @property int|null $status_id
+ * @property Carbon|null $status_became_inactive_at
  * @property int|null $status_set_id
  * @property Carbon|null $email_verified_at
  * @property string|null $preferred_locale
@@ -60,8 +61,30 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return [
             'email_verified_at' => 'datetime',
             'last_seen_at' => 'datetime',
+            'status_became_inactive_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Keeps status_became_inactive_at in step with status_id, wherever it's
+     * changed from (bureau roster, self-service profile edit, legacy sync) —
+     * see MemberStatus::INACTIVE_SLUGS. Drives the GDPR data-retention purge
+     * (PurgeExpiredMemberData), so it must stay accurate rather than be set
+     * ad hoc by each caller.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $user): void {
+            if (! $user->isDirty('status_id')) {
+                return;
+            }
+
+            $becameInactive = $user->status_id
+                && in_array(MemberStatus::find($user->status_id)?->slug, MemberStatus::INACTIVE_SLUGS, true);
+
+            $user->status_became_inactive_at = $becameInactive ? ($user->status_became_inactive_at ?? now()) : null;
+        });
     }
 
     public function getEmailAttribute(): string
