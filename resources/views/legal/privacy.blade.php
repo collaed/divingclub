@@ -34,7 +34,7 @@
     </ul>
 
     <h2>5. {{ __('Data Retention') }}</h2>
-    <p>{{ __('Account data is retained while your membership is active and for 2 years after, unless you request earlier deletion. Event and financial records are retained for 10 years per Luxembourg accounting obligations.') }}</p>
+    <p>{{ __('Account data is retained while your membership is active and for 3 years after, unless you request earlier deletion. This is enforced automatically: a lapsed membership\'s personal data is erased 3 years after it lapses, the same way as a member-requested erasure. Event and financial records are retained for 10 years per Luxembourg accounting obligations.') }}</p>
 
     <h2>6. {{ __('Your Rights') }}</h2>
     <p>{{ __('Under the GDPR, you have the right to access, rectify, erase, restrict processing, and port your data. You may also object to processing or withdraw consent at any time.') }}</p>

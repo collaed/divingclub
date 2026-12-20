@@ -5,6 +5,7 @@ use App\Jobs\CleanupClassifieds;
 use App\Jobs\PollInboundMail;
 use App\Jobs\ProcessTranslations;
 use App\Jobs\PurgeAuditLogs;
+use App\Jobs\PurgeExpiredMemberData;
 use App\Jobs\SendEquipmentReminders;
 use App\Jobs\SendMedicalReminders;
 use App\Jobs\WeeklyBackup;
@@ -31,6 +32,9 @@ Schedule::job(new AutoOpenCloseVotes)->everyMinute()->after(fn () => ScheduleHea
 Schedule::job(new PollInboundMail)->everyMinute()->after(fn () => ScheduleHeartbeat::beat('inbound-mail'));
 Schedule::job(new PurgeAuditLogs)->monthlyOn(1, '04:00')->after(fn () => ScheduleHeartbeat::beat('audit-cleanup'));
 Schedule::job(new CleanupClassifieds)->monthlyOn(1, '05:00')->after(fn () => ScheduleHeartbeat::beat('classifieds-cleanup'));
+// No ->after(beat) here: the job already beats with the real outcome (count
+// erased, or "disabled") — see PurgeExpiredMemberData::handle().
+Schedule::job(new PurgeExpiredMemberData)->monthlyOn(1, '04:30');
 Schedule::command('library:archive-old-years')->yearlyOn(1, 2, '04:00')->after(fn () => ScheduleHeartbeat::beat('library-archive-old-years'));
 Schedule::job(new SendEquipmentReminders)->dailyAt('09:00')->after(fn () => ScheduleHeartbeat::beat('equipment-reminders'));
 

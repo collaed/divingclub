@@ -20,4 +20,13 @@ class PrivacyPolicyPageTest extends TestCase
         $response->assertSee('Kept for 30 days, then deleted.', false);
         $response->assertSee('Umami');
     }
+
+    public function test_privacy_policy_states_the_3_year_post_membership_retention_and_that_its_enforced(): void
+    {
+        $response = $this->get('/legal/privacy');
+
+        $response->assertOk();
+        $response->assertSee('for 3 years after');
+        $response->assertSee('enforced automatically');
+    }
 }
