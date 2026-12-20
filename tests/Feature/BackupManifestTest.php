@@ -48,6 +48,49 @@ class BackupManifestTest extends TestCase
         @unlink($zipPath);
     }
 
+    public function test_embed_manifest_does_not_break_an_encrypted_archive(): void
+    {
+        $dir = storage_path('app/backup-temp');
+        @mkdir($dir, 0755, true);
+        $zipPath = $dir.'/test-'.uniqid().'.zip';
+        $password = 'correct-password';
+
+        // Mirrors what spatie/laravel-backup produces when backup.backup.password
+        // is set: AES-256 encrypted entries for the sensitive content.
+        $zip = new \ZipArchive;
+        $zip->open($zipPath, \ZipArchive::CREATE);
+        $zip->addFromString('db-dumps/mysql-test.sql.gz', str_repeat('x', 500));
+        $zip->setEncryptionName('db-dumps/mysql-test.sql.gz', \ZipArchive::EM_AES_256, $password);
+        $zip->addFromString('private/medical/cert-1.pdf', str_repeat('a', 1000));
+        $zip->setEncryptionName('private/medical/cert-1.pdf', \ZipArchive::EM_AES_256, $password);
+        $zip->close();
+
+        $svc = new BackupService;
+        $ref = new \ReflectionMethod($svc, 'embedManifest');
+        $ref->setAccessible(true);
+        $ref->invoke($svc, $zipPath, true);
+
+        // The encrypted entries still demand the real password after our own
+        // manifest.json gets added alongside them.
+        $wrongPassword = new \ZipArchive;
+        $wrongPassword->open($zipPath);
+        $wrongPassword->setPassword('not-the-password');
+        $this->assertFalse($wrongPassword->getFromName('db-dumps/mysql-test.sql.gz'));
+        $this->assertFalse($wrongPassword->getFromName('private/medical/cert-1.pdf'));
+        $wrongPassword->close();
+
+        $rightPassword = new \ZipArchive;
+        $rightPassword->open($zipPath);
+        $rightPassword->setPassword($password);
+        $this->assertSame(str_repeat('a', 1000), $rightPassword->getFromName('private/medical/cert-1.pdf'));
+        // manifest.json itself is never encrypted — it's non-sensitive metadata
+        // (table row counts, versions), read by the admin UI without a password.
+        $this->assertNotFalse($rightPassword->getFromName('manifest.json'));
+        $rightPassword->close();
+
+        @unlink($zipPath);
+    }
+
     public function test_db_only_backup_reports_zero_files(): void
     {
         $dir = storage_path('app/backup-temp');

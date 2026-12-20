@@ -59,7 +59,7 @@ return [
         ],
 
         'temporary_directory' => storage_path('app/backup-temp'),
-        'password' => null,
+        'password' => env('BACKUP_ARCHIVE_PASSWORD'),
         'encryption' => 'default',
         'tries' => 1,
         'retry_delay' => 0,
