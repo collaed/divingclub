@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\LinkController;
 use App\Http\Controllers\Admin\LoginHistoryController;
 use App\Http\Controllers\Admin\MailAliasController;
 use App\Http\Controllers\Admin\MailListContactController;
+use App\Http\Controllers\Admin\MailRoutingController;
 use App\Http\Controllers\Admin\MedicalExportController;
 use App\Http\Controllers\Admin\MedicalReviewController;
 use App\Http\Controllers\Admin\MemberController;
@@ -239,6 +240,14 @@ Route::delete('/settings/forwarding-rule/{rule}', [SettingsController::class, 'd
 Route::post('/settings/external-contact', [SettingsController::class, 'storeExternalContact'])->name('settings.external-contact.store');
 Route::put('/settings/external-contact/{contact}', [SettingsController::class, 'updateExternalContact'])->name('settings.external-contact.update');
 Route::delete('/settings/external-contact/{contact}', [SettingsController::class, 'destroyExternalContact'])->name('settings.external-contact.destroy');
+
+// Mail Routing — Forwarding Rules, Personal Aliases, and External Contacts
+// each get their own page instead of sharing one Settings accordion row;
+// mutations still go through SettingsController's existing routes above.
+Route::get('/mail-routing', [MailRoutingController::class, 'index'])->name('mail-routing.index');
+Route::get('/mail-routing/forwarding-rules', [MailRoutingController::class, 'forwardingRules'])->name('mail-routing.forwarding-rules');
+Route::get('/mail-routing/personal-aliases', [MailRoutingController::class, 'personalAliases'])->name('mail-routing.personal-aliases');
+Route::get('/mail-routing/external-contacts', [MailRoutingController::class, 'externalContacts'])->name('mail-routing.external-contacts');
 
 Route::get('/mail-aliases', [MailAliasController::class, 'index'])->name('mail-aliases.index');
 Route::post('/mail-aliases/preview', [MailAliasController::class, 'preview'])->name('mail-aliases.preview');
