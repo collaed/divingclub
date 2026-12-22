@@ -4,6 +4,11 @@
 
 The club processes special-category health data (medical certificates), minors' data, and emergency contact details for a multi-country membership — GDPR isn't optional, and the free/open-source nature of the product means any adopting club inherits the same legal exposure. Consent has to distinguish what's mandatory to be a member (`data_processing`) from what's genuinely optional (marketing, photo publication in newsletters/social posts), and erasure has to delete personal data while still leaving the club's accounting and event history intact — a member leaving doesn't retroactively make past payments or dive rosters disappear.
 
+For a field-by-field inventory of what's collected across the whole schema,
+its purpose, legal basis, and retention — see
+[`gdpr-data-inventory.md`](gdpr-data-inventory.md). This file covers the
+consent/export/erasure *mechanism*; that one covers *what data exists*.
+
 ## Overview
 
 Three GDPR rights implemented: consent management, data portability (JSON export), and right to erasure (anonymization). Member-facing controller at `/privacy/*`.
