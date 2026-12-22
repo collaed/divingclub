@@ -200,6 +200,7 @@
                                             <h6 class="dropdown-header">{{ __('Finance') }}</h6>
                                             <a class="dropdown-item" href="{{ route('admin.seasons.index') }}">@icon('📅') {{ __('Seasons') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.payments.index') }}">@icon('💶') {{ __('Payments') }}</a>
+                                            <a class="dropdown-item" href="{{ route('admin.membership-fees.index') }}">@icon('🏷️') {{ __('Membership Fees') }}</a>
                                             @can('view finances')
                                             <a class="dropdown-item" href="{{ route('admin.audit-finances') }}">@icon('📋') {{ __('Financial Audit') }}</a>
                                             @endcan

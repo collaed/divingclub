@@ -25,6 +25,7 @@ use App\Http\Controllers\Admin\MedicalExportController;
 use App\Http\Controllers\Admin\MedicalReviewController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\MemberExportController;
+use App\Http\Controllers\Admin\MembershipFeeController;
 use App\Http\Controllers\Admin\MenuItemController;
 use App\Http\Controllers\Admin\NewsletterController;
 use App\Http\Controllers\Admin\PaymentController;
@@ -266,6 +267,7 @@ Route::get('/guide/{section}', [GuideController::class, 'show'])->name('guide.sh
 // business matching bank statements or overriding what a member owes.
 Route::middleware('can:manage payments')->group(function (): void {
     Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
+    Route::get('/membership-fees', [MembershipFeeController::class, 'index'])->name('membership-fees.index');
     Route::get('/payments/renewals', [RenewalController::class, 'index'])->name('payments.renewals');
     Route::get('/payments/insurance', [RenewalController::class, 'insurance'])->name('payments.insurance');
     Route::post('/payments/insurance/{payment}/registered', [RenewalController::class, 'insuranceRegistered'])->name('payments.insurance.registered');
