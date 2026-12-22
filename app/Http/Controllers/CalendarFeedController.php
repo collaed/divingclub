@@ -14,6 +14,7 @@ class CalendarFeedController extends Controller
     {
         $events = Event::where('status', '!=', 'cancelled')
             ->where('event_date', '>=', now()->subMonths(3))
+            ->where('event_date', '<=', now()->addMonths(4))
             ->withCount('confirmedRegistrations')
             ->orderBy('event_date')
             ->get();
