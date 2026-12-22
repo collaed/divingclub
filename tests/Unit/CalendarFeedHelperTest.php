@@ -4,8 +4,8 @@ namespace Tests\Unit;
 
 use App\Http\Controllers\CalendarFeedController;
 use Carbon\Carbon;
-use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
+use Tests\TestCase;
 
 #[Group('p2')]
 class CalendarFeedHelperTest extends TestCase
@@ -40,29 +40,64 @@ class CalendarFeedHelperTest extends TestCase
         $this->assertSame('a\\, b\\; c\\nd', $this->invokeEscape("a, b; c\nd"));
     }
 
-    // --- formatDt ---
+    // --- formatDtLine ---
 
-    public function test_format_dt_with_date_and_time(): void
+    public function test_format_dt_line_with_time_converts_club_local_to_utc(): void
     {
+        // 14:30 Europe/Luxembourg in June (CEST, UTC+2) is 12:30 UTC.
         $date = Carbon::parse('2026-06-15');
-        $result = $this->invokeFormatDt($date, '14:30');
+        $result = $this->invokeFormatDtLine('DTSTART', $date, '14:30');
 
-        $this->assertSame('20260615T143000', $result);
+        $this->assertSame('DTSTART:20260615T123000Z', $result);
     }
 
-    public function test_format_dt_with_date_only(): void
+    public function test_format_dt_line_with_time_converts_winter_club_local_to_utc(): void
     {
-        $date = Carbon::parse('2026-06-15');
-        $result = $this->invokeFormatDt($date, null);
+        // 09:00 Europe/Luxembourg in December (CET, UTC+1) is 08:00 UTC.
+        $result = $this->invokeFormatDtLine('DTEND', '2026-12-25', '09:00');
 
-        $this->assertSame('20260615T000000', $result);
+        $this->assertSame('DTEND:20261225T080000Z', $result);
     }
 
-    public function test_format_dt_with_string_date(): void
+    public function test_format_dt_line_without_time_is_an_all_day_date_value(): void
     {
-        $result = $this->invokeFormatDt('2026-12-25', '09:00');
+        $date = Carbon::parse('2026-06-15');
+        $result = $this->invokeFormatDtLine('DTSTART', $date, null);
 
-        $this->assertSame('20261225T090000', $result);
+        $this->assertSame('DTSTART;VALUE=DATE:20260615', $result);
+    }
+
+    // --- fold ---
+
+    public function test_fold_leaves_short_lines_untouched(): void
+    {
+        $this->assertSame('SUMMARY:Short title', $this->invokeFold('SUMMARY:Short title'));
+    }
+
+    public function test_fold_breaks_long_lines_at_75_octets_with_leading_space_continuation(): void
+    {
+        $line = 'DESCRIPTION:'.str_repeat('a', 100);
+        $folded = $this->invokeFold($line);
+        $parts = explode("\r\n", $folded);
+
+        $this->assertSame($line, str_replace("\r\n ", '', $folded));
+        foreach ($parts as $i => $part) {
+            $this->assertLessThanOrEqual(75, strlen($part));
+            if ($i > 0) {
+                $this->assertStringStartsWith(' ', $part);
+            }
+        }
+    }
+
+    public function test_fold_does_not_split_a_multibyte_utf8_character(): void
+    {
+        $line = 'DESCRIPTION:'.str_repeat('é', 60); // 'é' is 2 bytes in UTF-8
+        $folded = $this->invokeFold($line);
+
+        $this->assertSame($line, str_replace("\r\n ", '', $folded));
+        foreach (explode("\r\n", $folded) as $part) {
+            $this->assertSame($part, mb_convert_encoding($part, 'UTF-8', 'UTF-8'));
+        }
     }
 
     // --- Helpers ---
@@ -74,10 +109,17 @@ class CalendarFeedHelperTest extends TestCase
         return $method->invoke($this->controller, $text);
     }
 
-    private function invokeFormatDt(mixed $date, ?string $time): string
+    private function invokeFormatDtLine(string $property, mixed $date, ?string $time): string
     {
-        $method = new ReflectionMethod(CalendarFeedController::class, 'formatDt');
+        $method = new ReflectionMethod(CalendarFeedController::class, 'formatDtLine');
 
-        return $method->invoke($this->controller, $date, $time);
+        return $method->invoke($this->controller, $property, $date, $time);
+    }
+
+    private function invokeFold(string $line): string
+    {
+        $method = new ReflectionMethod(CalendarFeedController::class, 'fold');
+
+        return $method->invoke($this->controller, $line);
     }
 }
