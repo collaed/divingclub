@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Article;
 use App\Models\BuddyRequest;
 use App\Models\MemberDetail;
+use App\Models\ThemeSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\SeedsRoles;
@@ -99,5 +100,24 @@ class HomeFeedWidgetsTest extends TestCase
             ->assertOk()
             ->assertDontSee('STALE_CLASSIFIED_XYZ')
             ->assertDontSee('STALE_DIVE_SPOT_XYZ');
+    }
+
+    /**
+     * The custom_html widget's content is admin-authored, but it's rendered
+     * for every anonymous visitor — it was the only rich-text surface in the
+     * app with no HtmlSanitizer pass between save and render.
+     */
+    public function test_custom_html_widget_strips_script_tags_when_rendered(): void
+    {
+        ThemeSetting::set('homepage_layout', json_encode([
+            ['type' => 'custom_html', 'enabled' => true, 'zone' => 'sidebar', 'visibility' => 'public', 'config' => ['html' => 'Safe text<script>alert(1)</script>']],
+        ]));
+
+        $viewer = $this->member('widget-viewer@example.com');
+
+        $this->actingAs($viewer)->get('/')
+            ->assertOk()
+            ->assertSee('Safe text', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
     }
 }

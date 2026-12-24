@@ -196,7 +196,7 @@ Route::post('/request-password-reset', function (Request $request) {
     Password::sendResetLink(['email' => $request->email]);
 
     return back()->with('success', __('Reset link sent if the email exists.'));
-})->name('password.request.send');
+})->middleware('throttle:5,1')->name('password.request.send');
 
 // Authenticated + verified routes
 Route::middleware(['auth', 'verified.email'])->group(function () {
