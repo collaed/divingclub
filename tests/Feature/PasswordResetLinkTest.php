@@ -190,4 +190,23 @@ class PasswordResetLinkTest extends TestCase
 
         $this->assertDatabaseHas('password_reset_requests', ['email' => 'nobody@example.com']);
     }
+
+    /**
+     * This route duplicates /forgot-password for the profile page's "send me
+     * a reset link" button, but was missing the sibling's throttle — an
+     * unauthenticated caller could hammer it to flood any address with reset
+     * emails or burn the mail-provider quota.
+     */
+    public function test_request_password_reset_is_rate_limited_like_its_sibling_route(): void
+    {
+        Notification::fake();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/request-password-reset', ['email' => 'flood-target@example.com'])
+                ->assertStatus(302);
+        }
+
+        $this->post('/request-password-reset', ['email' => 'flood-target@example.com'])
+            ->assertStatus(429);
+    }
 }

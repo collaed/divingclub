@@ -156,6 +156,34 @@ class VoteGroupTest extends TestCase
         $response->assertSessionHasErrors();
     }
 
+    /**
+     * $vote->description was rendered raw ({!! !!}) with no HtmlSanitizer
+     * pass, unlike every other rich-text surface in the app — a compromised
+     * or malicious bureau_master account could inject script that runs for
+     * every voter who opens their ballot link.
+     */
+    public function test_vote_description_strips_script_tags_when_rendered(): void
+    {
+        $admin = $this->createUser(6, 'bureau_master');
+        $group = VoteGroup::create(['title' => 'AG', 'status' => 'open', 'created_by' => $admin->id]);
+        $vote = Vote::create([
+            'vote_group_id' => $group->id,
+            'title' => 'Q',
+            'mode' => 'simple',
+            'status' => 'open',
+            'created_by' => $admin->id,
+            'description' => 'Safe text<script>alert(1)</script>',
+        ]);
+        VoteOption::create(['vote_id' => $vote->id, 'label' => 'Yes', 'sort_order' => 0]);
+        $token = VoteToken::create(['vote_group_id' => $group->id, 'user_id' => $admin->id, 'token' => Str::random(128)]);
+
+        $response = $this->get(route('vote-group.show', $token->token));
+
+        $response->assertOk();
+        $response->assertSee('Safe text', false);
+        $response->assertDontSee('<script>alert(1)</script>', false);
+    }
+
     private function createUser(int $roleId, string $roleName, int $statusId = 1): User
     {
         $roleTable = \Schema::hasTable('legacy_roles') ? 'legacy_roles' : 'roles';

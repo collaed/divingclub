@@ -39,7 +39,7 @@
                 </div>
                 <div class="card-body">
                     @if($vote->description)
-                        <div class="mb-3 text-muted small">{!! $vote->description !!}</div>
+                        <div class="mb-3 text-muted small">{!! \App\Helpers\HtmlSanitizer::clean($vote->description) !!}</div>
                     @endif
                     @foreach($vote->options->sortBy('sort_order') as $option)
                         <div class="form-check mb-2">
@@ -66,7 +66,7 @@
                     </div>
                     <div class="card-body">
                         @if($vote->description)
-                            <div class="mb-3 text-muted small">{!! $vote->description !!}</div>
+                            <div class="mb-3 text-muted small">{!! \App\Helpers\HtmlSanitizer::clean($vote->description) !!}</div>
                         @endif
                         @if($vote->mode === 'election')
                             @foreach($vote->options->sortBy('sort_order') as $option)
