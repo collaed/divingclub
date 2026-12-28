@@ -250,7 +250,6 @@
                                             <a class="dropdown-item" href="/horizon" target="_blank">@icon('⏱️') {{ __('Queue Monitor') }}</a>
                                             @if(auth()->user()->hasRole('bureau_master'))
                                             <a class="dropdown-item" href="{{ route('admin.logins.index') }}">@icon('🔑') {{ __('Login history') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.system-health.index') }}">@icon('🩺') {{ __('System Health') }}</a>
                                             @endif
                                             @can('view analytics')
                                             <a class="dropdown-item" href="{{ route('admin.analytics.index') }}">@icon('📈') {{ __('Analytics') }}</a>
