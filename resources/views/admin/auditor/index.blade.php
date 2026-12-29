@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Financial Audit')">
+    @include('admin._finance-tools-hub-tabs')
     <h4 class="mb-3">📋 {{ __('Financial Audit — Réviseur aux Comptes') }}</h4>
     <p class="text-muted small">{{ __('Read-only view of all financial flows. Payments expected, amounts received, and bank statement reconciliation.') }}</p>
 

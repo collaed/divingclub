@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Payments & Fees')">
+    @include('admin._payments-hub-tabs')
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h4 class="mb-0">{{ __('Payments & Fees') }}</h4>
         <a href="{{ route('admin.payments.components') }}" class="btn btn-sm btn-outline-primary">{{ __('Fee Components') }}</a>
@@ -67,12 +68,6 @@
         </table>
     </div>
     {{ $payments->links() }}
-    </div>
-
-    <div class="mt-4">
-        <a href="{{ route('admin.payments.renewals') }}" class="btn btn-success">{{ __('Membership renewals') }}</a>
-        <a href="{{ route('admin.payments.reconciliation') }}" class="btn btn-primary">{{ __('Bank Reconciliation') }}</a>
-        <a href="{{ route('admin.payments.checklist') }}" class="btn btn-outline-primary">{{ __('Action Checklist') }}</a>
     </div>
 </x-admin-layout>
 
