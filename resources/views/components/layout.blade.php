@@ -193,12 +193,14 @@
                                     <div class="dropdown-divider"></div>
                                     <div class="dc-admin-menu-cols">
                                         <div class="dc-admin-menu-group">
-                                            <h6 class="dropdown-header">{{ __('People') }}</h6>
                                             <a class="dropdown-item" href="{{ route('admin.guardians.index') }}">@icon('👨‍👧') {{ __('People & Compliance') }}</a>
-                                        </div>
-                                        <div class="dc-admin-menu-group">
-                                            <h6 class="dropdown-header">{{ __('Finance') }}</h6>
                                             <a class="dropdown-item" href="{{ route('admin.seasons.index') }}">@icon('📅') {{ __('Finance Tools') }}</a>
+                                            @if(auth()->user()->hasRole('bureau_master'))
+                                            <a class="dropdown-item" href="{{ route('admin.system-health.index') }}">@icon('🩺') {{ __('System Health') }}</a>
+                                            @else
+                                            <a class="dropdown-item" href="{{ route('admin.audit-logs.index') }}">@icon('🩺') {{ __('System Health') }}</a>
+                                            @endif
+                                            <a class="dropdown-item" href="{{ route('admin.settings.index') }}">@icon('⚙️') {{ __('Settings') }}</a>
                                         </div>
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('Diving') }}</h6>
@@ -213,15 +215,6 @@
                                             @if(auth()->user()->isBureau())
                                             <a class="dropdown-item" href="{{ route('kanban.index') }}">@icon('📋') {{ __('Governance') }}</a>
                                             @endif
-                                        </div>
-                                        <div class="dc-admin-menu-group">
-                                            <h6 class="dropdown-header">{{ __('System') }}</h6>
-                                            @if(auth()->user()->hasRole('bureau_master'))
-                                            <a class="dropdown-item" href="{{ route('admin.system-health.index') }}">@icon('🩺') {{ __('System Health') }}</a>
-                                            @else
-                                            <a class="dropdown-item" href="{{ route('admin.audit-logs.index') }}">@icon('🩺') {{ __('System Health') }}</a>
-                                            @endif
-                                            <a class="dropdown-item" href="{{ route('admin.settings.index') }}">@icon('⚙️') {{ __('Settings') }}</a>
                                         </div>
                                     </div>
                                 </div>
