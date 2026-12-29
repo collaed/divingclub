@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('System Settings')">
+    @include('admin._settings-hub-tabs')
     <h4 class="mb-4">{{ __('System Settings') }}</h4>
 
     {{-- Tab navigation --}}

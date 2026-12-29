@@ -1,5 +1,6 @@
 {{-- Guide page wrapper: @include with $guideContent variable --}}
 <x-admin-layout :title="$title . ' — Admin Guide'">
+@include('admin._settings-hub-tabs')
 <div class="row">
     <div class="col-lg-3 mb-4">
         <div class="card dc-card">
