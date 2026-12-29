@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Tracked documents')">
+    @include('admin._governance-hub-tabs')
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="mb-0">@icon('📤') {{ __('Tracked documents') }}</h4>
         <a href="{{ route('admin.document-dispatch.create') }}" class="btn btn-sm btn-primary">+ {{ __('New send') }}</a>
