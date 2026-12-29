@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Vote Groups')">
+    @include('admin._governance-hub-tabs')
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h4 class="mb-0">🗳️ {{ __('Vote Groups') }}</h4>
         <a href="{{ route('admin.vote-groups.create') }}" class="btn btn-primary btn-sm">+ {{ __('New Group') }}</a>

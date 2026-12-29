@@ -6,6 +6,8 @@
         .kanban-card-manual { border-style: dashed !important; border-color: var(--bs-secondary-border-subtle) !important; }
     </style>
 
+    @include('admin._governance-hub-tabs')
+
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
             <h4 class="mb-0">{{ __('Actions from the compte-rendus') }}</h4>
