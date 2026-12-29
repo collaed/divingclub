@@ -195,6 +195,7 @@
                                         <div class="dc-admin-menu-group">
                                             <a class="dropdown-item" href="{{ route('admin.guardians.index') }}">@icon('👨‍👧') {{ __('People & Compliance') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.seasons.index') }}">@icon('📅') {{ __('Finance Tools') }}</a>
+                                            <a class="dropdown-item" href="{{ route('admin.document-intake.index') }}">@icon('📥') {{ __('Document Intake') }}</a>
                                             @if(auth()->user()->hasRole('bureau_master'))
                                             <a class="dropdown-item" href="{{ route('admin.system-health.index') }}">@icon('🩺') {{ __('System Health') }}</a>
                                             @else
@@ -204,7 +205,6 @@
                                         </div>
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('Diving') }}</h6>
-                                            <a class="dropdown-item" href="{{ route('admin.document-intake.index') }}">@icon('📥') {{ __('Document Intake') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.equipment.index') }}">@icon('🔧') {{ __('Equipment') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.event-automation-rules.index') }}">@icon('🤖') {{ __('Diving Config') }}</a>
                                         </div>
