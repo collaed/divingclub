@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Federations')">
+    @include('admin._diving-config-hub-tabs')
     <h4>@icon('🎖️') {{ __('Federations') }}</h4>
     <p class="text-muted small">
         {{ __('Diving federations the club recognises, and the certification levels each one issues. Visibility controls where a federation appears: :active pre-selected in the certification picker, :recognized available but unchecked, :invisible hidden.', [

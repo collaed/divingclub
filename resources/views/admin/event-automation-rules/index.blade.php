@@ -10,6 +10,7 @@
     ];
 @endphp
 <x-admin-layout :title="__('Event Automation Rules')">
+    @include('admin._diving-config-hub-tabs')
     <h4 class="mb-3">@icon('🤖') {{ __('Event Automation Rules') }}</h4>
     <p class="text-muted small">{{ __('Checked every 15 minutes and fired once due — either when registrations close, or a fixed number of hours before the event, depending on the rule. A rule on a pattern is the default for every event it generates; a rule on one specific event overrides the pattern\'s rule of the same type for that event only.') }}</p>
 
