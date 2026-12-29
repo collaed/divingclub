@@ -9,6 +9,7 @@ use App\Models\Federation;
 use App\Models\LibraryFile;
 use App\Models\MemberLicence;
 use App\Models\Season;
+use App\Models\ThemeSetting;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -79,7 +80,7 @@ class InsuranceBonAPayerService
         $uploader = $intakes->first()->uploaded_by ? User::find($intakes->first()->uploaded_by) : null;
 
         $previousLocale = App::getLocale();
-        App::setLocale(config('app.locale'));
+        App::setLocale(ThemeSetting::get('default_locale', config('app.locale')));
         try {
             $pdfBytes = Pdf::loadView('admin.document-intake.bon-a-payer-pdf', [
                 'documents' => $documents,
@@ -131,7 +132,7 @@ class InsuranceBonAPayerService
         Storage::disk('local')->put($path, Storage::disk('local')->get($intake->file_path));
 
         $previousLocale = App::getLocale();
-        App::setLocale(config('app.locale'));
+        App::setLocale(ThemeSetting::get('default_locale', config('app.locale')));
         try {
             $description = __('Bordereau LAFONT :number, reçu le :date.', ['number' => $bordereauNumber, 'date' => $importResult['date'] ?? $batchDate->format('d/m/Y')]);
         } finally {
