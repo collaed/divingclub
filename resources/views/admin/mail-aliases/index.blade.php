@@ -1,6 +1,7 @@
 <x-admin-layout :title="__('Mail Aliases')">
     @php($isBureauMaster = auth()->user()->hasRole('bureau_master'))
 
+    @include('admin._communications-hub-tabs')
     <h4 class="mb-1">{{ __('Mail Aliases') }}</h4>
     <p class="text-muted small mb-4">{{ __('Define a mailing alias by ticking the member properties it must match (all selected properties must hold at once), and/or by naming specific people to always include or exclude. Sending to any of the alias\'s tags — e.g. :example — reaches everyone who currently matches. Give an alias several tags (e.g. "bureau, board") to create synonyms that can never drift apart, since they share one definition.', ['example' => \App\Services\MailAliasService::mailtoAddress('{tag}')]) }}</p>
 

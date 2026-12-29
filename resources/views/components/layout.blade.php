@@ -209,11 +209,7 @@
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('Content & comms') }}</h6>
                                             <a class="dropdown-item" href="{{ route('admin.links.index') }}">@icon('📝') {{ __('Content') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.email.index') }}">@icon('📧') {{ __('Email') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.mail-aliases.index') }}">@icon('✉️') {{ __('Mail Aliases') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.mail-list-contacts.index') }}">@icon('📇') {{ __('Mailing List Contacts') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.newsletters.index') }}">@icon('📬') {{ __('Newsletters') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.email-stats') }}">@icon('📊') {{ __('Email Stats') }}</a>
+                                            <a class="dropdown-item" href="{{ route('admin.email.index') }}">@icon('📧') {{ __('Communications') }}</a>
                                             @if(auth()->user()->isBureau())
                                             <a class="dropdown-item" href="{{ route('kanban.index') }}">@icon('📋') {{ __('Governance') }}</a>
                                             @endif
