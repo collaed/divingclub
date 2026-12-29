@@ -208,10 +208,7 @@
                                         </div>
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('Content & comms') }}</h6>
-                                            <a class="dropdown-item" href="{{ route('admin.articles.index') }}">@icon('📝') {{ __('Articles') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.links.index') }}">@icon('🔗') {{ __('Links') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.menu-items.index') }}">@icon('🧭') {{ __('Navigation') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.library.index') }}">@icon('📁') {{ __('Documents') }}</a>
+                                            <a class="dropdown-item" href="{{ route('admin.links.index') }}">@icon('📝') {{ __('Content') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.email.index') }}">@icon('📧') {{ __('Email') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.mail-aliases.index') }}">@icon('✉️') {{ __('Mail Aliases') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.mail-list-contacts.index') }}">@icon('📇') {{ __('Mailing List Contacts') }}</a>

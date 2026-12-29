@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Links')">
+    @include('admin._content-hub-tabs')
     <h4 class="mb-4">{{ __('Links Management') }}</h4>
 
     <table class="table table-hover mb-4">

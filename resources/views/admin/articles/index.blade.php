@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Articles')">
+    @include('admin._content-hub-tabs')
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h4 class="mb-0">{{ __('Articles') }}</h4>
         <a href="{{ route('admin.articles.create') }}" class="btn btn-primary">{{ __('New Article') }}</a>

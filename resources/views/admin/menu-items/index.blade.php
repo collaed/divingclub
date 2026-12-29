@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Navigation')">
+    @include('admin._content-hub-tabs')
     <h4 class="mb-2">@icon('🧭') {{ __('Navigation') }}</h4>
     <p class="text-muted small mb-4">
         {{ __('These dropdowns make up the main site navbar (About, Calendar, Members, Resources, My Account). An item linking to a page syncs its label to that page\'s current title automatically, unless you set an explicit label here. The Home link, Try Diving, the Admin menu, and the footer are managed in code, not here.') }}
