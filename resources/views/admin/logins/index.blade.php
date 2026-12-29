@@ -45,6 +45,7 @@
 @endphp
 
 <x-admin-layout :title="__('Login history')">
+    @include('admin._hub-tabs')
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="mb-0">@icon('🔑') {{ __('Login history') }}</h4>
         <div class="form-check form-switch mb-0">

@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Audit Log')">
+    @include('admin._hub-tabs')
     <h4 class="mb-4">{{ __('Audit Log') }}</h4>
 
     <form method="GET" class="row g-2 mb-4">

@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Backups')">
+    @include('admin._hub-tabs')
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">@icon('💾') {{ __('Backups') }}</h4>
         <form method="POST" action="{{ route('admin.backups.create') }}" class="d-flex gap-3 align-items-center flex-wrap">
