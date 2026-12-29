@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Dive Group Rules')">
+    @include('admin._diving-config-hub-tabs')
     <h4>@icon('📋') {{ __('Dive Group Rules') }}</h4>
     <p class="text-muted small">{{ __('Rules that govern dive group (palanquée) composition. The planner validates groups against these rules.') }}</p>
 

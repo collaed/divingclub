@@ -202,15 +202,9 @@
                                         </div>
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('Diving') }}</h6>
-                                            <a class="dropdown-item" href="{{ route('admin.federations.index') }}">@icon('🎖️') {{ __('Federations') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.document-intake.index') }}">@icon('📥') {{ __('Document Intake') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.equipment.index') }}">@icon('🔧') {{ __('Equipment') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.dive-sites.index') }}">@icon('🤿') {{ __('Dive Sites') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.dive-group-rules.index') }}">@icon('📋') {{ __('Dive Group Rules') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.event-automation-rules.index') }}">@icon('🤖') {{ __('Event Automation') }}</a>
-                                            @can('manage partnerships')
-                                            <a class="dropdown-item" href="{{ route('admin.partnerships.index') }}">@icon('🤝') {{ __('Partners') }}</a>
-                                            @endcan
+                                            <a class="dropdown-item" href="{{ route('admin.event-automation-rules.index') }}">@icon('🤖') {{ __('Diving Config') }}</a>
                                         </div>
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('Content & comms') }}</h6>
