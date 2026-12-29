@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
 use App\Services\FfessmBrevetImportService;
+use App\Services\InsuranceBonAPayerService;
 use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
@@ -18,6 +19,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -229,6 +231,11 @@ class ClassifyDocumentIntake implements ShouldQueue
             $result = $insuranceSvc->import($text, $intake->original_filename);
         } catch (\RuntimeException $e) {
             $intake->update(['status' => 'failed', 'error' => $e->getMessage()]);
+            // A batch whose last-finishing file happens to be this failed
+            // one must still get finalized, or the recap never generates.
+            if ($intake->batch_id) {
+                $this->maybeFinalizeBatch($intake->batch_id);
+            }
 
             return;
         }
@@ -249,6 +256,44 @@ class ClassifyDocumentIntake implements ShouldQueue
                     'names' => implode(', ', [...$result['unmatched'], ...$result['ambiguous']]),
                 ]),
         ]);
+
+        if ($intake->batch_id) {
+            $this->maybeFinalizeBatch($intake->batch_id);
+        }
+    }
+
+    /**
+     * Once every file in an upload batch has finished processing, recap
+     * whichever of them turned out to be insurance bordereaux into one
+     * "Bon à payer" PDF — never twice for the same batch (the
+     * bon_a_payer_file_id check), and never before every sibling intake is
+     * past 'processing' (a job finishing early must not generate a partial
+     * recap of a still-uploading batch). Locking the batch's own rows for
+     * the duration of this check is what keeps two jobs finishing at nearly
+     * the same moment from both generating a PDF.
+     */
+    private function maybeFinalizeBatch(string $batchId): void
+    {
+        DB::transaction(function () use ($batchId): void {
+            $batch = DocumentIntake::where('batch_id', $batchId)->lockForUpdate()->get();
+
+            if ($batch->contains(fn (DocumentIntake $i): bool => $i->status === 'processing')) {
+                return;
+            }
+            if ($batch->contains(fn (DocumentIntake $i): bool => $i->bon_a_payer_file_id !== null)) {
+                return;
+            }
+
+            $invoices = $batch->where('detected_type', 'insurance_invoice');
+            if ($invoices->isEmpty()) {
+                return;
+            }
+
+            $file = app(InsuranceBonAPayerService::class)->generate($invoices);
+            if ($file) {
+                DocumentIntake::whereIn('id', $batch->pluck('id'))->update(['bon_a_payer_file_id' => $file->id]);
+            }
+        });
     }
 
     private function routeToLicenceScan(DocumentIntake $intake, ?int $federationId): void

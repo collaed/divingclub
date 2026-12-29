@@ -44,6 +44,7 @@ class InsuranceInvoiceImportService
      *     rows: int, updated: int,
      *     unmatched: array<int, string>, ambiguous: array<int, string>, skipped_older: array<int, string>,
      *     caught_up_registrations: array<int, string>, unreconciled_payments: array<int, string>, no_payment_found: array<int, string>,
+     *     row_details: array<int, array{name: string, formule: string, licence_number: string, date: string, amount: float, matched: bool}>,
      * }
      */
     public function import(string $text, string $originalName): array
@@ -64,6 +65,11 @@ class InsuranceInvoiceImportService
             'caught_up_registrations' => [],
             'unreconciled_payments' => [],
             'no_payment_found' => [],
+            // Every row, matched or not — the insurer bills for the whole
+            // bordereau regardless of whether this app could match a name,
+            // so this is what the "Bon à payer" recap totals against, not
+            // just the rows that actually updated something.
+            'row_details' => [],
         ];
 
         if ($rows === []) {
@@ -86,6 +92,15 @@ class InsuranceInvoiceImportService
         $userIndex = $this->buildUserIndex();
 
         foreach ($rows as $row) {
+            $result['row_details'][] = [
+                'name' => $row['name'],
+                'formule' => $row['formule'],
+                'licence_number' => $row['licence_number'],
+                'date' => $row['date']->format('d/m/Y'),
+                'amount' => $row['amount'],
+                'matched' => true,
+            ];
+
             $licence = MemberLicence::where('federation_id', $federationId)->where('licence_number', $row['licence_number'])->first();
 
             if (! $licence) {
@@ -93,11 +108,13 @@ class InsuranceInvoiceImportService
                 $candidates = $userIndex[$key] ?? [];
                 if (count($candidates) === 0) {
                     $result['unmatched'][] = $row['name'];
+                    $result['row_details'][array_key_last($result['row_details'])]['matched'] = false;
 
                     continue;
                 }
                 if (count($candidates) > 1) {
                     $result['ambiguous'][] = $row['name'];
+                    $result['row_details'][array_key_last($result['row_details'])]['matched'] = false;
 
                     continue;
                 }

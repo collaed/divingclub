@@ -1260,5 +1260,18 @@
     "Bordereau :number — :updated updated": "Κατάσταση :number — :updated ενημερώθηκαν",
     ":count member(s) confirmed by the insurer have no matching payment on file — needs review (:names).": ":count μέλος/μέλη επιβεβαιωμένο(α) από τον ασφαλιστή χωρίς αντίστοιχη πληρωμή — χρειάζεται έλεγχο (:names).",
     ":count payment(s) weren't marked registered yet — now caught up (:names).": ":count πληρωμή/ές δεν είχαν σημειωθεί ακόμη ως καταχωρημένες — τώρα ενημερώθηκαν (:names).",
-    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count πληρωμή/ές έχουν σημειωθεί ως πληρωμένες αλλά δεν αντιστοιχίστηκαν ποτέ με τραπεζική συναλλαγή (:names)."
+    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count πληρωμή/ές έχουν σημειωθεί ως πληρωμένες αλλά δεν αντιστοιχίστηκαν ποτέ με τραπεζική συναλλαγή (:names).",
+    "Payment authorization": "Έγκριση πληρωμής",
+    "For the optional coverage members subscribed to via their FFESSM licence options, I authorize payment of the amounts below to the insurer Lafont.": "Για την προαιρετική κάλυψη που έχουν συνάψει τα μέλη μέσω των επιλογών της άδειας FFESSM, εγκρίνω την πληρωμή των παρακάτω ποσών στην ασφαλιστική εταιρεία Lafont.",
+    "Issued :date": "Εκδόθηκε :date",
+    "By :name": "Από :name",
+    "Bordereau :reference": "Κατάσταση :reference",
+    "received :date": "ελήφθη :date",
+    "Tier": "Κατηγορία",
+    "Coverage date": "Ημερομηνία κάλυψης",
+    "Subtotal": "Υποσύνολο",
+    "Total due": "Συνολικό οφειλόμενο ποσό",
+    "Not included — needs a manual look before payment:": "Δεν συμπεριλαμβάνεται — απαιτείται χειροκίνητος έλεγχος πριν την πληρωμή:",
+    "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = το μέλος δεν έχει συμφωνηθεί ή δεν βρέθηκε αντίστοιχη πληρωμή — το ποσό εξακολουθεί να οφείλεται στον ασφαλιστή και περιλαμβάνεται στο παραπάνω σύνολο.",
+    "Bon à payer generated → Library": "Η έγκριση πληρωμής δημιουργήθηκε → Βιβλιοθήκη"
 }

@@ -1260,5 +1260,18 @@
     "Bordereau :number — :updated updated": "Rejestr :number — zaktualizowano :updated",
     ":count member(s) confirmed by the insurer have no matching payment on file — needs review (:names).": ":count członek/członków potwierdzony(ch) przez ubezpieczyciela bez odpowiadającej płatności — wymaga sprawdzenia (:names).",
     ":count payment(s) weren't marked registered yet — now caught up (:names).": ":count płatność(płatności) nie była(y) jeszcze oznaczona(e) jako zarejestrowana(e) — teraz uzupełniono (:names).",
-    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count płatność(płatności) oznaczono jako opłacone, ale nigdy nie uzgodniono ich z transakcją bankową (:names)."
+    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count płatność(płatności) oznaczono jako opłacone, ale nigdy nie uzgodniono ich z transakcją bankową (:names).",
+    "Payment authorization": "Zgoda na płatność",
+    "For the optional coverage members subscribed to via their FFESSM licence options, I authorize payment of the amounts below to the insurer Lafont.": "W związku z dobrowolnym ubezpieczeniem wykupionym przez członków w ramach opcji licencji FFESSM, zatwierdzam wypłatę poniższych kwot na rzecz ubezpieczyciela Lafont.",
+    "Issued :date": "Wystawiono :date",
+    "By :name": "Przez :name",
+    "Bordereau :reference": "Rejestr :reference",
+    "received :date": "otrzymano :date",
+    "Tier": "Pakiet",
+    "Coverage date": "Data objęcia ochroną",
+    "Subtotal": "Suma częściowa",
+    "Total due": "Łączna kwota do zapłaty",
+    "Not included — needs a manual look before payment:": "Nie uwzględniono — wymaga ręcznej weryfikacji przed płatnością:",
+    "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = członek nieuzgodniony lub nie znaleziono odpowiedniej płatności — kwota nadal jest należna ubezpieczycielowi i jest uwzględniona w powyższej sumie.",
+    "Bon à payer generated → Library": "Utworzono zgodę na płatność → Biblioteka"
 }

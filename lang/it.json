@@ -1260,5 +1260,18 @@
     "Bordereau :number — :updated updated": "Bordereau :number — :updated aggiornato/i",
     ":count member(s) confirmed by the insurer have no matching payment on file — needs review (:names).": ":count membro/i confermato/i dall'assicuratore senza pagamento corrispondente — da verificare (:names).",
     ":count payment(s) weren't marked registered yet — now caught up (:names).": ":count pagamento/i non erano ancora segnati come registrati — ora aggiornati (:names).",
-    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count pagamento/i sono segnati come pagati ma non sono mai stati riconciliati con una transazione bancaria (:names)."
+    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count pagamento/i sono segnati come pagati ma non sono mai stati riconciliati con una transazione bancaria (:names).",
+    "Payment authorization": "Autorizzazione al pagamento",
+    "For the optional coverage members subscribed to via their FFESSM licence options, I authorize payment of the amounts below to the insurer Lafont.": "Per la copertura facoltativa sottoscritta dai soci tramite le opzioni della licenza FFESSM, autorizzo il pagamento degli importi sottostanti alla compagnia assicurativa Lafont.",
+    "Issued :date": "Emesso il :date",
+    "By :name": "Da :name",
+    "Bordereau :reference": "Bordereau :reference",
+    "received :date": "ricevuto il :date",
+    "Tier": "Livello",
+    "Coverage date": "Data di decorrenza",
+    "Subtotal": "Subtotale",
+    "Total due": "Totale dovuto",
+    "Not included — needs a manual look before payment:": "Non incluso — richiede una verifica manuale prima del pagamento:",
+    "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = socio non riconciliato o pagamento corrispondente non trovato — l'importo resta dovuto all'assicuratore ed è incluso nel totale sopra.",
+    "Bon à payer generated → Library": "Autorizzazione al pagamento generata → Biblioteca"
 }

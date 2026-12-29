@@ -1260,5 +1260,18 @@
     "Bordereau :number — :updated updated": "Súpiska :number — aktualizované :updated",
     ":count member(s) confirmed by the insurer have no matching payment on file — needs review (:names).": ":count člen(ovia) potvrdený(í) poisťovňou bez zodpovedajúcej platby — vyžaduje kontrolu (:names).",
     ":count payment(s) weren't marked registered yet — now caught up (:names).": ":count platba (platieb) ešte nebola označená ako zaregistrovaná — teraz doplnené (:names).",
-    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count platba (platieb) je označená ako zaplatená, ale nikdy nebola zosúladená s bankovou transakciou (:names)."
+    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count platba (platieb) je označená ako zaplatená, ale nikdy nebola zosúladená s bankovou transakciou (:names).",
+    "Payment authorization": "Schválenie platby",
+    "For the optional coverage members subscribed to via their FFESSM licence options, I authorize payment of the amounts below to the insurer Lafont.": "Na účely nepovinného poistenia dojednaného členmi prostredníctvom možností licencie FFESSM schvaľujem úhradu nižšie uvedených súm poisťovni Lafont.",
+    "Issued :date": "Vystavené :date",
+    "By :name": "Vystavil(a): :name",
+    "Bordereau :reference": "Súpiska :reference",
+    "received :date": "prijaté :date",
+    "Tier": "Úroveň",
+    "Coverage date": "Dátum začiatku krytia",
+    "Subtotal": "Medzisúčet",
+    "Total due": "Celková suma na úhradu",
+    "Not included — needs a manual look before payment:": "Nezahrnuté — vyžaduje manuálnu kontrolu pred platbou:",
+    "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = člen nebol priradený alebo nebola nájdená zodpovedajúca platba — suma je naďalej dlžná poisťovni a je zahrnutá vo vyššie uvedenom súčte.",
+    "Bon à payer generated → Library": "Schválenie platby vytvorené → Knižnica"
 }

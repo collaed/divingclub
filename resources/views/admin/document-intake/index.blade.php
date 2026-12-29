@@ -180,6 +180,9 @@
                                 @if($intake->status === 'routed' && empty($intake->import_result['caught_up_registrations']) && empty($intake->import_result['unreconciled_payments']))
                                     <span class="text-success">{{ __('Applied.') }}</span>
                                 @endif
+                                @if($intake->bon_a_payer_file_id)
+                                    <br><a href="{{ route('admin.library.download', $intake->bon_a_payer_file_id) }}" style="font-size:.75rem">📄 {{ __('Bon à payer generated → Library') }}</a>
+                                @endif
                             @elseif($intake->error)
                                 <span class="text-danger">{{ $intake->error }}</span>
                             @elseif($intake->detected_type === 'ffessm_brevet' && $intake->status === 'routed')

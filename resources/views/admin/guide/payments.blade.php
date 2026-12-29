@@ -39,4 +39,18 @@
 
 <h5>Event Deposits</h5>
 <p>Events with deposit schedules automatically create payment_expected records per instalment per registered participant.</p>
+
+<h5>Document Intake</h5>
+<p>Admin → Document Intake is a shared upload point for four document types — drop a file on the matching zone (or the generic one, which auto-detects) and it's classified and routed automatically:</p>
+<ul>
+    <li><strong>Federation licence scans</strong> — OCR'd and matched to a member</li>
+    <li><strong>Bank statements</strong> (PDF or XLSX) — parsed into reconciliation transactions, same as pasting text under Reconciliation above</li>
+    <li><strong>FFESSM brevets exports</strong> — bulk-updates certification levels from the federation's own export</li>
+    <li><strong>Insurance bordereaux</strong> — LAFONT's "bordereau d'adhésions valant facture" PDFs; see below</li>
+</ul>
+<p>Uploading several files together in one submission is a <strong>batch</strong>. If anything can't be resolved automatically (an unrecognized name, a mismatched total), the row is flagged "needs review" instead of being guessed — correct it or retry from the Document Intake table.</p>
+
+<h5>Insurance Bordereaux &amp; the "Bon à payer"</h5>
+<p>Each row of a LAFONT bordereau updates the matched member's insurance tier and enrolment date on their licence, and checks their membership payment: if it was already marked paid but not yet flagged "insurance registered," that flag is caught up automatically (⚠️ noted); if no matching payment can be found at all, that's flagged more strongly (🛑) and the whole document is marked "needs review" — the insurance update itself still applies either way, since the insurer's confirmation is correct independently of our own bookkeeping.</p>
+<p>Once every file in a batch has finished processing, the system generates one <strong>"Bon à payer"</strong> PDF recapping the whole batch — bordereau references, every member and tier at their individual price, and the grand total — and files it in the Library under <code>Bureau/Compta</code>. A link to it appears on each of that batch's rows in the Document Intake table once it's ready.</p>
 @endsection

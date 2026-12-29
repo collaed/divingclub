@@ -12,6 +12,7 @@ use App\Models\Federation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * Shared upload point for the two OCR-driven bureau intake pipelines
@@ -65,6 +66,12 @@ class DocumentIntakeController extends Controller
 
         $intakeType = $request->input('intake_type');
         $federationId = $intakeType === 'licence_scan' && $request->filled('federation_id') ? (int) $request->input('federation_id') : null;
+        // Every file submitted together shares one batch_id — this is what
+        // lets a batch of insurance bordereaux be recapped into a single
+        // "Bon à payer" once every file in it has finished processing (see
+        // ClassifyDocumentIntake::maybeFinalizeBatch()). Harmless for every
+        // other intake type, which never reads it.
+        $batchId = (string) Str::uuid();
 
         foreach ($request->file('files') as $file) {
             $path = $file->store('document-intake/uploads', 'local');
@@ -74,6 +81,7 @@ class DocumentIntakeController extends Controller
                 'file_path' => $path,
                 'status' => 'processing',
                 'uploaded_by' => auth()->id(),
+                'batch_id' => $batchId,
             ]);
 
             ClassifyDocumentIntake::dispatch($intake->id, $intakeType, $federationId)->afterCommit();

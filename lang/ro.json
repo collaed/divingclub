@@ -1260,5 +1260,18 @@
     "Bordereau :number — :updated updated": "Borderou :number — :updated actualizat(e)",
     ":count member(s) confirmed by the insurer have no matching payment on file — needs review (:names).": ":count membru(i) confirmat(i) de asigurător fără o plată corespunzătoare — necesită verificare (:names).",
     ":count payment(s) weren't marked registered yet — now caught up (:names).": ":count plată(plăți) nu erau încă marcate ca înregistrate — acum actualizate (:names).",
-    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count plată(plăți) sunt marcate ca plătite, dar nu au fost niciodată reconciliate cu o tranzacție bancară (:names)."
+    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count plată(plăți) sunt marcate ca plătite, dar nu au fost niciodată reconciliate cu o tranzacție bancară (:names).",
+    "Payment authorization": "Aprobare de plată",
+    "For the optional coverage members subscribed to via their FFESSM licence options, I authorize payment of the amounts below to the insurer Lafont.": "Pentru acoperirea opțională subscrisă de membri prin opțiunile licenței FFESSM, aprob plata sumelor de mai jos către asigurătorul Lafont.",
+    "Issued :date": "Emis la :date",
+    "By :name": "De :name",
+    "Bordereau :reference": "Borderou :reference",
+    "received :date": "primit la :date",
+    "Tier": "Nivel",
+    "Coverage date": "Data de început a acoperirii",
+    "Subtotal": "Subtotal",
+    "Total due": "Total de plată",
+    "Not included — needs a manual look before payment:": "Neinclus — necesită o verificare manuală înainte de plată:",
+    "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = membru nereconciliat sau nu a fost găsită o plată corespunzătoare — suma rămâne datorată asigurătorului și este inclusă în totalul de mai sus.",
+    "Bon à payer generated → Library": "Aprobare de plată generată → Bibliotecă"
 }

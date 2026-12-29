@@ -1816,5 +1816,18 @@
     "Bordereau :number — :updated updated": "Bordereau :number — :updated mis à jour",
     ":count member(s) confirmed by the insurer have no matching payment on file — needs review (:names).": ":count membre(s) confirmé(s) par l'assureur sans paiement correspondant — à vérifier (:names).",
     ":count payment(s) weren't marked registered yet — now caught up (:names).": ":count paiement(s) n'étaient pas encore marqués comme enregistrés — désormais à jour (:names).",
-    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count paiement(s) sont marqués payés mais n'ont jamais été rapprochés d'une transaction bancaire (:names)."
+    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count paiement(s) sont marqués payés mais n'ont jamais été rapprochés d'une transaction bancaire (:names).",
+    "Payment authorization": "Bon à payer",
+    "For the optional coverage members subscribed to via their FFESSM licence options, I authorize payment of the amounts below to the insurer Lafont.": "Aux fins de couverture optionnelle souscrite par les membres via les options de la licence FFESSM, je valide le paiement des montants ci-dessous à la compagnie d'assurance Lafont.",
+    "Issued :date": "Émis le :date",
+    "By :name": "Par :name",
+    "Bordereau :reference": "Bordereau :reference",
+    "received :date": "reçu le :date",
+    "Tier": "Formule",
+    "Coverage date": "Date d'adhésion",
+    "Subtotal": "Sous-total",
+    "Total due": "Total à payer",
+    "Not included — needs a manual look before payment:": "Non inclus — nécessite une vérification manuelle avant paiement :",
+    "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = membre non rapproché ou paiement correspondant introuvable — le montant reste dû à l'assureur et est inclus dans le total ci-dessus.",
+    "Bon à payer generated → Library": "Bon à payer généré → Bibliothèque"
 }

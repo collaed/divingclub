@@ -1260,5 +1260,18 @@
     "Bordereau :number — :updated updated": "Bordereau :number — :updated aktualiséiert",
     ":count member(s) confirmed by the insurer have no matching payment on file — needs review (:names).": ":count Member(en) vun der Versécherung confirméiert, awer ouni entspriechend Bezuelung — muss iwwerpréift ginn (:names).",
     ":count payment(s) weren't marked registered yet — now caught up (:names).": ":count Bezuelung(en) waren nach net als registréiert markéiert — elo nogeholl (:names).",
-    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count Bezuelung(en) sinn als bezuelt markéiert, goufe awer ni mat enger Banktransaktioun ofgeglach (:names)."
+    ":count payment(s) are marked paid but were never matched to a bank transaction (:names).": ":count Bezuelung(en) sinn als bezuelt markéiert, goufe awer ni mat enger Banktransaktioun ofgeglach (:names).",
+    "Payment authorization": "Bezuelungsfreigab",
+    "For the optional coverage members subscribed to via their FFESSM licence options, I authorize payment of the amounts below to the insurer Lafont.": "Fir déi fakultativ Deckung, déi d'Memberen iwwer d'Optiounen vun der FFESSM-Lizenz ofgeschloss hunn, genehmegen ech d'Bezuelung vun den ënnesteenden Beträg un d'Versécherung Lafont.",
+    "Issued :date": "Erstallt den :date",
+    "By :name": "Vun :name",
+    "Bordereau :reference": "Bordereau :reference",
+    "received :date": "krut de :date",
+    "Tier": "Niveau",
+    "Coverage date": "Datum vum Ufank vun der Deckung",
+    "Subtotal": "Zwëschesumm",
+    "Total due": "Gesamtbetrag ze bezuelen",
+    "Not included — needs a manual look before payment:": "Net abegraff — brauch eng manuell Iwwerpréiwung virum Bezuelen:",
+    "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = Member net ofgeglach oder keng entspriechend Bezuelung fonnt — de Betrag bleift der Versécherung geschëlt a ass am uewe genannten Total abegraff.",
+    "Bon à payer generated → Library": "Bezuelungsfreigab erstallt → Bibliothéik"
 }
