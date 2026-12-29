@@ -244,16 +244,11 @@
                                         </div>
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('System') }}</h6>
-                                            <a class="dropdown-item" href="{{ route('admin.audit-logs.index') }}">@icon('📜') {{ __('Audit Log') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.trash.index') }}">@icon('🗑️') {{ __('Recycle Bin') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.backups.index') }}">@icon('💾') {{ __('Backups') }}</a>
-                                            <a class="dropdown-item" href="/horizon" target="_blank">@icon('⏱️') {{ __('Queue Monitor') }}</a>
                                             @if(auth()->user()->hasRole('bureau_master'))
-                                            <a class="dropdown-item" href="{{ route('admin.logins.index') }}">@icon('🔑') {{ __('Login history') }}</a>
+                                            <a class="dropdown-item" href="{{ route('admin.system-health.index') }}">@icon('🩺') {{ __('System Health') }}</a>
+                                            @else
+                                            <a class="dropdown-item" href="{{ route('admin.audit-logs.index') }}">@icon('🩺') {{ __('System Health') }}</a>
                                             @endif
-                                            @can('view analytics')
-                                            <a class="dropdown-item" href="{{ route('admin.analytics.index') }}">@icon('📈') {{ __('Analytics') }}</a>
-                                            @endcan
                                             <a class="dropdown-item" href="{{ route('admin.settings.index') }}">@icon('⚙️') {{ __('Settings') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.roles.index') }}">@icon('🔐') {{ __('Roles & Permissions') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.guide.index') }}">@icon('📖') {{ __('Admin Guide') }}</a>

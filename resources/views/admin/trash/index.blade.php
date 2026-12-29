@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Recycle Bin')">
+    @include('admin._hub-tabs')
     <h4 class="mb-1">@icon('🗑️') {{ __('Recycle Bin') }}</h4>
     <p class="text-muted small">{{ __('Soft-deleted records and cancelled events. Restore, or (bureau master) remove for good.') }}</p>
 

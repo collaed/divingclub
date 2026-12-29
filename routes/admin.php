@@ -32,6 +32,7 @@ use App\Http\Controllers\Admin\RenewalController;
 use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\SeasonController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\SystemHealthController;
 use App\Http\Controllers\Admin\ThumbnailController;
 use App\Http\Controllers\Admin\TrashController;
 use App\Http\Controllers\Admin\TrialRequestController;
@@ -390,6 +391,10 @@ Route::delete('/roles/{role}/members/{user}', [RolePermissionController::class, 
 
 // Login history (bureau_master only)
 Route::get('/logins', [LoginHistoryController::class, 'index'])->name('logins.index')->middleware('role:bureau_master');
+
+// System Health — daily-audit findings (bureau_master only, see SystemFinding)
+Route::get('/system-health', [SystemHealthController::class, 'index'])->name('system-health.index')->middleware('role:bureau_master');
+Route::post('/system-health/{systemFinding}/dismiss', [SystemHealthController::class, 'dismiss'])->name('system-health.dismiss')->middleware('role:bureau_master');
 
 // Financial Audit (réviseur aux comptes) — read-only
 Route::get('/audit-finances', [AuditorController::class, 'index'])->name('audit-finances');
