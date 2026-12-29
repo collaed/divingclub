@@ -194,9 +194,7 @@
                                     <div class="dc-admin-menu-cols">
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('People') }}</h6>
-                                            <a class="dropdown-item" href="{{ route('admin.guardians.index') }}">@icon('👨‍👧') {{ __('Minors & Consent') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.trial-requests.index') }}">@icon('🐠') {{ __('Trial Requests') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.medical-review.index') }}">@icon('🩺') {{ __('Medical Review') }}</a>
+                                            <a class="dropdown-item" href="{{ route('admin.guardians.index') }}">@icon('👨‍👧') {{ __('People & Compliance') }}</a>
                                         </div>
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('Finance') }}</h6>

@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Medical Certificate Review')">
+    @include('admin._people-compliance-hub-tabs')
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="mb-0">@icon('🩺') {{ __('Medical Certificate Review') }}</h4>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#dc-preset-panel">@icon('⚙️') {{ __('Predefined comments') }}</button>

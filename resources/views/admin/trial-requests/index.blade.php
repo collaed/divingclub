@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Trial Dive Requests')">
+    @include('admin._people-compliance-hub-tabs')
     <h4>@icon('🐠') {{ __('Trial Dive Requests') }}</h4>
 
     <div class="card dc-card">
