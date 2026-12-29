@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Email Delivery Stats')">
+    @include('admin._communications-hub-tabs')
     <h4 class="mb-3">📊 {{ __('Email Delivery Stats') }}</h4>
 
     {{-- Date picker --}}

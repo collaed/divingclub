@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Email System')">
+    @include('admin._communications-hub-tabs')
     <h4 class="mb-4">{{ __('Email System') }}</h4>
 
     <div class="row">
