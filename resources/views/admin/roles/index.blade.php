@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Roles & Permissions')">
+    @include('admin._settings-hub-tabs')
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">🔐 {{ __('Roles & Permissions') }}</h4>
     </div>

@@ -250,8 +250,6 @@
                                             <a class="dropdown-item" href="{{ route('admin.audit-logs.index') }}">@icon('🩺') {{ __('System Health') }}</a>
                                             @endif
                                             <a class="dropdown-item" href="{{ route('admin.settings.index') }}">@icon('⚙️') {{ __('Settings') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.roles.index') }}">@icon('🔐') {{ __('Roles & Permissions') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.guide.index') }}">@icon('📖') {{ __('Admin Guide') }}</a>
                                         </div>
                                     </div>
                                 </div>
