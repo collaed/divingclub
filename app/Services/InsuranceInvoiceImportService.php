@@ -38,12 +38,19 @@ class InsuranceInvoiceImportService
 
     public function __construct(private MembershipRenewalService $renewals) {}
 
+    /** Reads just the bordereau number from the header, before any integrity check or import — lets the caller detect a duplicate upload first. */
+    public function peekBordereauNumber(string $text): ?string
+    {
+        return $this->parseHeader($text)['number'];
+    }
+
     /**
      * @return array{
      *     bordereau_number: string|null, date: string|null, declared_count: int|null, declared_total: float|null,
      *     rows: int, updated: int,
      *     unmatched: array<int, string>, ambiguous: array<int, string>, skipped_older: array<int, string>,
      *     caught_up_registrations: array<int, string>, unreconciled_payments: array<int, string>, no_payment_found: array<int, string>,
+     *     registration_date_mismatches: array<int, array{name: string, bordereau_date: string, registered_at: string, days: int}>,
      *     row_details: array<int, array{name: string, formule: string, licence_number: string, date: string, amount: float, matched: bool}>,
      * }
      */
@@ -52,11 +59,15 @@ class InsuranceInvoiceImportService
         $header = $this->parseHeader($text);
         $rows = $this->parseRows($text);
 
+        if ($header['number'] === null || $header['date'] === null || $header['count'] === null || $header['total'] === null) {
+            throw new \RuntimeException('Unrecognised bordereau: could not read its header (number, date, row count, and total) — not applying anything.');
+        }
+
         $result = [
-            'bordereau_number' => $header['number'] ?? null,
-            'date' => $header['date'] ?? null,
-            'declared_count' => $header['count'] ?? null,
-            'declared_total' => $header['total'] ?? null,
+            'bordereau_number' => $header['number'],
+            'date' => $header['date'],
+            'declared_count' => $header['count'],
+            'declared_total' => $header['total'],
             'rows' => count($rows),
             'updated' => 0,
             'unmatched' => [],
@@ -65,6 +76,7 @@ class InsuranceInvoiceImportService
             'caught_up_registrations' => [],
             'unreconciled_payments' => [],
             'no_payment_found' => [],
+            'registration_date_mismatches' => [],
             // Every row, matched or not — the insurer bills for the whole
             // bordereau regardless of whether this app could match a name,
             // so this is what the "Bon à payer" recap totals against, not
@@ -76,12 +88,12 @@ class InsuranceInvoiceImportService
             throw new \RuntimeException('Unrecognised bordereau: no member rows found.');
         }
 
-        if ($header['count'] !== null && count($rows) !== $header['count']) {
+        if (count($rows) !== $header['count']) {
             throw new \RuntimeException("Parsed {$result['rows']} row(s) but the bordereau declares {$header['count']} — not applying anything.");
         }
 
         $parsedTotal = round(array_sum(array_column($rows, 'amount')), 2);
-        if ($header['total'] !== null && abs($parsedTotal - $header['total']) > 0.01) {
+        if (abs($parsedTotal - $header['total']) > 0.01) {
             throw new \RuntimeException("Parsed total {$parsedTotal}€ does not match the bordereau's declared total {$header['total']}€ — not applying anything.");
         }
 
@@ -158,7 +170,7 @@ class InsuranceInvoiceImportService
      * alongside, never silently trusted.
      *
      * @param  array{date: Carbon, formule: string, licence_number: string, name: string, amount: float}  $row
-     * @param  array{caught_up_registrations: array<int, string>, unreconciled_payments: array<int, string>, no_payment_found: array<int, string>}  &$result
+     * @param  array{caught_up_registrations: array<int, string>, unreconciled_payments: array<int, string>, no_payment_found: array<int, string>, registration_date_mismatches: array<int, array{name: string, bordereau_date: string, registered_at: string, days: int}>}  &$result
      */
     private function reconcilePayment(?int $userId, array $row, array &$result): void
     {
@@ -184,9 +196,27 @@ class InsuranceInvoiceImportService
             $result['unreconciled_payments'][] = $row['name'];
         }
 
-        if ($payment->insurance_registered_at === null) {
+        // Captured before the "caught up" write below can touch it — a row
+        // this same run just caught up to now() would otherwise always look
+        // "mismatched" against a past bordereau date.
+        $registeredAt = $payment->insurance_registered_at;
+
+        if ($registeredAt === null) {
             $payment->update(['insurance_registered_at' => now()]);
             $result['caught_up_registrations'][] = $row['name'];
+
+            return;
+        }
+
+        $registeredDate = $registeredAt->copy()->setTimezone(config('club.timezone'))->startOfDay();
+        $days = abs($registeredDate->diffInDays($row['date'], true));
+        if ($days > 7) {
+            $result['registration_date_mismatches'][] = [
+                'name' => $row['name'],
+                'bordereau_date' => $row['date']->format('d/m/Y'),
+                'registered_at' => $registeredDate->format('d/m/Y'),
+                'days' => (int) round($days),
+            ];
         }
     }
 

@@ -1273,5 +1273,20 @@
     "Total due": "Maksettava yhteensä",
     "Not included — needs a manual look before payment:": "Ei sisällytetty — vaatii manuaalisen tarkistuksen ennen maksua:",
     "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = jäsentä ei ole täsmätty tai vastaavaa maksua ei löytynyt — summa on silti velkaa vakuutusyhtiölle ja sisältyy yllä olevaan kokonaissummaan.",
-    "Bon à payer generated → Library": "Maksulupa luotu → Kirjasto"
+    "Bon à payer generated → Library": "Maksulupa luotu → Kirjasto",
+    "already imported previously (:number)": "tuotu jo aiemmin (:number)",
+    "Already imported previously — skipped, nothing changed.": "Tuotu jo aiemmin — ohitettu, mikään ei muuttunut.",
+    "Bon à payer LAFONT — bordereau(x) :refs, total :total €.": "Bon à payer LAFONT — erittely(t) :refs, yhteensä :total €.",
+    "Bon à payer — total :total €": "Bon à payer — yhteensä :total €",
+    "Bordereau": "Erittely",
+    "Bordereau filed → Library": "Erittely tallennettu → Kirjasto",
+    "Bordereau LAFONT :number, reçu le :date.": "LAFONT-erittely :number, vastaanotettu :date.",
+    "Bordereau :number": "Erittely :number",
+    ":count member(s) have a bordereau date more than a week away from their Action Checklist registration date (:names).": ":count jäsenellä erittelyn päivämäärä poikkeaa yli viikon heidän tarkistuslistan rekisteröintipäivästään (:names).",
+    "Needs a manual look: :names": "Tarvitsee manuaalisen tarkistuksen: :names",
+    ":number — :count row(s), declared total :total €": ":number — :count rivi(ä), ilmoitettu kokonaissumma :total €",
+    "Still processing…": "Käsitellään vielä…",
+    "This upload": "Tämä lähetys",
+    "Worth a check: :names": "Kannattaa tarkistaa: :names",
+    ":name (:days day(s) off)": ":name (:days päivän ero)"
 }

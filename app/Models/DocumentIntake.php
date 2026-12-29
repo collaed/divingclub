@@ -30,6 +30,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $uploaded_by
  * @property string|null $batch_id
  * @property int|null $bon_a_payer_file_id
+ * @property string|null $bordereau_number
+ * @property int|null $library_file_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -38,7 +40,7 @@ class DocumentIntake extends Model
     protected $fillable = [
         'original_filename', 'file_path', 'detected_type', 'detection_reason',
         'federation_id', 'status', 'error', 'licence_scan_id', 'transactions_created', 'import_result', 'uploaded_by',
-        'batch_id', 'bon_a_payer_file_id',
+        'batch_id', 'bon_a_payer_file_id', 'bordereau_number', 'library_file_id',
     ];
 
     public const TYPES = ['licence_scan', 'bank_statement', 'ffessm_brevet'];
@@ -70,5 +72,11 @@ class DocumentIntake extends Model
     public function bonAPayerFile(): BelongsTo
     {
         return $this->belongsTo(LibraryFile::class, 'bon_a_payer_file_id');
+    }
+
+    /** @return BelongsTo<LibraryFile, $this> */
+    public function libraryFile(): BelongsTo
+    {
+        return $this->belongsTo(LibraryFile::class, 'library_file_id');
     }
 }

@@ -1273,5 +1273,20 @@
     "Total due": "Συνολικό οφειλόμενο ποσό",
     "Not included — needs a manual look before payment:": "Δεν συμπεριλαμβάνεται — απαιτείται χειροκίνητος έλεγχος πριν την πληρωμή:",
     "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = το μέλος δεν έχει συμφωνηθεί ή δεν βρέθηκε αντίστοιχη πληρωμή — το ποσό εξακολουθεί να οφείλεται στον ασφαλιστή και περιλαμβάνεται στο παραπάνω σύνολο.",
-    "Bon à payer generated → Library": "Η έγκριση πληρωμής δημιουργήθηκε → Βιβλιοθήκη"
+    "Bon à payer generated → Library": "Η έγκριση πληρωμής δημιουργήθηκε → Βιβλιοθήκη",
+    "already imported previously (:number)": "έχει ήδη εισαχθεί προηγουμένως (:number)",
+    "Already imported previously — skipped, nothing changed.": "Έχει ήδη εισαχθεί προηγουμένως — παραλείφθηκε, τίποτα δεν άλλαξε.",
+    "Bon à payer LAFONT — bordereau(x) :refs, total :total €.": "Bon à payer LAFONT — κατάσταση(εις) :refs, σύνολο :total €.",
+    "Bon à payer — total :total €": "Bon à payer — σύνολο :total €",
+    "Bordereau": "Κατάσταση",
+    "Bordereau filed → Library": "Η κατάσταση αρχειοθετήθηκε → Βιβλιοθήκη",
+    "Bordereau LAFONT :number, reçu le :date.": "Κατάσταση LAFONT :number, παραλήφθηκε στις :date.",
+    "Bordereau :number": "Κατάσταση :number",
+    ":count member(s) have a bordereau date more than a week away from their Action Checklist registration date (:names).": ":count μέλος/μέλη έχουν ημερομηνία κατάστασης που απέχει πάνω από μία εβδομάδα από την ημερομηνία εγγραφής τους στη λίστα ενεργειών (:names).",
+    "Needs a manual look: :names": "Χρειάζεται έλεγχος: :names",
+    ":number — :count row(s), declared total :total €": ":number — :count γραμμή/ές, δηλωμένο σύνολο :total €",
+    "Still processing…": "Σε επεξεργασία…",
+    "This upload": "Αυτό το ανέβασμα",
+    "Worth a check: :names": "Αξίζει έλεγχο: :names",
+    ":name (:days day(s) off)": ":name (:days ημέρα/ες απόκλιση)"
 }

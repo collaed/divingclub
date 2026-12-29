@@ -1273,5 +1273,20 @@
     "Total due": "Total de plată",
     "Not included — needs a manual look before payment:": "Neinclus — necesită o verificare manuală înainte de plată:",
     "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = membru nereconciliat sau nu a fost găsită o plată corespunzătoare — suma rămâne datorată asigurătorului și este inclusă în totalul de mai sus.",
-    "Bon à payer generated → Library": "Aprobare de plată generată → Bibliotecă"
+    "Bon à payer generated → Library": "Aprobare de plată generată → Bibliotecă",
+    "already imported previously (:number)": "deja importat anterior (:number)",
+    "Already imported previously — skipped, nothing changed.": "Deja importat anterior — omis, nimic nu s-a schimbat.",
+    "Bon à payer LAFONT — bordereau(x) :refs, total :total €.": "Bon à payer LAFONT — borderou(ri) :refs, total :total €.",
+    "Bon à payer — total :total €": "Bon à payer — total :total €",
+    "Bordereau": "Borderou",
+    "Bordereau filed → Library": "Borderou arhivat → Bibliotecă",
+    "Bordereau LAFONT :number, reçu le :date.": "Borderou LAFONT :number, primit la :date.",
+    "Bordereau :number": "Borderou :number",
+    ":count member(s) have a bordereau date more than a week away from their Action Checklist registration date (:names).": ":count membru(i) au o dată a borderoului care diferă cu mai mult de o săptămână față de data lor de înregistrare din lista de verificare (:names).",
+    "Needs a manual look: :names": "Necesită verificare manuală: :names",
+    ":number — :count row(s), declared total :total €": ":number — :count rând(uri), total declarat :total €",
+    "Still processing…": "Încă se procesează…",
+    "This upload": "Această încărcare",
+    "Worth a check: :names": "Merită verificat: :names",
+    ":name (:days day(s) off)": ":name (:days zi(le) diferență)"
 }

@@ -1273,5 +1273,20 @@
     "Total due": "Totale dovuto",
     "Not included — needs a manual look before payment:": "Non incluso — richiede una verifica manuale prima del pagamento:",
     "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = socio non riconciliato o pagamento corrispondente non trovato — l'importo resta dovuto all'assicuratore ed è incluso nel totale sopra.",
-    "Bon à payer generated → Library": "Autorizzazione al pagamento generata → Biblioteca"
+    "Bon à payer generated → Library": "Autorizzazione al pagamento generata → Biblioteca",
+    "already imported previously (:number)": "già importato in precedenza (:number)",
+    "Already imported previously — skipped, nothing changed.": "Già importato in precedenza — saltato, nulla è cambiato.",
+    "Bon à payer LAFONT — bordereau(x) :refs, total :total €.": "Bon à payer LAFONT — bordereau :refs, totale :total €.",
+    "Bon à payer — total :total €": "Bon à payer — totale :total €",
+    "Bordereau": "Bordereau",
+    "Bordereau filed → Library": "Bordereau archiviato → Biblioteca",
+    "Bordereau LAFONT :number, reçu le :date.": "Bordereau LAFONT :number, ricevuto il :date.",
+    "Bordereau :number": "Bordereau :number",
+    ":count member(s) have a bordereau date more than a week away from their Action Checklist registration date (:names).": ":count membro/i hanno una data di bordereau che si discosta di oltre una settimana dalla data di registrazione nella checklist (:names).",
+    "Needs a manual look: :names": "Richiede una verifica manuale: :names",
+    ":number — :count row(s), declared total :total €": ":number — :count riga/righe, totale dichiarato :total €",
+    "Still processing…": "Ancora in elaborazione…",
+    "This upload": "Questo caricamento",
+    "Worth a check: :names": "Da verificare: :names",
+    ":name (:days day(s) off)": ":name (:days giorno/i di scarto)"
 }

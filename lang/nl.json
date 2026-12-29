@@ -1273,5 +1273,20 @@
     "Total due": "Totaal verschuldigd",
     "Not included — needs a manual look before payment:": "Niet opgenomen — vereist handmatige controle vóór betaling:",
     "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = lid niet afgestemd of geen bijbehorende betaling gevonden — het bedrag blijft verschuldigd aan de verzekeraar en is opgenomen in het bovenstaande totaal.",
-    "Bon à payer generated → Library": "Betalingsmachtiging aangemaakt → Bibliotheek"
+    "Bon à payer generated → Library": "Betalingsmachtiging aangemaakt → Bibliotheek",
+    "already imported previously (:number)": "al eerder geïmporteerd (:number)",
+    "Already imported previously — skipped, nothing changed.": "Al eerder geïmporteerd — overgeslagen, er is niets veranderd.",
+    "Bon à payer LAFONT — bordereau(x) :refs, total :total €.": "Bon à payer LAFONT — borderel(len) :refs, totaal :total €.",
+    "Bon à payer — total :total €": "Bon à payer — totaal :total €",
+    "Bordereau": "Borderel",
+    "Bordereau filed → Library": "Borderel gearchiveerd → Bibliotheek",
+    "Bordereau LAFONT :number, reçu le :date.": "LAFONT-borderel :number, ontvangen op :date.",
+    "Bordereau :number": "Borderel :number",
+    ":count member(s) have a bordereau date more than a week away from their Action Checklist registration date (:names).": ":count lid(leden) heeft/hebben een borderel-datum die meer dan een week afwijkt van hun registratiedatum op de actiechecklist (:names).",
+    "Needs a manual look: :names": "Vraagt om handmatige controle: :names",
+    ":number — :count row(s), declared total :total €": ":number — :count regel(s), opgegeven totaal :total €",
+    "Still processing…": "Nog in verwerking…",
+    "This upload": "Deze upload",
+    "Worth a check: :names": "Het bekijken waard: :names",
+    ":name (:days day(s) off)": ":name (:days dag(en) verschil)"
 }

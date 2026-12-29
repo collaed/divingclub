@@ -227,6 +227,20 @@ class ClassifyDocumentIntake implements ShouldQueue
 
     private function routeToInsuranceInvoice(DocumentIntake $intake, InsuranceInvoiceImportService $insuranceSvc, string $text): void
     {
+        $bordereauNumber = $insuranceSvc->peekBordereauNumber($text);
+        if ($bordereauNumber !== null) {
+            $intake->update(['bordereau_number' => $bordereauNumber]);
+
+            if ($this->isDuplicateBordereau($intake, $bordereauNumber)) {
+                $intake->update(['status' => 'duplicate', 'error' => null]);
+                if ($intake->batch_id) {
+                    $this->maybeFinalizeBatch($intake->batch_id);
+                }
+
+                return;
+            }
+        }
+
         try {
             $result = $insuranceSvc->import($text, $intake->original_filename);
         } catch (\RuntimeException $e) {
@@ -257,9 +271,30 @@ class ClassifyDocumentIntake implements ShouldQueue
                 ]),
         ]);
 
+        $libraryFile = app(InsuranceBonAPayerService::class)->fileOriginalBordereau($intake, $result);
+        if ($libraryFile) {
+            $intake->update(['library_file_id' => $libraryFile->id]);
+        }
+
         if ($intake->batch_id) {
             $this->maybeFinalizeBatch($intake->batch_id);
         }
+    }
+
+    /**
+     * A bordereau already successfully imported before (by number) must not
+     * be reprocessed — the same licence/payment writes would apply twice,
+     * and the insurer already billed for it once. A prior 'failed' attempt
+     * never blocks a retry, and an intake never counts as a duplicate of
+     * itself.
+     */
+    private function isDuplicateBordereau(DocumentIntake $intake, string $bordereauNumber): bool
+    {
+        return DocumentIntake::where('bordereau_number', $bordereauNumber)
+            ->where('id', '!=', $intake->id)
+            ->where('detected_type', 'insurance_invoice')
+            ->whereIn('status', ['routed', 'needs_review'])
+            ->exists();
     }
 
     /**

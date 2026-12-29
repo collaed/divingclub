@@ -1273,5 +1273,20 @@
     "Total due": "Celková suma na úhradu",
     "Not included — needs a manual look before payment:": "Nezahrnuté — vyžaduje manuálnu kontrolu pred platbou:",
     "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = člen nebol priradený alebo nebola nájdená zodpovedajúca platba — suma je naďalej dlžná poisťovni a je zahrnutá vo vyššie uvedenom súčte.",
-    "Bon à payer generated → Library": "Schválenie platby vytvorené → Knižnica"
+    "Bon à payer generated → Library": "Schválenie platby vytvorené → Knižnica",
+    "already imported previously (:number)": "už predtým importované (:number)",
+    "Already imported previously — skipped, nothing changed.": "Už predtým importované — preskočené, nič sa nezmenilo.",
+    "Bon à payer LAFONT — bordereau(x) :refs, total :total €.": "Bon à payer LAFONT — súpiska(y) :refs, spolu :total €.",
+    "Bon à payer — total :total €": "Bon à payer — spolu :total €",
+    "Bordereau": "Súpiska",
+    "Bordereau filed → Library": "Súpiska archivovaná → Knižnica",
+    "Bordereau LAFONT :number, reçu le :date.": "Súpiska LAFONT :number, prijatá :date.",
+    "Bordereau :number": "Súpiska :number",
+    ":count member(s) have a bordereau date more than a week away from their Action Checklist registration date (:names).": ":count člen(ovia) má/majú dátum súpisky, ktorý sa líši o viac ako týždeň od ich dátumu registrácie v kontrolnom zozname (:names).",
+    "Needs a manual look: :names": "Vyžaduje manuálnu kontrolu: :names",
+    ":number — :count row(s), declared total :total €": ":number — :count riadok/riadky, deklarovaná suma :total €",
+    "Still processing…": "Stále sa spracúva…",
+    "This upload": "Tento import",
+    "Worth a check: :names": "Oplatí sa skontrolovať: :names",
+    ":name (:days day(s) off)": ":name (:days deň/dní rozdiel)"
 }

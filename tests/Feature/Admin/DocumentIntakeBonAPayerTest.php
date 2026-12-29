@@ -8,6 +8,9 @@ use App\Jobs\ClassifyDocumentIntake;
 use App\Models\DocumentIntake;
 use App\Models\Federation;
 use App\Models\LibraryFile;
+use App\Models\MemberDetail;
+use App\Models\MemberLicence;
+use App\Models\Season;
 use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
@@ -77,6 +80,14 @@ class DocumentIntakeBonAPayerTest extends TestCase
         ]);
     }
 
+    /** Same dues-year rollover rule the service uses, so the expected folder isn't hardcoded to "today". */
+    private function currentSeasonFolder(): string
+    {
+        $duesYear = (int) Season::currentDuesYear();
+
+        return '/Bureau/Compta/'.($duesYear - 1).'-'.$duesYear;
+    }
+
     public function test_two_bordereaux_uploaded_together_recap_into_one_bon_a_payer(): void
     {
         $batchId = (string) Str::uuid();
@@ -105,12 +116,42 @@ class DocumentIntakeBonAPayerTest extends TestCase
 
         $this->assertNotNull($intakeA->bon_a_payer_file_id);
         $this->assertSame($intakeA->bon_a_payer_file_id, $intakeB->bon_a_payer_file_id);
-        $this->assertSame(1, LibraryFile::count());
+        $this->assertSame(3, LibraryFile::count()); // 2 bordereaux filed + 1 "Bon à payer" recap
 
-        $file = LibraryFile::sole();
-        $this->assertSame('/Bureau/Compta', $file->folder);
+        $file = LibraryFile::find($intakeA->bon_a_payer_file_id);
+        $this->assertSame($this->currentSeasonFolder(), $file->folder);
         $this->assertSame('bureau', $file->visibility);
         $this->assertStringContainsString('84,50', $file->description); // 25,00 + 59,50
+        $this->assertStringStartsWith('Bap assurances optionnelles ', $file->original_name);
+    }
+
+    public function test_a_matched_bordereau_is_filed_into_the_library_and_linked_from_the_licence(): void
+    {
+        $batchId = (string) Str::uuid();
+        $ffessm = Federation::sole();
+        $user = User::factory()->create();
+        MemberDetail::create(['user_id' => $user->id, 'first_name' => 'Anna', 'last_name' => 'Alpha']);
+        $licence = MemberLicence::create(['user_id' => $user->id, 'federation_id' => $ffessm->id, 'licence_number' => 'A-99-500001']);
+
+        $text = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00888888 20/12/2026 1 25,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            20/12/2026 Loisir 1 A-99-500001 ALPHA Anna 25,00 €
+            TEXT;
+
+        $intake = $this->makeIntake('bordereau.pdf', $batchId);
+        $this->classify($intake, $text);
+
+        $this->assertNotNull($intake->library_file_id);
+        $filedBordereau = LibraryFile::find($intake->library_file_id);
+        $this->assertSame($this->currentSeasonFolder(), $filedBordereau->folder);
+        $this->assertStringContainsString('F00888888', $filedBordereau->original_name);
+        $this->assertStringStartsWith('Facture assurances optionnelles ', $filedBordereau->original_name);
+
+        $licence->refresh();
+        $this->assertSame($intake->library_file_id, $licence->bordereau_library_file_id);
     }
 
     public function test_a_single_file_batch_still_generates_its_own_recap(): void
@@ -128,7 +169,7 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $this->classify($intake, $text);
 
         $this->assertNotNull($intake->bon_a_payer_file_id);
-        $this->assertSame(1, LibraryFile::count());
+        $this->assertSame(2, LibraryFile::count()); // the bordereau filed + 1 "Bon à payer" recap
     }
 
     public function test_a_failed_document_in_the_batch_is_excluded_but_does_not_block_the_recap(): void
@@ -164,7 +205,7 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $badIntake->refresh();
         $this->assertSame($goodIntake->bon_a_payer_file_id, $badIntake->bon_a_payer_file_id);
 
-        $file = LibraryFile::sole();
+        $file = LibraryFile::find($goodIntake->bon_a_payer_file_id);
         $this->assertStringContainsString('33,50', $file->description);
         $this->assertStringNotContainsString('25,00', $file->description); // the failed one's amount is never counted
     }
@@ -209,6 +250,6 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $this->assertNotNull($bordereauIntake->bon_a_payer_file_id);
         $bankIntake->refresh();
         $this->assertSame($bordereauIntake->bon_a_payer_file_id, $bankIntake->bon_a_payer_file_id);
-        $this->assertSame(1, LibraryFile::count());
+        $this->assertSame(2, LibraryFile::count()); // the bordereau filed + 1 "Bon à payer" recap — nothing for the bank statement
     }
 }

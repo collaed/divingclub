@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\DocumentIntake;
+use App\Models\Federation;
 use App\Models\LibraryFile;
+use App\Models\MemberLicence;
+use App\Models\Season;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -29,8 +34,16 @@ class InsuranceBonAPayerService
         $documents = [];
         $excluded = [];
         $grandTotal = 0.0;
+        $batchDate = $intakes->min('created_at') ?? now();
 
         foreach ($intakes as $intake) {
+            // A duplicate was never applied and is already filed under its
+            // original import — list it nowhere in the recap, not even as
+            // "needs a manual look".
+            if ($intake->status === 'duplicate') {
+                continue;
+            }
+
             // import_result is never set on a 'failed' intake (the import
             // threw before anything was recorded) — guard against indexing
             // null before falling back, rather than indexing it directly.
@@ -65,28 +78,94 @@ class InsuranceBonAPayerService
 
         $uploader = $intakes->first()->uploaded_by ? User::find($intakes->first()->uploaded_by) : null;
 
-        $pdf = Pdf::loadView('admin.document-intake.bon-a-payer-pdf', [
-            'documents' => $documents,
-            'excluded' => $excluded,
-            'grandTotal' => round($grandTotal, 2),
-            'generatedBy' => $uploader?->name,
-        ])->setPaper('a4', 'portrait');
+        $previousLocale = App::getLocale();
+        App::setLocale(config('app.locale'));
+        try {
+            $pdfBytes = Pdf::loadView('admin.document-intake.bon-a-payer-pdf', [
+                'documents' => $documents,
+                'excluded' => $excluded,
+                'grandTotal' => round($grandTotal, 2),
+                'generatedBy' => $uploader?->name,
+            ])->setPaper('a4', 'portrait')->output();
+
+            $references = implode(', ', array_column($documents, 'reference'));
+            $description = __('Bon à payer LAFONT — bordereau(x) :refs, total :total €.', ['refs' => $references, 'total' => number_format($grandTotal, 2, ',', ' ')]);
+        } finally {
+            App::setLocale($previousLocale);
+        }
 
         $path = 'library/'.Str::random(40).'.pdf';
-        Storage::disk('local')->put($path, $pdf->output());
-
-        $references = implode(', ', array_column($documents, 'reference'));
+        Storage::disk('local')->put($path, $pdfBytes);
 
         return LibraryFile::create([
             'filename' => basename($path),
-            'original_name' => 'Bon-a-payer-LAFONT-'.now()->format('Ymd-His').'.pdf',
+            'original_name' => "Bap assurances optionnelles {$batchDate->format('d-m-Y')}.pdf",
             'path' => $path,
             'mime_type' => 'application/pdf',
             'size' => Storage::disk('local')->size($path),
-            'folder' => '/Bureau/Compta',
+            'folder' => '/Bureau/Compta/'.$this->seasonLabel($batchDate),
             'visibility' => 'bureau',
-            'description' => __('Bon à payer LAFONT — bordereau(x) :refs, total :total €.', ['refs' => $references, 'total' => number_format($grandTotal, 2, ',', ' ')]),
+            'description' => $description,
             'uploaded_by' => $intakes->first()->uploaded_by,
         ]);
+    }
+
+    /**
+     * Files the original bordereau PDF into the Library once its intake has
+     * been successfully imported (never for a 'failed' or 'duplicate'
+     * intake) — the bureau's permanent record of the insurer's own invoice,
+     * alongside the "Bon à payer" that authorizes paying it.
+     *
+     * @param  array{bordereau_number: string|null, date: string|null, row_details: array<int, array{licence_number: string, matched: bool}>}  $importResult
+     */
+    public function fileOriginalBordereau(DocumentIntake $intake, array $importResult): ?LibraryFile
+    {
+        if (! $intake->uploaded_by || ! Storage::disk('local')->exists($intake->file_path)) {
+            return null;
+        }
+
+        $batchDate = $intake->created_at ?? now();
+        $bordereauNumber = $importResult['bordereau_number'] ?? $intake->bordereau_number;
+
+        $path = 'library/'.Str::random(40).'.pdf';
+        Storage::disk('local')->put($path, Storage::disk('local')->get($intake->file_path));
+
+        $previousLocale = App::getLocale();
+        App::setLocale(config('app.locale'));
+        try {
+            $description = __('Bordereau LAFONT :number, reçu le :date.', ['number' => $bordereauNumber, 'date' => $importResult['date'] ?? $batchDate->format('d/m/Y')]);
+        } finally {
+            App::setLocale($previousLocale);
+        }
+
+        $file = LibraryFile::create([
+            'filename' => basename($path),
+            'original_name' => "Facture assurances optionnelles {$batchDate->format('d-m-Y')} - {$bordereauNumber}.pdf",
+            'path' => $path,
+            'mime_type' => 'application/pdf',
+            'size' => Storage::disk('local')->size($path),
+            'folder' => '/Bureau/Compta/'.$this->seasonLabel($batchDate),
+            'visibility' => 'bureau',
+            'description' => $description,
+            'uploaded_by' => $intake->uploaded_by,
+        ]);
+
+        $matchedLicenceNumbers = array_column(array_filter($importResult['row_details'] ?? [], fn (array $r): bool => $r['matched']), 'licence_number');
+        if ($matchedLicenceNumbers !== []) {
+            $federationId = Federation::where('acronym', 'FFESSM')->value('id');
+            MemberLicence::where('federation_id', $federationId)
+                ->whereIn('licence_number', $matchedLicenceNumbers)
+                ->update(['bordereau_library_file_id' => $file->id]);
+        }
+
+        return $file;
+    }
+
+    /** "{duesYear-1}-{duesYear}" (e.g. "2026-2027"), same dues-year rollover rule as Season::currentDuesYear(). */
+    private function seasonLabel(Carbon $reference): string
+    {
+        $duesYear = (int) Season::currentDuesYear($reference);
+
+        return ($duesYear - 1).'-'.$duesYear;
     }
 }

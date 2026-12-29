@@ -1273,5 +1273,20 @@
     "Total due": "Tasumisele kuuluv kogusumma",
     "Not included — needs a manual look before payment:": "Ei ole kaasatud — vajab enne maksmist käsitsi ülevaatamist:",
     "⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.": "⚠ = liiget ei ole sobitatud või vastavat makset ei leitud — summa on siiski kindlustusandjale võlgu ja sisaldub ülaltoodud kogusummas.",
-    "Bon à payer generated → Library": "Maksekorraldus loodud → Raamatukogu"
+    "Bon à payer generated → Library": "Maksekorraldus loodud → Raamatukogu",
+    "already imported previously (:number)": "juba varem imporditud (:number)",
+    "Already imported previously — skipped, nothing changed.": "Juba varem imporditud — vahele jäetud, midagi ei muutunud.",
+    "Bon à payer LAFONT — bordereau(x) :refs, total :total €.": "Bon à payer LAFONT — koondarve(d) :refs, kokku :total €.",
+    "Bon à payer — total :total €": "Bon à payer — kokku :total €",
+    "Bordereau": "Koondarve",
+    "Bordereau filed → Library": "Koondarve lisatud → Raamatukogu",
+    "Bordereau LAFONT :number, reçu le :date.": "LAFONT koondarve :number, saadud :date.",
+    "Bordereau :number": "Koondarve :number",
+    ":count member(s) have a bordereau date more than a week away from their Action Checklist registration date (:names).": ":count liikmel on koondarve kuupäev, mis erineb enam kui nädala võrra nende tegevuste nimekirja registreerimiskuupäevast (:names).",
+    "Needs a manual look: :names": "Vajab käsitsi kontrolli: :names",
+    ":number — :count row(s), declared total :total €": ":number — :count rida/read, deklareeritud kogusumma :total €",
+    "Still processing…": "Veel töötlemisel…",
+    "This upload": "See üleslaadimine",
+    "Worth a check: :names": "Tasub kontrollida: :names",
+    ":name (:days day(s) off)": ":name (:days päev(a) vahe)"
 }

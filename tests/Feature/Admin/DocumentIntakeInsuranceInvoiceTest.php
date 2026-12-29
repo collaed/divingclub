@@ -208,6 +208,57 @@ class DocumentIntakeInsuranceInvoiceTest extends TestCase
         $this->assertSame('01/12/2026', $licence->registration_date->format('d/m/Y'));
     }
 
+    public function test_a_bordereau_with_no_readable_header_fails_cleanly_without_applying_anything(): void
+    {
+        $text = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            This line does not match the header pattern at all.
+            Date Formule N° licence Licencié(e) Cotisation
+            25/11/2026 Loisir 1 A-99-500099 UNTEL Jean 25,00 €
+            TEXT;
+
+        $intake = $this->makeIntake();
+        $this->classify($intake, $text);
+
+        $this->assertSame('failed', $intake->status);
+        $this->assertNotNull($intake->error);
+    }
+
+    public function test_registration_date_more_than_a_week_from_the_bordereau_date_is_flagged(): void
+    {
+        $far = User::factory()->create();
+        MemberDetail::create(['user_id' => $far->id, 'first_name' => 'Marc', 'last_name' => 'Petit']);
+        MemberLicence::create(['user_id' => $far->id, 'federation_id' => $this->ffessm->id, 'licence_number' => 'A-99-600001']);
+        $loisir1 = MembershipFeeComponent::create(['name' => 'Loisir 1', 'slug' => 'ass_loisir1', 'kind' => MembershipFeeComponent::KIND_ASSURANCE, 'is_optional' => true, 'amount' => 25]);
+        $farTx = BankTransaction::create(['transaction_date' => '2026-10-01', 'amount' => 25, 'status' => 'matched']);
+        PaymentExpected::create(['user_id' => $far->id, 'type' => 'membership', 'season_year' => '2027', 'amount_due' => 25, 'status' => 'paid', 'components' => [$loisir1->slug => true], 'insurance_registered_at' => '2026-11-01', 'bank_transaction_id' => $farTx->id]);
+
+        $close = User::factory()->create();
+        MemberDetail::create(['user_id' => $close->id, 'first_name' => 'Alice', 'last_name' => 'Roux']);
+        MemberLicence::create(['user_id' => $close->id, 'federation_id' => $this->ffessm->id, 'licence_number' => 'A-99-600002']);
+        $loisir2 = MembershipFeeComponent::create(['name' => 'Loisir 2', 'slug' => 'ass_loisir2', 'kind' => MembershipFeeComponent::KIND_ASSURANCE, 'is_optional' => true, 'amount' => 30]);
+        $closeTx = BankTransaction::create(['transaction_date' => '2026-11-20', 'amount' => 30, 'status' => 'matched']);
+        PaymentExpected::create(['user_id' => $close->id, 'type' => 'membership', 'season_year' => '2027', 'amount_due' => 30, 'status' => 'paid', 'components' => [$loisir2->slug => true], 'insurance_registered_at' => '2026-11-20', 'bank_transaction_id' => $closeTx->id]);
+
+        $text = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00999995 25/11/2026 2 55,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            25/11/2026 Loisir 1 A-99-600001 PETIT Marc 25,00 €
+            25/11/2026 Loisir 2 A-99-600002 ROUX Alice 30,00 €
+            TEXT;
+
+        $intake = $this->makeIntake();
+        $this->classify($intake, $text);
+
+        $mismatches = $intake->import_result['registration_date_mismatches'];
+        $this->assertCount(1, $mismatches);
+        $this->assertSame('PETIT Marc', $mismatches[0]['name']);
+        $this->assertSame(24, $mismatches[0]['days']);
+    }
+
     public function test_a_declared_count_mismatch_fails_cleanly_without_applying_anything(): void
     {
         $text = <<<'TEXT'
