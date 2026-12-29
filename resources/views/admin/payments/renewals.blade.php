@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Membership renewals')">
+    @include('admin._payments-hub-tabs')
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div>
             <h4 class="mb-0">{{ __('Membership renewals') }} {{ ((int) $year - 1).'-'.$year }}</h4>

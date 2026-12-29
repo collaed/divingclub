@@ -27,6 +27,8 @@
     #lg-bulk { position:sticky; bottom:0; z-index:5; }
 </style>
 
+@include('admin._finance-tools-hub-tabs')
+
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
         <h4 class="mb-0">{{ $reviewed ? __('Ledger — reviewed lines') : __('Ledger') }}</h4>
