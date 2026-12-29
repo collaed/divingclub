@@ -1,4 +1,5 @@
 <x-admin-layout :title="__('Minors & Parental Consent')">
+    @include('admin._people-compliance-hub-tabs')
     <h4 class="mb-4">{{ __('Minors & Parental Consent') }}</h4>
 
     @if($minors->isEmpty())
