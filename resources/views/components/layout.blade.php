@@ -188,10 +188,12 @@
                                 <a class="nav-link dropdown-toggle {{ request()->routeIs('admin.*') ? 'active fw-bold' : '' }}" {{ request()->is('/') ? 'aria-current=page' : '' }} href="#" data-bs-toggle="dropdown">{{ __('Admin') }}</a>
                                 <div class="dropdown-menu dc-admin-menu p-3">
                                     <a class="dropdown-item dc-admin-menu-dash" href="{{ route('admin.dashboard.index') }}">@icon('📊') {{ __('Dashboard') }}</a>
+                                    <a class="dropdown-item dc-admin-menu-dash" href="{{ route('admin.members.index') }}">@icon('👥') {{ __('Members') }}</a>
+                                    <a class="dropdown-item dc-admin-menu-dash" href="{{ route('admin.payments.index') }}">@icon('💶') {{ __('Payments') }}</a>
+                                    <div class="dropdown-divider"></div>
                                     <div class="dc-admin-menu-cols">
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('People') }}</h6>
-                                            <a class="dropdown-item" href="{{ route('admin.members.index') }}">@icon('👥') {{ __('Members') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.guardians.index') }}">@icon('👨‍👧') {{ __('Minors & Consent') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.trial-requests.index') }}">@icon('🐠') {{ __('Trial Requests') }}</a>
                                             <a class="dropdown-item" href="{{ route('admin.medical-review.index') }}">@icon('🩺') {{ __('Medical Review') }}</a>
@@ -199,7 +201,6 @@
                                         <div class="dc-admin-menu-group">
                                             <h6 class="dropdown-header">{{ __('Finance') }}</h6>
                                             <a class="dropdown-item" href="{{ route('admin.seasons.index') }}">@icon('📅') {{ __('Seasons') }}</a>
-                                            <a class="dropdown-item" href="{{ route('admin.payments.index') }}">@icon('💶') {{ __('Payments') }}</a>
                                             @can('view finances')
                                             <a class="dropdown-item" href="{{ route('admin.audit-finances') }}">@icon('📋') {{ __('Financial Audit') }}</a>
                                             @endcan
