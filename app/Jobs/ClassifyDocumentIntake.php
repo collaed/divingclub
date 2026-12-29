@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
 use App\Services\FfessmBrevetImportService;
+use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
 use Illuminate\Bus\Queueable;
@@ -46,7 +47,7 @@ class ClassifyDocumentIntake implements ShouldQueue
         public ?int $forcedFederationId = null,
     ) {}
 
-    public function handle(PdfTextExtractionService $extractor, DocumentClassifierService $classifier, BankReconciliationService $bankSvc, LedgerStatementImportService $ledgerSvc): void
+    public function handle(PdfTextExtractionService $extractor, DocumentClassifierService $classifier, BankReconciliationService $bankSvc, LedgerStatementImportService $ledgerSvc, InsuranceInvoiceImportService $insuranceSvc): void
     {
         $intake = DocumentIntake::find($this->intakeId);
         if (! $intake) {
@@ -82,6 +83,12 @@ class ClassifyDocumentIntake implements ShouldQueue
 
             return;
         }
+        if ($this->forcedType === 'insurance_invoice') {
+            $intake->update(['detected_type' => 'insurance_invoice', 'detection_reason' => 'Set manually.']);
+            $this->routeToInsuranceInvoice($intake, $insuranceSvc, $extractor->extract($sourcePath));
+
+            return;
+        }
 
         $mime = mime_content_type($sourcePath) ?: '';
         if (! str_contains($mime, 'pdf')) {
@@ -107,6 +114,7 @@ class ClassifyDocumentIntake implements ShouldQueue
         match ($result['type']) {
             'bank_statement' => $this->routeToBankStatement($intake, $bankSvc, $text),
             'licence_scan' => $this->routeToLicenceScan($intake, $result['federation_id']),
+            'insurance_invoice' => $this->routeToInsuranceInvoice($intake, $insuranceSvc, $text),
             default => $intake->update(['status' => 'needs_review']),
         };
     }
@@ -211,6 +219,34 @@ class ClassifyDocumentIntake implements ShouldQueue
                 ? null
                 : __('Not applied — needs a manual look: :count name(s)/level(s) (:names).', [
                     'count' => count($unresolved), 'names' => implode(', ', $unresolved),
+                ]),
+        ]);
+    }
+
+    private function routeToInsuranceInvoice(DocumentIntake $intake, InsuranceInvoiceImportService $insuranceSvc, string $text): void
+    {
+        try {
+            $result = $insuranceSvc->import($text, $intake->original_filename);
+        } catch (\RuntimeException $e) {
+            $intake->update(['status' => 'failed', 'error' => $e->getMessage()]);
+
+            return;
+        }
+
+        // unmatched/ambiguous couldn't be resolved at all; no_payment_found
+        // did resolve but found a reconciliation gap — both force a human
+        // look, but are reported separately (see import_result) so the view
+        // can show them with different severity instead of one flat notice.
+        $unresolved = [...$result['unmatched'], ...$result['ambiguous'], ...$result['no_payment_found']];
+
+        $intake->update([
+            'import_result' => $result,
+            'status' => $unresolved === [] ? 'routed' : 'needs_review',
+            'error' => [...$result['unmatched'], ...$result['ambiguous']] === []
+                ? null
+                : __('Not applied — needs a manual look: :count name(s) (:names).', [
+                    'count' => count($result['unmatched']) + count($result['ambiguous']),
+                    'names' => implode(', ', [...$result['unmatched'], ...$result['ambiguous']]),
                 ]),
         ]);
     }

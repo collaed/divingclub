@@ -12,6 +12,7 @@ use App\Models\MemberDetail;
 use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
+use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -120,6 +121,7 @@ class DocumentIntakeFfessmBrevetTest extends TestCase
             app(DocumentClassifierService::class),
             app(BankReconciliationService::class),
             app(LedgerStatementImportService::class),
+            app(InsuranceInvoiceImportService::class),
         );
 
         $intake->refresh();

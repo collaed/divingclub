@@ -42,7 +42,7 @@ class DocumentIntakeController extends Controller
         // FFESSM-brevet zones each declare their own type up front, so the
         // mimetypes accepted narrow to whatever that zone actually sends.
         $request->validate([
-            'intake_type' => 'nullable|in:licence_scan,bank_statement,ffessm_brevet',
+            'intake_type' => 'nullable|in:licence_scan,bank_statement,ffessm_brevet,insurance_invoice',
             'federation_id' => 'nullable|exists:federations,id',
             'files' => 'required|array|min:1',
             // 5MB is generous for a scanned document and keeps the limit under
@@ -57,6 +57,8 @@ class DocumentIntakeController extends Controller
                 // (OCR'd/text-parsed) or its XLSX account-history export
                 // (parsed directly, no OCR — see BankReconciliationService::parseXlsxStatement()).
                 'bank_statement' => 'file|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel|max:5120',
+                // An insurer's bordereau is always a generated PDF, never a scan.
+                'insurance_invoice' => 'file|mimetypes:application/pdf|max:5120',
                 default => 'file|mimetypes:application/pdf,image/jpeg,image/png|max:5120',
             },
         ]);
@@ -83,7 +85,7 @@ class DocumentIntakeController extends Controller
     public function reclassify(Request $request, DocumentIntake $intake): RedirectResponse
     {
         $v = $request->validate([
-            'type' => 'required|in:licence_scan,bank_statement,ffessm_brevet',
+            'type' => 'required|in:licence_scan,bank_statement,ffessm_brevet,insurance_invoice',
             'federation_id' => 'required_if:type,licence_scan|nullable|exists:federations,id',
         ]);
 

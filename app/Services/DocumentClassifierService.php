@@ -9,16 +9,18 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Classifies an uploaded document as a federation licence scan or a bank
- * statement, from its extracted text — so a bureau member can drop either
- * kind on one shared "Document Intake" screen instead of remembering which
- * of two separate screens to use.
+ * Classifies an uploaded document as a federation licence scan, a bank
+ * statement, or an insurance bordereau, from its extracted text — so a
+ * bureau member can drop any of these on one shared "Document Intake"
+ * screen instead of remembering which separate screen to use.
  *
- * Keyword rules first (cheap, and correct almost always — the two document
- * types don't actually look alike): a bank statement has IBAN-shaped
- * strings and statement vocabulary, a licence card names its federation
- * and says "licence" somewhere. Only asks Cloudflare Workers AI when
- * neither ruleset is confident, since that's the expensive path.
+ * Keyword rules first (cheap, and correct almost always): a bank statement
+ * has IBAN-shaped strings and statement vocabulary, a licence card names
+ * its federation and says "licence" somewhere, an insurance bordereau says
+ * "bordereau d'adhésion" — checked first, since it also contains IBAN and
+ * federation wording that would otherwise misfire the other two rules.
+ * Only asks Cloudflare Workers AI when no ruleset is confident, since
+ * that's the expensive path.
  */
 class DocumentClassifierService
 {
@@ -26,10 +28,28 @@ class DocumentClassifierService
 
     private const LICENCE_KEYWORDS = ['LICENCE', 'LIZENZ', 'CARTE FÉDÉRALE', 'CARTE FEDERALE', 'N° DE LICENCE', 'NUMERO DE LICENCE'];
 
+    /**
+     * An insurer's "bordereau d'adhésions" also mentions IBAN/BIC (its own
+     * payment box) and the federation acronym (whose licence numbers it
+     * lists) — both would otherwise misfire as a bank statement or licence
+     * scan. Checked ahead of those rules for that reason. Phrasing is kept
+     * insurer-agnostic (not "LAFONT") in case the broker changes.
+     */
+    private const INSURANCE_KEYWORDS = ["BORDEREAU D'ADHESION", "BORDEREAU D'ADHÉSION", 'VALANT FACTURE'];
+
     /** @return array{type: string, federation_id: int|null, reason: string} */
     public function classify(string $text): array
     {
         $upper = mb_strtoupper($text);
+
+        $insuranceHits = collect(self::INSURANCE_KEYWORDS)->filter(fn (string $k): bool => str_contains($upper, $k));
+        if ($insuranceHits->isNotEmpty()) {
+            $federation = Federation::query()
+                ->get()
+                ->first(fn (Federation $f): bool => $f->acronym && str_contains($upper, mb_strtoupper($f->acronym)));
+
+            return ['type' => 'insurance_invoice', 'federation_id' => $federation?->id, 'reason' => 'Contains insurance-bordereau wording: '.$insuranceHits->implode(', ').'.'];
+        }
 
         $federation = Federation::query()
             ->get()

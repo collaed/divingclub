@@ -2,7 +2,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="mb-0">@icon('📥') {{ __('Document Intake') }}</h4>
     </div>
-    <p class="text-muted small">{{ __('Drop federation licence scans, bank statements, or FFESSM brevets exports here — each one is read automatically (or sent straight to the matching drop area below) and routed to the right place. If a guess is wrong, correct it in the table and it will be reprocessed.') }}</p>
+    <p class="text-muted small">{{ __('Drop federation licence scans, bank statements, FFESSM brevets exports, or insurance bordereaux here — each one is read automatically (or sent straight to the matching drop area below) and routed to the right place. If a guess is wrong, correct it in the table and it will be reprocessed.') }}</p>
 
     @if(session('success'))
         <div class="alert alert-success py-2 small">{{ session('success') }}</div>
@@ -28,7 +28,7 @@
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-md-4">
+        <div class="col-md-3">
             <div class="card dc-card h-100">
                 <div class="card-body">
                     <h6 class="small fw-bold">@icon('🪪') {{ __('Federation licence scans') }}</h6>
@@ -54,7 +54,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
+        <div class="col-md-3">
             <div class="card dc-card h-100">
                 <div class="card-body">
                     <h6 class="small fw-bold">@icon('🏦') {{ __('Bank statements') }}</h6>
@@ -73,7 +73,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
+        <div class="col-md-3">
             <div class="card dc-card h-100">
                 <div class="card-body">
                     <h6 class="small fw-bold">@icon('🏅') {{ __('FFESSM brevets import') }}</h6>
@@ -85,6 +85,25 @@
                                 <span>@icon('🏅')</span>
                                 <span class="dc-dropzone-label">{{ __('Drop a "Liste des brevets" xlsx export here') }}</span>
                                 <input type="file" name="files[]" class="dc-dropzone-input visually-hidden" accept=".xlsx" multiple required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary flex-shrink-0">@icon('⬆️') {{ __('Upload') }}</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card dc-card h-100">
+                <div class="card-body">
+                    <h6 class="small fw-bold">@icon('🛡️') {{ __('Insurance bordereaux') }}</h6>
+                    <form method="POST" action="{{ route('admin.document-intake.store') }}" enctype="multipart/form-data" class="d-flex gap-2 align-items-end">
+                        @csrf
+                        <input type="hidden" name="intake_type" value="insurance_invoice">
+                        <div class="flex-grow-1">
+                            <div class="dc-dropzone rounded d-flex align-items-center justify-content-center gap-2 text-muted small" style="border: 2px dashed #ccc;" tabindex="0" role="button">
+                                <span>@icon('🛡️')</span>
+                                <span class="dc-dropzone-label">{{ __('Drop an insurer\'s bordereau PDF here') }}</span>
+                                <input type="file" name="files[]" class="dc-dropzone-input visually-hidden" accept="application/pdf" multiple required>
                             </div>
                         </div>
                         <button type="submit" class="btn btn-sm btn-primary flex-shrink-0">@icon('⬆️') {{ __('Upload') }}</button>
@@ -120,6 +139,11 @@
                                 @if($intake->import_result)
                                     <br><span class="text-muted" style="font-size:.75rem">{{ __('Season :season — :certs cert(s), :licences licence(s)', ['season' => $intake->import_result['season'] ?? '—', 'certs' => ($intake->import_result['certs_created'] ?? 0) + ($intake->import_result['certs_updated'] ?? 0), 'licences' => $intake->import_result['licences_updated'] ?? 0]) }}</span>
                                 @endif
+                            @elseif($intake->detected_type === 'insurance_invoice')
+                                🛡️ {{ __('Insurance bordereau') }}
+                                @if($intake->import_result)
+                                    <br><span class="text-muted" style="font-size:.75rem">{{ __('Bordereau :number — :updated updated', ['number' => $intake->import_result['bordereau_number'] ?? '—', 'updated' => $intake->import_result['updated'] ?? 0]) }}</span>
+                                @endif
                             @else
                                 <span class="text-muted">{{ __('Not yet determined') }}</span>
                             @endif
@@ -140,6 +164,22 @@
                                 @elseif($intake->import_result && isset($intake->import_result['error']))
                                     <br><span class="text-danger" style="font-size:.75rem" title="{{ $intake->import_result['error'] }}">{{ __('Not added to the Ledger — see tooltip.') }}</span>
                                 @endif
+                            @elseif($intake->detected_type === 'insurance_invoice')
+                                @if($intake->error)
+                                    <span class="text-danger">{{ $intake->error }}</span>
+                                @endif
+                                @if(! empty($intake->import_result['no_payment_found']))
+                                    <br><span class="text-danger" style="font-size:.75rem">🛑 {{ __(':count member(s) confirmed by the insurer have no matching payment on file — needs review (:names).', ['count' => count($intake->import_result['no_payment_found']), 'names' => implode(', ', $intake->import_result['no_payment_found'])]) }}</span>
+                                @endif
+                                @if(! empty($intake->import_result['caught_up_registrations']))
+                                    <br><span class="text-warning" style="font-size:.75rem">⚠️ {{ __(':count payment(s) weren\'t marked registered yet — now caught up (:names).', ['count' => count($intake->import_result['caught_up_registrations']), 'names' => implode(', ', $intake->import_result['caught_up_registrations'])]) }}</span>
+                                @endif
+                                @if(! empty($intake->import_result['unreconciled_payments']))
+                                    <br><span class="text-warning" style="font-size:.75rem">⚠️ {{ __(':count payment(s) are marked paid but were never matched to a bank transaction (:names).', ['count' => count($intake->import_result['unreconciled_payments']), 'names' => implode(', ', $intake->import_result['unreconciled_payments'])]) }}</span>
+                                @endif
+                                @if($intake->status === 'routed' && empty($intake->import_result['caught_up_registrations']) && empty($intake->import_result['unreconciled_payments']))
+                                    <span class="text-success">{{ __('Applied.') }}</span>
+                                @endif
                             @elseif($intake->error)
                                 <span class="text-danger">{{ $intake->error }}</span>
                             @elseif($intake->detected_type === 'ffessm_brevet' && $intake->status === 'routed')
@@ -147,7 +187,7 @@
                             @endif
                         </td>
                         <td>
-                            @if($intake->status === 'needs_review' && $intake->detected_type !== 'ffessm_brevet')
+                            @if($intake->status === 'needs_review' && ! in_array($intake->detected_type, ['ffessm_brevet', 'insurance_invoice'], true))
                                 <div class="dropdown">
                                     <button class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">{{ __('Set type') }}</button>
                                     <div class="dropdown-menu p-2" style="min-width:220px">
@@ -173,6 +213,12 @@
                                 <form method="POST" action="{{ route('admin.document-intake.reclassify', $intake) }}">
                                     @csrf
                                     <input type="hidden" name="type" value="ffessm_brevet">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">🔄 {{ __('Retry') }}</button>
+                                </form>
+                            @elseif($intake->detected_type === 'insurance_invoice' && in_array($intake->status, ['needs_review', 'failed'], true))
+                                <form method="POST" action="{{ route('admin.document-intake.reclassify', $intake) }}">
+                                    @csrf
+                                    <input type="hidden" name="type" value="insurance_invoice">
                                     <button type="submit" class="btn btn-sm btn-outline-primary">🔄 {{ __('Retry') }}</button>
                                 </form>
                             @endif
