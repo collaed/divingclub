@@ -20,7 +20,8 @@
         .excluded { margin-top: 10px; font-size: 9px; color: #a33; }
         .footer { margin-top: 12px; font-size: 8px; color: #888; }
         .thumb-page { page-break-before: always; }
-        .thumb-cell { display: inline-block; width: 90mm; height: 125mm; margin: 0 2mm 4mm 0; vertical-align: top; text-align: center; border: 1px solid #ccc; padding: 2mm; box-sizing: border-box; }
+        table.thumb-grid { table-layout: fixed; }
+        td.thumb-cell { width: 50%; height: 125mm; text-align: center; vertical-align: top; border: 1px solid #ccc; padding: 2mm; box-sizing: border-box; }
         .thumb-cell .thumb-label { font-size: 9px; font-weight: bold; margin-bottom: 2mm; }
         .thumb-cell img { max-width: 100%; max-height: 100mm; }
         .thumb-cell .thumb-caption { font-size: 7px; color: #888; margin-top: 2mm; }
@@ -95,13 +96,19 @@
                 @if($loop->first)
                     <h2>{{ __('Appendix — original bordereaux') }}</h2>
                 @endif
-                @foreach($chunk as $document)
-                    <div class="thumb-cell">
-                        <div class="thumb-label">{{ $document['reference'] }}</div>
-                        <img src="{{ $document['thumbnail'] }}" alt="{{ $document['reference'] }}">
-                        <div class="thumb-caption">{{ __('Copy for reference — original filed in the Library') }}</div>
-                    </div>
-                @endforeach
+                <table class="thumb-grid">
+                    @foreach($chunk->chunk(2) as $row)
+                        <tr>
+                            @foreach($row as $document)
+                                <td class="thumb-cell">
+                                    <div class="thumb-label">{{ $document['reference'] }}</div>
+                                    <img src="{{ $document['thumbnail'] }}" alt="{{ $document['reference'] }}">
+                                    <div class="thumb-caption">{{ __('Copy for reference — original filed in the Library') }}</div>
+                                </td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </table>
             </div>
         @endforeach
     @endif
