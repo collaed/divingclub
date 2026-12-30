@@ -21,13 +21,13 @@
         .footer { margin-top: 12px; font-size: 8px; color: #888; }
         .thumb-page { page-break-before: always; }
         table.thumb-grid { table-layout: fixed; }
-        td.thumb-cell { width: 50%; height: 125mm; text-align: center; vertical-align: top; border: 1px solid #ccc; padding: 2mm; box-sizing: border-box; }
+        td.thumb-cell { width: 50%; height: 95mm; text-align: center; vertical-align: top; border: 1px solid #ccc; padding: 2mm; }
         .thumb-cell .thumb-label { font-size: 9px; font-weight: bold; margin-bottom: 2mm; }
         /* Explicit width/height (not max-*): the source PNG's own pixel size
            (a full A4 page at 150dpi) reads as a much larger box to DomPDF's
            page-break calculation than its eventual rendered size, forcing a
            break before every row — a fixed box sidesteps that entirely. */
-        .thumb-cell img { width: 80mm; height: 113mm; }
+        .thumb-cell img { width: 64mm; height: 90mm; }
         .thumb-cell .thumb-caption { font-size: 7px; color: #888; margin-top: 2mm; }
     </style>
 </head>
@@ -106,7 +106,7 @@
                             @foreach($row as $document)
                                 <td class="thumb-cell">
                                     <div class="thumb-label">{{ $document['reference'] }}</div>
-                                    <img src="{{ $document['thumbnail'] }}" alt="{{ $document['reference'] }}" width="302" height="427">
+                                    <img src="{{ $document['thumbnail'] }}" alt="{{ $document['reference'] }}" width="242" height="340">
                                     <div class="thumb-caption">{{ __('Copy for reference — original filed in the Library') }}</div>
                                 </td>
                             @endforeach
