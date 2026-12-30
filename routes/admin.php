@@ -332,6 +332,7 @@ Route::middleware('role:bureau_master')->group(function (): void {
 Route::get('/document-intake', [DocumentIntakeController::class, 'index'])->name('document-intake.index');
 Route::post('/document-intake', [DocumentIntakeController::class, 'store'])->name('document-intake.store');
 Route::post('/document-intake/{intake}/reclassify', [DocumentIntakeController::class, 'reclassify'])->name('document-intake.reclassify');
+Route::post('/document-intake/batch/{batchId}/decision', [DocumentIntakeController::class, 'batchDecision'])->name('document-intake.batch-decision');
 
 // Equipment lives in routes/web.php, gated by `can:manage equipment`
 // (delegated to technical_dir) rather than a bureau role.

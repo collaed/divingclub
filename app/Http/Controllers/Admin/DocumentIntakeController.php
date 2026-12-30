@@ -9,10 +9,12 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ClassifyDocumentIntake;
 use App\Models\DocumentIntake;
 use App\Models\Federation;
+use App\Services\InsuranceBonAPayerService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -42,17 +44,83 @@ class DocumentIntakeController extends Controller
             : collect();
         $batchSummary = $batchIntakes->isNotEmpty() ? $this->summarizeBatch($batchIntakes) : null;
 
-        return view('admin.document-intake.index', compact('intakes', 'federations', 'batchSummary'));
+        // Batches still needing attention are shown to every bureau user,
+        // not just the uploader — the queue finishes async and they may
+        // have left the page by the time a sibling fails. A batch on
+        // 'hold_all' stays here (with just the upgrade option) until every
+        // failed sibling is either fixed or the decision is upgraded.
+        $awaitingDecision = DocumentIntake::where('detected_type', 'insurance_invoice')
+            ->where(fn ($q) => $q->whereNull('batch_decision')->orWhere('batch_decision', 'hold_all'))
+            ->whereNotNull('batch_id')
+            ->get()
+            ->groupBy('batch_id')
+            ->filter(function (Collection $batch): bool {
+                // Still uploading/classifying — too early to ask.
+                if ($batch->contains('status', 'processing')) {
+                    return false;
+                }
+
+                $eligible = $batch->whereNotIn('status', ['failed', 'duplicate']);
+                // A recap already went out for this batch — it's in
+                // addendum mode now, no upfront decision applies to it.
+                if ($eligible->contains(fn (DocumentIntake $i): bool => $i->bon_a_payer_file_id !== null)) {
+                    return false;
+                }
+
+                return $batch->contains('status', 'failed') && $eligible->isNotEmpty();
+            })
+            ->map(fn (Collection $batch): ?string => $batch->first()->batch_decision);
+
+        return view('admin.document-intake.index', compact('intakes', 'federations', 'batchSummary', 'awaitingDecision'));
+    }
+
+    /**
+     * Records the bureau's upfront decision for a batch that finished with
+     * a mix of failed and payable documents, then immediately applies it —
+     * the decision alone determines what happens, so this is the only time
+     * it's asked. Locking the batch's own rows is what keeps this from
+     * racing a queue worker finishing a late retry at the same moment.
+     */
+    public function batchDecision(Request $request, string $batchId): RedirectResponse
+    {
+        $decision = $request->validate([
+            'decision' => 'required|in:'.implode(',', DocumentIntake::BATCH_DECISIONS),
+        ])['decision'];
+
+        DB::transaction(function () use ($batchId, $decision): void {
+            $batch = DocumentIntake::where('batch_id', $batchId)->lockForUpdate()->get();
+            if ($batch->isEmpty() || $batch->first()->batch_decision === 'generate_partial') {
+                // Already fully resolved, or the batch doesn't exist — never
+                // downgrade from generate_partial back to hold_all.
+                return;
+            }
+
+            DocumentIntake::where('batch_id', $batchId)->update(['batch_decision' => $decision]);
+
+            // A sibling is still being classified — the job's own
+            // maybeFinalizeBatch() will apply the now-recorded decision
+            // once it finishes; finalizing early here would wrongly treat
+            // it as "never coming" and addend it later instead of including it.
+            if ($batch->contains('status', 'processing')) {
+                return;
+            }
+
+            app(InsuranceBonAPayerService::class)->finalizeBatch(DocumentIntake::where('batch_id', $batchId)->get());
+        });
+
+        return back()->with('success', __('Decision recorded.'));
     }
 
     /**
      * Builds the uploader's own upload-batch panel: one line per document,
      * every member name flagged red (couldn't be matched/reconciled at all)
      * or amber (resolved, but worth a second look) across the whole batch,
-     * and the resulting "Bon à payer" total once it's generated.
+     * and the resulting "Bon à payer" total(s) once generated — a batch can
+     * reference more than one file once an addendum exists alongside the
+     * original.
      *
      * @param  Collection<int, DocumentIntake>  $batchIntakes
-     * @return array{documents: array<int, array{filename: string, status: string, number: string|null, rows: int|null, total: float|null, error: string|null}>, red: array<int, string>, amber: array<int, string>, grandTotal: float, bonAPayerFileId: int|null, stillProcessing: bool}
+     * @return array{documents: array<int, array{filename: string, status: string, number: string|null, rows: int|null, total: float|null, error: string|null}>, red: array<int, string>, amber: array<int, string>, grandTotal: float, bonAPayerFileIds: array<int, int>, stillProcessing: bool}
      */
     private function summarizeBatch(Collection $batchIntakes): array
     {
@@ -60,7 +128,7 @@ class DocumentIntakeController extends Controller
         $red = [];
         $amber = [];
         $grandTotal = 0.0;
-        $bonAPayerFileId = null;
+        $bonAPayerFileIds = [];
 
         foreach ($batchIntakes as $intake) {
             $result = $intake->import_result ?? [];
@@ -78,7 +146,9 @@ class DocumentIntakeController extends Controller
             }
 
             $grandTotal += $result['declared_total'] ?? 0.0;
-            $bonAPayerFileId ??= $intake->bon_a_payer_file_id;
+            if ($intake->bon_a_payer_file_id !== null) {
+                $bonAPayerFileIds[] = $intake->bon_a_payer_file_id;
+            }
 
             foreach ([...($result['unmatched'] ?? []), ...($result['ambiguous'] ?? []), ...($result['no_payment_found'] ?? [])] as $name) {
                 $red[] = $name;
@@ -96,7 +166,7 @@ class DocumentIntakeController extends Controller
             'red' => array_values(array_unique($red)),
             'amber' => array_values(array_unique($amber)),
             'grandTotal' => round($grandTotal, 2),
-            'bonAPayerFileId' => $bonAPayerFileId,
+            'bonAPayerFileIds' => array_values(array_unique($bonAPayerFileIds)),
             'stillProcessing' => $batchIntakes->contains('status', 'processing'),
         ];
     }

@@ -14,6 +14,7 @@ use App\Models\Season;
 use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
+use App\Services\InsuranceBonAPayerService;
 use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
@@ -247,29 +248,111 @@ class DocumentIntakeBonAPayerTest extends TestCase
 
         $this->classify($badIntake, $badText);
         $this->assertSame('failed', $badIntake->status);
-        $this->assertNull($badIntake->bon_a_payer_file_id); // batch not finalized yet — good one still processing
+        $this->assertNull($badIntake->bon_a_payer_file_id);
 
         $this->classify($goodIntake, $goodText);
 
-        $this->assertNotNull($goodIntake->bon_a_payer_file_id);
+        // A mix of failed + eligible needs a human decision before anything
+        // is generated — nothing yet, for either sibling.
+        $goodIntake->refresh();
+        $this->assertNull($goodIntake->bon_a_payer_file_id);
+
+        DocumentIntake::where('batch_id', $batchId)->update(['batch_decision' => 'generate_partial']);
+        app(InsuranceBonAPayerService::class)->finalizeBatch(DocumentIntake::where('batch_id', $batchId)->get());
+        $goodIntake->refresh();
         $badIntake->refresh();
-        $this->assertSame($goodIntake->bon_a_payer_file_id, $badIntake->bon_a_payer_file_id);
+
+        $this->assertNotNull($goodIntake->bon_a_payer_file_id);
+        $this->assertNull($badIntake->bon_a_payer_file_id); // excluded — never shares the stamp (only actually-included invoices do)
 
         $file = LibraryFile::find($goodIntake->bon_a_payer_file_id);
         $this->assertStringContainsString('33,50', $file->description);
         $this->assertStringNotContainsString('25,00', $file->description); // the failed one's amount is never counted
     }
 
-    public function test_retrying_a_previously_failed_sibling_of_an_already_recapped_batch_does_not_silently_regenerate(): void
+    public function test_a_mixed_batch_with_no_decision_yet_generates_nothing(): void
     {
-        // Deliberate: a batch's recap may already have been acted on
-        // (paid). Silently regenerating it once a failed sibling is later
-        // retried and succeeds would replace its total without anyone
-        // deciding to — risking a double payment on what was already
-        // settled. Folding a late success back in needs an explicit human
-        // decision (not built yet), so for now the existing recap is left
-        // untouched and the retried sibling's amount is not reflected
-        // anywhere — a known, safer gap, not a fix.
+        $batchId = (string) Str::uuid();
+        $badText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00111112 23/12/2026 2 25,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            23/12/2026 Loisir 1 A-99-500011 LAMBDA Luc 25,00 €
+            TEXT;
+        $goodText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00111113 24/12/2026 1 33,50 €
+            Date Formule N° licence Licencié(e) Cotisation
+            24/12/2026 Loisir 1 Top A-99-500012 MU Marc 33,50 €
+            TEXT;
+
+        $badIntake = $this->makeIntake('bad.pdf', $batchId);
+        $goodIntake = $this->makeIntake('good.pdf', $batchId);
+
+        $this->classify($badIntake, $badText);
+        $this->classify($goodIntake, $goodText);
+
+        $this->assertNull($goodIntake->bon_a_payer_file_id);
+        $this->assertNull(DocumentIntake::find($badIntake->id)->batch_decision);
+        $this->assertSame(1, LibraryFile::count()); // the succeeded one's own invoice gets filed regardless — no Bon à payer yet
+    }
+
+    public function test_a_hold_all_decision_waits_until_the_last_failed_sibling_is_retried(): void
+    {
+        $batchId = (string) Str::uuid();
+        $badText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00111114 23/12/2026 2 25,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            23/12/2026 Loisir 1 A-99-500013 NU Nadia 25,00 €
+            TEXT;
+        $goodText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00111115 24/12/2026 1 33,50 €
+            Date Formule N° licence Licencié(e) Cotisation
+            24/12/2026 Loisir 1 Top A-99-500014 XI Xavier 33,50 €
+            TEXT;
+
+        $badIntake = $this->makeIntake('bad.pdf', $batchId);
+        $goodIntake = $this->makeIntake('good.pdf', $batchId);
+
+        $this->classify($badIntake, $badText);
+        $this->classify($goodIntake, $goodText);
+
+        DocumentIntake::where('batch_id', $batchId)->update(['batch_decision' => 'hold_all']);
+        app(InsuranceBonAPayerService::class)->finalizeBatch(DocumentIntake::where('batch_id', $batchId)->get());
+        $this->assertNull($goodIntake->refresh()->bon_a_payer_file_id); // still waiting on the failed one
+        $this->assertSame(1, LibraryFile::count()); // the succeeded one's own invoice only — no Bon à payer yet
+
+        $retryText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00111114 23/12/2026 1 25,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            23/12/2026 Loisir 1 A-99-500013 NU Nadia 25,00 €
+            TEXT;
+        $badIntake->update(['status' => 'processing', 'error' => null]);
+        $this->classify($badIntake, $retryText);
+
+        $badIntake->refresh();
+        $goodIntake->refresh();
+        $this->assertNotNull($badIntake->bon_a_payer_file_id);
+        $this->assertSame($badIntake->bon_a_payer_file_id, $goodIntake->bon_a_payer_file_id); // one full-batch recap, not an addendum — nothing was ever issued
+        $this->assertSame(3, LibraryFile::count()); // 2 invoices filed + 1 recap
+
+        $file = LibraryFile::find($badIntake->bon_a_payer_file_id);
+        $this->assertStringContainsString('58,50', $file->description); // 25,00 + 33,50 — both in the one recap
+    }
+
+    public function test_retrying_a_previously_failed_sibling_of_an_already_recapped_batch_produces_an_addendum(): void
+    {
+        // A batch's first recap may already have been acted on (paid) — a
+        // later success from a previously-failed sibling must never change
+        // that total. It gets its own small recap instead.
         $batchId = (string) Str::uuid();
         $badText = <<<'TEXT'
             BORDEREAU D'ADHESIONS VALANT FACTURE
@@ -292,8 +375,12 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $this->classify($badIntake, $badText);
         $this->classify($goodIntake, $goodText);
 
-        $existingFileId = $goodIntake->bon_a_payer_file_id;
-        $this->assertNotNull($existingFileId);
+        DocumentIntake::where('batch_id', $batchId)->update(['batch_decision' => 'generate_partial']);
+        app(InsuranceBonAPayerService::class)->finalizeBatch(DocumentIntake::where('batch_id', $batchId)->get());
+        $goodIntake->refresh();
+        $originalFileId = $goodIntake->bon_a_payer_file_id;
+        $this->assertNotNull($originalFileId);
+        $originalDescriptionBefore = LibraryFile::find($originalFileId)->description;
 
         $this->travel(1)->day();
 
@@ -309,13 +396,56 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $this->classify($badIntake, $retryText);
 
         $this->assertNotSame('failed', $badIntake->status);
-        $this->assertSame($existingFileId, $badIntake->bon_a_payer_file_id); // stale stamp, not yet reflected — expected for now
+        $this->assertNotNull($badIntake->bon_a_payer_file_id);
+        $this->assertNotSame($originalFileId, $badIntake->bon_a_payer_file_id); // a new addendum, not the original
 
         $goodIntake->refresh();
-        $this->assertSame($existingFileId, $goodIntake->bon_a_payer_file_id); // untouched
+        $this->assertSame($originalFileId, $goodIntake->bon_a_payer_file_id); // original untouched
 
-        $file = LibraryFile::find($existingFileId);
-        $this->assertStringNotContainsString('F00444444', $file->description); // the retried sibling's amount is not reflected — the known gap
+        $original = LibraryFile::find($originalFileId);
+        $this->assertSame($originalDescriptionBefore, $original->description); // byte-for-byte untouched
+
+        $addendum = LibraryFile::find($badIntake->bon_a_payer_file_id);
+        $this->assertStringContainsString('F00444444', $addendum->description);
+        $this->assertStringContainsString('50,00', $addendum->description);
+        $this->assertStringContainsString($original->original_name, $addendum->description); // names the original it supplements
+    }
+
+    public function test_a_hold_all_decision_can_be_upgraded_to_generate_partial(): void
+    {
+        $batchId = (string) Str::uuid();
+        $badText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00111116 23/12/2026 2 25,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            23/12/2026 Loisir 1 A-99-500015 OMICRON Oscar 25,00 €
+            TEXT;
+        $goodText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00111117 24/12/2026 1 33,50 €
+            Date Formule N° licence Licencié(e) Cotisation
+            24/12/2026 Loisir 1 Top A-99-500016 PI Paul 33,50 €
+            TEXT;
+
+        $badIntake = $this->makeIntake('bad.pdf', $batchId);
+        $goodIntake = $this->makeIntake('good.pdf', $batchId);
+
+        $this->classify($badIntake, $badText);
+        $this->classify($goodIntake, $goodText);
+
+        DocumentIntake::where('batch_id', $batchId)->update(['batch_decision' => 'hold_all']);
+        app(InsuranceBonAPayerService::class)->finalizeBatch(DocumentIntake::where('batch_id', $batchId)->get());
+        $this->assertNull($goodIntake->refresh()->bon_a_payer_file_id);
+
+        // The failed one turns out unfixable — upgrade to pay for what's ready.
+        DocumentIntake::where('batch_id', $batchId)->update(['batch_decision' => 'generate_partial']);
+        app(InsuranceBonAPayerService::class)->finalizeBatch(DocumentIntake::where('batch_id', $batchId)->get());
+
+        $goodIntake->refresh();
+        $this->assertNotNull($goodIntake->bon_a_payer_file_id);
+        $this->assertSame(2, LibraryFile::count()); // the succeeded one's own invoice + the recap
     }
 
     public function test_a_batch_where_every_document_fails_generates_no_recap(): void
@@ -357,7 +487,45 @@ class DocumentIntakeBonAPayerTest extends TestCase
 
         $this->assertNotNull($bordereauIntake->bon_a_payer_file_id);
         $bankIntake->refresh();
-        $this->assertSame($bordereauIntake->bon_a_payer_file_id, $bankIntake->bon_a_payer_file_id);
+        $this->assertNull($bankIntake->bon_a_payer_file_id); // not an insurance invoice — never shares the stamp
         $this->assertSame(2, LibraryFile::count()); // the bordereau filed + 1 "Bon à payer" recap — nothing for the bank statement
+    }
+
+    public function test_a_batch_awaiting_decision_is_visible_to_any_bureau_user_and_the_decision_endpoint_generates(): void
+    {
+        $batchId = (string) Str::uuid();
+        $badText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00222221 23/12/2026 2 25,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            23/12/2026 Loisir 1 A-99-500021 RHO Rita 25,00 €
+            TEXT;
+        $goodText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00222222 24/12/2026 1 33,50 €
+            Date Formule N° licence Licencié(e) Cotisation
+            24/12/2026 Loisir 1 Top A-99-500022 SIGMA Simon 33,50 €
+            TEXT;
+
+        $badIntake = $this->makeIntake('bad.pdf', $batchId);
+        $goodIntake = $this->makeIntake('good.pdf', $batchId);
+
+        $this->classify($badIntake, $badText);
+        $this->classify($goodIntake, $goodText);
+
+        $otherBureauUser = $this->createBureauUser();
+        $this->actingAs($otherBureauUser)
+            ->get(route('admin.document-intake.index'))
+            ->assertOk()
+            ->assertSee(__('A batch needs a decision'));
+
+        $this->actingAs($otherBureauUser)
+            ->post(route('admin.document-intake.batch-decision', $batchId), ['decision' => 'generate_partial'])
+            ->assertRedirect();
+
+        $goodIntake->refresh();
+        $this->assertNotNull($goodIntake->bon_a_payer_file_id);
     }
 }

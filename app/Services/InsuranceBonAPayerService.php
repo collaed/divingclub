@@ -28,14 +28,167 @@ use Illuminate\Support\Str;
 class InsuranceBonAPayerService
 {
     /**
+     * Decides what (if anything) to recap for a batch whose every member has
+     * finished processing — called with the whole batch (every detected
+     * type, every status) already locked by the caller.
+     *
+     * - Nothing eligible yet (all still failed/duplicate, or every eligible
+     *   one is already reflected somewhere): nothing to do.
+     * - A recap already exists for this batch: anything newly eligible since
+     *   then gets its own addendum — the original is never touched again,
+     *   since it may already have been paid against.
+     * - No recap yet and nothing has failed: the normal one-shot recap, same
+     *   as a fully-successful batch always got.
+     * - No recap yet and something HAS failed: this is the one case that
+     *   needs a human decision (`DocumentIntake::BATCH_DECISIONS`) — with
+     *   none recorded yet, or 'hold_all', wait; 'generate_partial' recaps
+     *   whatever is currently eligible.
+     *
+     * Only the invoices actually included in whichever PDF this produces get
+     * stamped with its `bon_a_payer_file_id` — a failed/duplicate one, or an
+     * unrelated document type sharing the same batch, never does. That
+     * stamp is the only signal `finalizeBatch` has for "already reflected
+     * somewhere", so it has to mean exactly that.
+     *
+     * @param  Collection<int, DocumentIntake>  $batch  every DocumentIntake sharing one batch_id
+     */
+    public function finalizeBatch(Collection $batch): void
+    {
+        $invoices = $batch->where('detected_type', 'insurance_invoice');
+        if ($invoices->isEmpty()) {
+            return;
+        }
+
+        $eligible = $invoices->whereNotIn('status', ['failed', 'duplicate']);
+        $unstamped = $eligible->whereNull('bon_a_payer_file_id');
+        if ($unstamped->isEmpty()) {
+            return;
+        }
+
+        $alreadyIssuedId = $eligible->first(fn (DocumentIntake $i): bool => $i->bon_a_payer_file_id !== null)?->bon_a_payer_file_id;
+        $failed = $invoices->where('status', 'failed');
+
+        $file = match (true) {
+            $alreadyIssuedId !== null => ($original = LibraryFile::find($alreadyIssuedId)) ? $this->generateAddendum($unstamped, $original) : null,
+            $failed->isEmpty() => $this->generate($unstamped),
+            $batch->first()->batch_decision === 'generate_partial' => $this->generate($unstamped),
+            default => null,
+        };
+
+        if ($file) {
+            DocumentIntake::whereIn('id', $unstamped->pluck('id'))->update(['bon_a_payer_file_id' => $file->id]);
+        }
+    }
+
+    /**
      * @param  Collection<int, DocumentIntake>  $intakes  every insurance_invoice intake in one upload batch
      */
     public function generate(Collection $intakes): ?LibraryFile
     {
+        ['documents' => $documents, 'excluded' => $excluded, 'grandTotal' => $grandTotal] = $this->buildDocuments($intakes);
+        if ($documents === []) {
+            return null;
+        }
+
+        $batchDate = $intakes->min('created_at') ?? now();
+
+        $previousLocale = App::getLocale();
+        App::setLocale(ThemeSetting::get('default_locale', config('app.locale')));
+        try {
+            $pdfBytes = Pdf::loadView('admin.document-intake.bon-a-payer-pdf', [
+                'documents' => $documents,
+                'excluded' => $excluded,
+                'grandTotal' => round($grandTotal, 2),
+                'generatedBy' => $this->uploaderName($intakes),
+                'originalReference' => null,
+            ])->setPaper('a4', 'portrait')->output();
+
+            $references = implode(', ', array_column($documents, 'reference'));
+            $description = __('Bon à payer LAFONT — bordereau(x) :refs, total :total €.', ['refs' => $references, 'total' => number_format($grandTotal, 2, ',', ' ')]);
+        } finally {
+            App::setLocale($previousLocale);
+        }
+
+        $path = 'library/'.Str::random(40).'.pdf';
+        Storage::disk('local')->put($path, $pdfBytes);
+
+        return LibraryFile::create([
+            'filename' => basename($path),
+            'original_name' => "Bap assurances optionnelles {$batchDate->format('d-m-Y')}.pdf",
+            'path' => $path,
+            'mime_type' => 'application/pdf',
+            'size' => Storage::disk('local')->size($path),
+            'folder' => '/Bureau/Compta/'.$this->seasonLabel($batchDate),
+            'visibility' => 'bureau',
+            'description' => $description,
+            'uploaded_by' => $intakes->first()->uploaded_by,
+        ]);
+    }
+
+    /**
+     * A sibling resolved after its batch's Bon à payer was already issued
+     * (and possibly already paid) must never change that PDF's total — it
+     * gets its own small recap instead, covering only what's newly ready
+     * and naming the original it supplements. Never chains off a previous
+     * addendum: always references the original batch recap.
+     *
+     * @param  Collection<int, DocumentIntake>  $intakes  the newly-eligible, not-yet-recapped invoices
+     */
+    public function generateAddendum(Collection $intakes, LibraryFile $original): ?LibraryFile
+    {
+        ['documents' => $documents, 'excluded' => $excluded, 'grandTotal' => $grandTotal] = $this->buildDocuments($intakes);
+        if ($documents === []) {
+            return null;
+        }
+
+        $batchDate = now();
+
+        $previousLocale = App::getLocale();
+        App::setLocale(ThemeSetting::get('default_locale', config('app.locale')));
+        try {
+            $pdfBytes = Pdf::loadView('admin.document-intake.bon-a-payer-pdf', [
+                'documents' => $documents,
+                'excluded' => $excluded,
+                'grandTotal' => round($grandTotal, 2),
+                'generatedBy' => $this->uploaderName($intakes),
+                'originalReference' => ['name' => $original->original_name, 'date' => $original->created_at->format('d/m/Y')],
+            ])->setPaper('a4', 'portrait')->output();
+
+            $references = implode(', ', array_column($documents, 'reference'));
+            $description = __('Bon à payer LAFONT (complément) — bordereau(x) :refs, total :total €. Complète :original.', [
+                'refs' => $references,
+                'total' => number_format($grandTotal, 2, ',', ' '),
+                'original' => $original->original_name,
+            ]);
+        } finally {
+            App::setLocale($previousLocale);
+        }
+
+        $path = 'library/'.Str::random(40).'.pdf';
+        Storage::disk('local')->put($path, $pdfBytes);
+
+        return LibraryFile::create([
+            'filename' => basename($path),
+            'original_name' => "Bap assurances optionnelles {$batchDate->format('d-m-Y')} - complement.pdf",
+            'path' => $path,
+            'mime_type' => 'application/pdf',
+            'size' => Storage::disk('local')->size($path),
+            'folder' => '/Bureau/Compta/'.$this->seasonLabel($batchDate),
+            'visibility' => 'bureau',
+            'description' => $description,
+            'uploaded_by' => $intakes->first()->uploaded_by,
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, DocumentIntake>  $intakes
+     * @return array{documents: array<int, array<string, mixed>>, excluded: array<int, array{filename: string, reason: string}>, grandTotal: float}
+     */
+    private function buildDocuments(Collection $intakes): array
+    {
         $documents = [];
         $excluded = [];
         $grandTotal = 0.0;
-        $batchDate = $intakes->min('created_at') ?? now();
 
         foreach ($intakes as $intake) {
             // A duplicate was never applied and is already filed under its
@@ -74,42 +227,15 @@ class InsuranceBonAPayerService
             ];
         }
 
-        if ($documents === []) {
-            return null;
-        }
+        return ['documents' => $documents, 'excluded' => $excluded, 'grandTotal' => $grandTotal];
+    }
 
-        $uploader = $intakes->first()->uploaded_by ? User::find($intakes->first()->uploaded_by) : null;
+    /** @param  Collection<int, DocumentIntake>  $intakes */
+    private function uploaderName(Collection $intakes): ?string
+    {
+        $uploaderId = $intakes->first()->uploaded_by;
 
-        $previousLocale = App::getLocale();
-        App::setLocale(ThemeSetting::get('default_locale', config('app.locale')));
-        try {
-            $pdfBytes = Pdf::loadView('admin.document-intake.bon-a-payer-pdf', [
-                'documents' => $documents,
-                'excluded' => $excluded,
-                'grandTotal' => round($grandTotal, 2),
-                'generatedBy' => $uploader?->name,
-            ])->setPaper('a4', 'portrait')->output();
-
-            $references = implode(', ', array_column($documents, 'reference'));
-            $description = __('Bon à payer LAFONT — bordereau(x) :refs, total :total €.', ['refs' => $references, 'total' => number_format($grandTotal, 2, ',', ' ')]);
-        } finally {
-            App::setLocale($previousLocale);
-        }
-
-        $path = 'library/'.Str::random(40).'.pdf';
-        Storage::disk('local')->put($path, $pdfBytes);
-
-        return LibraryFile::create([
-            'filename' => basename($path),
-            'original_name' => "Bap assurances optionnelles {$batchDate->format('d-m-Y')}.pdf",
-            'path' => $path,
-            'mime_type' => 'application/pdf',
-            'size' => Storage::disk('local')->size($path),
-            'folder' => '/Bureau/Compta/'.$this->seasonLabel($batchDate),
-            'visibility' => 'bureau',
-            'description' => $description,
-            'uploaded_by' => $intakes->first()->uploaded_by,
-        ]);
+        return $uploaderId ? User::find($uploaderId)?->name : null;
     }
 
     /**

@@ -32,8 +32,13 @@
     </style>
 </head>
 <body>
-    <h1>{{ __('Payment authorization') }}</h1>
+    <h1>{{ $originalReference ? __('Payment authorization — addendum') : __('Payment authorization') }}</h1>
     <p class="intro">{{ __("For the optional coverage members subscribed to via their FFESSM licence options, I authorize payment of the amounts below to the insurer Lafont.") }}</p>
+    @if($originalReference)
+        <p class="meta" style="color:#a33">
+            {{ __('Supplements the payment authorization issued :date (:name) — does not replace it.', ['date' => $originalReference['date'], 'name' => $originalReference['name']]) }}
+        </p>
+    @endif
     <p class="meta">
         {{ __('Issued :date', ['date' => \App\Helpers\LocalDateFormatter::format(now())]) }}
         @if($generatedBy)

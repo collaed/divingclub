@@ -141,14 +141,47 @@
                     <p class="text-warning small mb-1">⚠️ {{ __('Worth a check: :names', ['names' => implode(', ', $batchSummary['amber'])]) }}</p>
                 @endif
 
-                @if($batchSummary['bonAPayerFileId'])
-                    <p class="mb-0"><a href="{{ route('admin.library.download', $batchSummary['bonAPayerFileId']) }}" class="fw-bold">📄 {{ __('Bon à payer — total :total €', ['total' => number_format($batchSummary['grandTotal'], 2, ',', ' ')]) }}</a></p>
+                @if($batchSummary['bonAPayerFileIds'] !== [])
+                    <p class="mb-0">
+                        @foreach($batchSummary['bonAPayerFileIds'] as $fileId)
+                            <a href="{{ route('admin.library.download', $fileId) }}" class="fw-bold">📄 {{ __('Bon à payer') }}</a>@if(!$loop->last), @endif
+                        @endforeach
+                        — {{ __('total :total €', ['total' => number_format($batchSummary['grandTotal'], 2, ',', ' ')]) }}
+                    </p>
                 @elseif($batchSummary['stillProcessing'])
                     <p class="text-muted small mb-0">{{ __('Still processing…') }}</p>
                 @endif
             </div>
         </div>
     @endif
+
+    @foreach($awaitingDecision as $batchId => $decision)
+        <div class="card dc-card mb-4 border-warning">
+            <div class="card-body">
+                <h6 class="fw-bold mb-1">@icon('⚠️') {{ __('A batch needs a decision') }}</h6>
+                @if($decision === 'hold_all')
+                    <p class="small text-muted mb-2">{{ __('This batch is on hold until its failed bordereau is fixed. If it turns out unfixable, you can pay for the rest now instead.') }}</p>
+                @else
+                    <p class="small text-muted mb-2">{{ __('Some of this batch\'s bordereaux failed — generate the Bon à payer for the rest now, or hold the whole batch until the failed one is fixed?') }}</p>
+                @endif
+                <div class="d-flex gap-2">
+                    <form method="POST" action="{{ route('admin.document-intake.batch-decision', $batchId) }}">
+                        @csrf
+                        <input type="hidden" name="decision" value="generate_partial">
+                        <button type="submit" class="btn btn-sm btn-primary">{{ __('Generate for the ready ones now') }}</button>
+                    </form>
+                    @if($decision !== 'hold_all')
+                        <form method="POST" action="{{ route('admin.document-intake.batch-decision', $batchId) }}">
+                            @csrf
+                            <input type="hidden" name="decision" value="hold_all">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">{{ __('Hold the whole batch') }}</button>
+                        </form>
+                    @endif
+                </div>
+            </div>
+        </div>
+    @endforeach
+
     <div class="table-responsive">
         <table class="table table-hover align-middle table-sm">
             <thead>

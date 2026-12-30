@@ -303,21 +303,13 @@ class ClassifyDocumentIntake implements ShouldQueue
     }
 
     /**
-     * Once every file in an upload batch has finished processing, recap
-     * whichever of them turned out to be insurance bordereaux into one
-     * "Bon à payer" PDF — never twice for the same batch (the
-     * bon_a_payer_file_id check), and never before every sibling intake is
-     * past 'processing' (a job finishing early must not generate a partial
+     * Once every file in an upload batch has finished processing, hand the
+     * batch to InsuranceBonAPayerService to decide what to recap (if
+     * anything yet) — never before every sibling intake is past
+     * 'processing' (a job finishing early must not generate a partial
      * recap of a still-uploading batch). Locking the batch's own rows for
      * the duration of this check is what keeps two jobs finishing at nearly
      * the same moment from both generating a PDF.
-     *
-     * Deliberately does not regenerate once a recap already exists, even if
-     * a sibling is later retried and succeeds — a prior recap may already
-     * have been acted on (paid), and silently replacing its total risks a
-     * double payment. Folding a late success back in needs an explicit,
-     * human decision (see the pending bordereau-batch-decision work), not
-     * an automatic regeneration.
      */
     private function maybeFinalizeBatch(string $batchId): void
     {
@@ -327,19 +319,8 @@ class ClassifyDocumentIntake implements ShouldQueue
             if ($batch->contains(fn (DocumentIntake $i): bool => $i->status === 'processing')) {
                 return;
             }
-            if ($batch->contains(fn (DocumentIntake $i): bool => $i->bon_a_payer_file_id !== null)) {
-                return;
-            }
 
-            $invoices = $batch->where('detected_type', 'insurance_invoice');
-            if ($invoices->isEmpty()) {
-                return;
-            }
-
-            $file = app(InsuranceBonAPayerService::class)->generate($invoices);
-            if ($file) {
-                DocumentIntake::whereIn('id', $batch->pluck('id'))->update(['bon_a_payer_file_id' => $file->id]);
-            }
+            app(InsuranceBonAPayerService::class)->finalizeBatch($batch);
         });
     }
 
