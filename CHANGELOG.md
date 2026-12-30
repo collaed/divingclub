@@ -5,6 +5,13 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-30 — prod at b22c46ad
+
+### Fixed
+- The "Bon à payer" PDF's appendix now shows every page of a multi-page
+  bordereau, not just its first — labeled "page N/total" when a document
+  has more than one page.
+
 ## 2026-12-30 — prod at f0dd3b0f
 
 ### New
