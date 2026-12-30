@@ -188,6 +188,9 @@
             {{ __('Requested') }}: {{ $lic->licence_request_date?->format('d/m/Y') ?? '—' }}
             @if($lic->insurance_type) | {{ __('Insurance') }}: <strong>{{ $lic->insurance_type }}</strong> @endif
             @if($lic->registration_date) | {{ __('Registered') }}: {{ \Carbon\Carbon::parse($lic->registration_date)->format('d/m/Y') }} @endif
+            @if($viewer->isBureau() && $lic->bordereau_library_file_id)
+                | <a href="{{ route('admin.library.download', $lic->bordereau_library_file_id) }}">📄 {{ __('Bordereau') }}</a>
+            @endif
             @if($lic->licence_request_pending) <span class="badge bg-warning text-dark">{{ __('Pending') }}</span> @endif
         </div>
     </div>

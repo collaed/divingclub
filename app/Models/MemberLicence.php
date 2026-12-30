@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Carbon|null $medical_cert_expiry
  * @property string|null $season
  * @property Carbon|null $registration_date
+ * @property int|null $bordereau_library_file_id
  * @property string|null $scan_image_path
  * @property Carbon|null $card_issued_at
  * @property Carbon|null $created_at
@@ -27,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class MemberLicence extends Model
 {
-    protected $fillable = ['user_id', 'federation_id', 'licence_number', 'federation_key', 'licence_request_date', 'licence_request_pending', 'insurance_type', 'medical_cert_expiry', 'season', 'registration_date', 'scan_image_path', 'card_issued_at'];
+    protected $fillable = ['user_id', 'federation_id', 'licence_number', 'federation_key', 'licence_request_date', 'licence_request_pending', 'insurance_type', 'medical_cert_expiry', 'season', 'registration_date', 'bordereau_library_file_id', 'scan_image_path', 'card_issued_at'];
 
     protected function casts(): array
     {
@@ -44,5 +45,11 @@ class MemberLicence extends Model
     public function federation(): BelongsTo
     {
         return $this->belongsTo(Federation::class);
+    }
+
+    /** @return BelongsTo<LibraryFile, $this> */
+    public function bordereauFile(): BelongsTo
+    {
+        return $this->belongsTo(LibraryFile::class, 'bordereau_library_file_id');
     }
 }

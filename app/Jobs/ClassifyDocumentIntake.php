@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
 use App\Services\FfessmBrevetImportService;
+use App\Services\InsuranceBonAPayerService;
+use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
 use Illuminate\Bus\Queueable;
@@ -17,6 +19,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -46,7 +49,7 @@ class ClassifyDocumentIntake implements ShouldQueue
         public ?int $forcedFederationId = null,
     ) {}
 
-    public function handle(PdfTextExtractionService $extractor, DocumentClassifierService $classifier, BankReconciliationService $bankSvc, LedgerStatementImportService $ledgerSvc): void
+    public function handle(PdfTextExtractionService $extractor, DocumentClassifierService $classifier, BankReconciliationService $bankSvc, LedgerStatementImportService $ledgerSvc, InsuranceInvoiceImportService $insuranceSvc): void
     {
         $intake = DocumentIntake::find($this->intakeId);
         if (! $intake) {
@@ -82,6 +85,12 @@ class ClassifyDocumentIntake implements ShouldQueue
 
             return;
         }
+        if ($this->forcedType === 'insurance_invoice') {
+            $intake->update(['detected_type' => 'insurance_invoice', 'detection_reason' => 'Set manually.']);
+            $this->routeToInsuranceInvoice($intake, $insuranceSvc, $extractor->extract($sourcePath));
+
+            return;
+        }
 
         $mime = mime_content_type($sourcePath) ?: '';
         if (! str_contains($mime, 'pdf')) {
@@ -107,6 +116,7 @@ class ClassifyDocumentIntake implements ShouldQueue
         match ($result['type']) {
             'bank_statement' => $this->routeToBankStatement($intake, $bankSvc, $text),
             'licence_scan' => $this->routeToLicenceScan($intake, $result['federation_id']),
+            'insurance_invoice' => $this->routeToInsuranceInvoice($intake, $insuranceSvc, $text),
             default => $intake->update(['status' => 'needs_review']),
         };
     }
@@ -213,6 +223,112 @@ class ClassifyDocumentIntake implements ShouldQueue
                     'count' => count($unresolved), 'names' => implode(', ', $unresolved),
                 ]),
         ]);
+    }
+
+    private function routeToInsuranceInvoice(DocumentIntake $intake, InsuranceInvoiceImportService $insuranceSvc, string $text): void
+    {
+        $bordereauNumber = $insuranceSvc->peekBordereauNumber($text);
+        if ($bordereauNumber !== null) {
+            $intake->update(['bordereau_number' => $bordereauNumber]);
+
+            if ($this->isDuplicateBordereau($intake, $bordereauNumber)) {
+                $intake->update(['status' => 'duplicate', 'error' => null]);
+                if ($intake->batch_id) {
+                    $this->maybeFinalizeBatch($intake->batch_id);
+                }
+
+                return;
+            }
+        }
+
+        try {
+            $result = $insuranceSvc->import($text, $intake->original_filename);
+        } catch (\RuntimeException $e) {
+            $intake->update(['status' => 'failed', 'error' => $e->getMessage()]);
+            // A batch whose last-finishing file happens to be this failed
+            // one must still get finalized, or the recap never generates.
+            if ($intake->batch_id) {
+                $this->maybeFinalizeBatch($intake->batch_id);
+            }
+
+            return;
+        }
+
+        // unmatched/ambiguous couldn't be resolved at all; no_payment_found
+        // did resolve but found a reconciliation gap — both force a human
+        // look, but are reported separately (see import_result) so the view
+        // can show them with different severity instead of one flat notice.
+        $unresolved = [...$result['unmatched'], ...$result['ambiguous'], ...$result['no_payment_found']];
+
+        $intake->update([
+            'import_result' => $result,
+            'status' => $unresolved === [] ? 'routed' : 'needs_review',
+            'error' => [...$result['unmatched'], ...$result['ambiguous']] === []
+                ? null
+                : __('Not applied — needs a manual look: :count name(s) (:names).', [
+                    'count' => count($result['unmatched']) + count($result['ambiguous']),
+                    'names' => implode(', ', [...$result['unmatched'], ...$result['ambiguous']]),
+                ]),
+        ]);
+
+        $libraryFile = app(InsuranceBonAPayerService::class)->fileOriginalBordereau($intake, $result);
+        if ($libraryFile) {
+            $intake->update(['library_file_id' => $libraryFile->id]);
+        }
+
+        if ($intake->batch_id) {
+            $this->maybeFinalizeBatch($intake->batch_id);
+        }
+    }
+
+    /**
+     * A bordereau already successfully imported before (by number) must not
+     * be reprocessed — the same licence/payment writes would apply twice,
+     * and the insurer already billed for it once. A prior 'failed' attempt
+     * never blocks a retry, and an intake never counts as a duplicate of
+     * itself.
+     */
+    private function isDuplicateBordereau(DocumentIntake $intake, string $bordereauNumber): bool
+    {
+        return DocumentIntake::where('bordereau_number', $bordereauNumber)
+            ->where('id', '!=', $intake->id)
+            ->where('detected_type', 'insurance_invoice')
+            ->whereIn('status', ['routed', 'needs_review'])
+            ->exists();
+    }
+
+    /**
+     * Once every file in an upload batch has finished processing, recap
+     * whichever of them turned out to be insurance bordereaux into one
+     * "Bon à payer" PDF — never twice for the same batch (the
+     * bon_a_payer_file_id check), and never before every sibling intake is
+     * past 'processing' (a job finishing early must not generate a partial
+     * recap of a still-uploading batch). Locking the batch's own rows for
+     * the duration of this check is what keeps two jobs finishing at nearly
+     * the same moment from both generating a PDF.
+     */
+    private function maybeFinalizeBatch(string $batchId): void
+    {
+        DB::transaction(function () use ($batchId): void {
+            $batch = DocumentIntake::where('batch_id', $batchId)->lockForUpdate()->get();
+
+            if ($batch->contains(fn (DocumentIntake $i): bool => $i->status === 'processing')) {
+                return;
+            }
+            if ($batch->contains(fn (DocumentIntake $i): bool => $i->bon_a_payer_file_id !== null)) {
+                return;
+            }
+
+            $invoices = $batch->where('detected_type', 'insurance_invoice');
+            if ($invoices->isEmpty()) {
+                return;
+            }
+
+            $file = app(InsuranceBonAPayerService::class)->generate($invoices);
+            if ($file) {
+                DocumentIntake::whereIn('id', $batch->pluck('id'))->update(['bon_a_payer_file_id' => $file->id]);
+            }
+        });
     }
 
     private function routeToLicenceScan(DocumentIntake $intake, ?int $federationId): void
