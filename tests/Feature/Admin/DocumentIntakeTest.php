@@ -12,6 +12,7 @@ use App\Models\Federation;
 use App\Models\LedgerTransaction;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
+use App\Services\FfessmInvoiceImportService;
 use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
@@ -153,6 +154,7 @@ class DocumentIntakeTest extends TestCase
             app(BankReconciliationService::class),
             app(LedgerStatementImportService::class),
             app(InsuranceInvoiceImportService::class),
+            app(FfessmInvoiceImportService::class),
         );
 
         $intake->refresh();
@@ -182,6 +184,7 @@ class DocumentIntakeTest extends TestCase
             app(BankReconciliationService::class),
             app(LedgerStatementImportService::class),
             app(InsuranceInvoiceImportService::class),
+            app(FfessmInvoiceImportService::class),
         );
 
         $intake->refresh();
@@ -201,6 +204,7 @@ class DocumentIntakeTest extends TestCase
             app(BankReconciliationService::class),
             app(LedgerStatementImportService::class),
             app(InsuranceInvoiceImportService::class),
+            app(FfessmInvoiceImportService::class),
         );
 
         $this->assertSame('failed', $intake->refresh()->status);
@@ -275,6 +279,7 @@ class DocumentIntakeTest extends TestCase
             app(BankReconciliationService::class),
             app(LedgerStatementImportService::class),
             app(InsuranceInvoiceImportService::class),
+            app(FfessmInvoiceImportService::class),
         );
 
         $intake->refresh();
@@ -296,6 +301,7 @@ class DocumentIntakeTest extends TestCase
             app(BankReconciliationService::class),
             app(LedgerStatementImportService::class),
             app(InsuranceInvoiceImportService::class),
+            app(FfessmInvoiceImportService::class),
         );
 
         $intake->refresh();
@@ -351,6 +357,7 @@ class DocumentIntakeTest extends TestCase
             app(BankReconciliationService::class),
             app(LedgerStatementImportService::class),
             app(InsuranceInvoiceImportService::class),
+            app(FfessmInvoiceImportService::class),
         );
 
         $intake->refresh();

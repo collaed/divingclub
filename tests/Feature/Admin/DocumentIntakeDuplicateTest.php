@@ -13,6 +13,7 @@ use App\Models\MemberLicence;
 use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
+use App\Services\FfessmInvoiceImportService;
 use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
@@ -64,6 +65,7 @@ class DocumentIntakeDuplicateTest extends TestCase
             app(BankReconciliationService::class),
             app(LedgerStatementImportService::class),
             app(InsuranceInvoiceImportService::class),
+            app(FfessmInvoiceImportService::class),
         );
         $intake->refresh();
     }

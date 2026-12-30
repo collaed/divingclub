@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
 use App\Services\FfessmBrevetImportService;
+use App\Services\FfessmInvoiceImportService;
 use App\Services\InsuranceBonAPayerService;
 use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
@@ -49,7 +50,7 @@ class ClassifyDocumentIntake implements ShouldQueue
         public ?int $forcedFederationId = null,
     ) {}
 
-    public function handle(PdfTextExtractionService $extractor, DocumentClassifierService $classifier, BankReconciliationService $bankSvc, LedgerStatementImportService $ledgerSvc, InsuranceInvoiceImportService $insuranceSvc): void
+    public function handle(PdfTextExtractionService $extractor, DocumentClassifierService $classifier, BankReconciliationService $bankSvc, LedgerStatementImportService $ledgerSvc, InsuranceInvoiceImportService $insuranceSvc, FfessmInvoiceImportService $ffessmInvoiceSvc): void
     {
         $intake = DocumentIntake::find($this->intakeId);
         if (! $intake) {
@@ -88,6 +89,12 @@ class ClassifyDocumentIntake implements ShouldQueue
         if ($this->forcedType === 'insurance_invoice') {
             $intake->update(['detected_type' => 'insurance_invoice', 'detection_reason' => 'Set manually.']);
             $this->routeToInsuranceInvoice($intake, $insuranceSvc, $extractor->extract($sourcePath));
+
+            return;
+        }
+        if ($this->forcedType === 'ffessm_invoice') {
+            $intake->update(['detected_type' => 'ffessm_invoice', 'detection_reason' => 'Set manually.']);
+            $this->routeToFfessmInvoice($intake, $ffessmInvoiceSvc, $extractor->extract($sourcePath));
 
             return;
         }
@@ -287,6 +294,50 @@ class ClassifyDocumentIntake implements ShouldQueue
     }
 
     /**
+     * Unlike the LAFONT bordereau, this invoice carries no member names —
+     * only quantities against fixed article codes, reconciled against the
+     * club's own records for that period. A mismatch is always surfaced in
+     * import_result, never blocking: the invoice is filed and marked routed
+     * regardless, since this PDF isn't the per-member source of truth. An
+     * overlapping-period retraction/reissue is detected and shown across
+     * every affected invoice when the index page renders (see
+     * DocumentIntakeController), not here — it needs to stay symmetric and
+     * never go stale on an invoice that was imported first.
+     */
+    private function routeToFfessmInvoice(DocumentIntake $intake, FfessmInvoiceImportService $ffessmInvoiceSvc, string $text): void
+    {
+        $invoiceNumber = $ffessmInvoiceSvc->peekInvoiceNumber($text);
+        if ($invoiceNumber !== null) {
+            $intake->update(['bordereau_number' => $invoiceNumber]);
+
+            if ($this->isDuplicateFfessmInvoice($intake, $invoiceNumber)) {
+                $intake->update(['status' => 'duplicate', 'error' => null]);
+
+                return;
+            }
+        }
+
+        try {
+            $result = $ffessmInvoiceSvc->import($text);
+        } catch (\RuntimeException $e) {
+            $intake->update(['status' => 'failed', 'error' => $e->getMessage()]);
+
+            return;
+        }
+
+        $intake->update(['import_result' => $result, 'status' => 'routed']);
+
+        // A retry of an intake that already succeeded once must not file a
+        // second copy of the same original invoice into the Library.
+        if (! $intake->library_file_id) {
+            $libraryFile = $ffessmInvoiceSvc->file($intake, $result);
+            if ($libraryFile) {
+                $intake->update(['library_file_id' => $libraryFile->id]);
+            }
+        }
+    }
+
+    /**
      * A bordereau already successfully imported before (by number) must not
      * be reprocessed — the same licence/payment writes would apply twice,
      * and the insurer already billed for it once. A prior 'failed' attempt
@@ -299,6 +350,16 @@ class ClassifyDocumentIntake implements ShouldQueue
             ->where('id', '!=', $intake->id)
             ->where('detected_type', 'insurance_invoice')
             ->whereIn('status', ['routed', 'needs_review'])
+            ->exists();
+    }
+
+    /** Same convention as isDuplicateBordereau(), reusing the bordereau_number column for this invoice type's own reference number. */
+    private function isDuplicateFfessmInvoice(DocumentIntake $intake, string $invoiceNumber): bool
+    {
+        return DocumentIntake::where('bordereau_number', $invoiceNumber)
+            ->where('id', '!=', $intake->id)
+            ->where('detected_type', 'ffessm_invoice')
+            ->where('status', 'routed')
             ->exists();
     }
 

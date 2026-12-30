@@ -111,6 +111,25 @@
                 </div>
             </div>
         </div>
+        <div class="col-md-3">
+            <div class="card dc-card h-100">
+                <div class="card-body">
+                    <h6 class="small fw-bold">@icon('🤿') {{ __('FFESSM licence/brevet invoices') }}</h6>
+                    <form method="POST" action="{{ route('admin.document-intake.store') }}" enctype="multipart/form-data" class="d-flex gap-2 align-items-end">
+                        @csrf
+                        <input type="hidden" name="intake_type" value="ffessm_invoice">
+                        <div class="flex-grow-1">
+                            <div class="dc-dropzone rounded d-flex align-items-center justify-content-center gap-2 text-muted small" style="border: 2px dashed #ccc;" tabindex="0" role="button">
+                                <span>@icon('🤿')</span>
+                                <span class="dc-dropzone-label">{{ __('Drop an FFESSM licence/brevet invoice PDF here') }}</span>
+                                <input type="file" name="files[]" class="dc-dropzone-input visually-hidden" accept="application/pdf" multiple required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary flex-shrink-0">@icon('⬆️') {{ __('Upload') }}</button>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div id="documentIntakeResults">
@@ -214,6 +233,13 @@
                                 @elseif($intake->status === 'duplicate' && $intake->bordereau_number)
                                     <br><span class="text-muted" style="font-size:.75rem">{{ __('Bordereau :number', ['number' => $intake->bordereau_number]) }}</span>
                                 @endif
+                            @elseif($intake->detected_type === 'ffessm_invoice')
+                                🤿 {{ __('FFESSM invoice') }}
+                                @if($intake->import_result)
+                                    <br><span class="text-muted" style="font-size:.75rem">{{ __('Invoice :number — :start to :end', ['number' => $intake->import_result['invoice_number'] ?? '—', 'start' => $intake->import_result['period_start'] ?? '?', 'end' => $intake->import_result['period_end'] ?? '?']) }}</span>
+                                @elseif($intake->status === 'duplicate' && $intake->bordereau_number)
+                                    <br><span class="text-muted" style="font-size:.75rem">{{ __('Invoice :number', ['number' => $intake->bordereau_number]) }}</span>
+                                @endif
                             @else
                                 <span class="text-muted">{{ __('Not yet determined') }}</span>
                             @endif
@@ -263,6 +289,31 @@
                                         <br><a href="{{ route('admin.library.download', $intake->bon_a_payer_file_id) }}" style="font-size:.75rem">📄 {{ __('Bon à payer generated → Library') }}</a>
                                     @endif
                                 @endif
+                            @elseif($intake->detected_type === 'ffessm_invoice')
+                                @if($intake->status === 'duplicate')
+                                    <span class="text-muted">⏭️ {{ __('Already imported previously — skipped, nothing changed.') }}</span>
+                                @elseif($intake->import_result)
+                                    @php($r = $intake->import_result)
+                                    @if(! empty($r['period_unparseable']))
+                                        <span class="text-warning">⚠️ {{ __('Could not read the billing period — check manually.') }}</span>
+                                    @else
+                                        <span class="{{ $r['licence_expected'] === $r['licence_actual'] ? 'text-success' : 'text-warning' }}">
+                                            {{ $r['licence_expected'] === $r['licence_actual'] ? '✅' : '⚠️' }}
+                                            {{ __('Licences: invoice :expected, on file :actual', ['expected' => $r['licence_expected'], 'actual' => $r['licence_actual']]) }}
+                                        </span>
+                                        <br><span class="{{ $r['brevet_expected'] === $r['brevet_actual'] ? 'text-success' : 'text-warning' }}">
+                                            {{ $r['brevet_expected'] === $r['brevet_actual'] ? '✅' : '⚠️' }}
+                                            {{ __('Brevets: invoice :expected, on file :actual', ['expected' => $r['brevet_expected'], 'actual' => $r['brevet_actual']]) }}
+                                        </span>
+                                    @endif
+                                    <br><span class="text-muted" style="font-size:.75rem">{{ __('Club-level fees: :total €', ['total' => number_format($r['club_fee_total'], 2, ',', ' ')]) }}</span>
+                                    @foreach($ffessmOverlaps[$intake->id] ?? [] as $overlap)
+                                        <br><span class="text-danger" style="font-size:.75rem">🛑 {{ __('Period overlaps invoice :number (:start to :end) already on file — check whether one of them was retracted.', ['number' => $overlap['number'] ?? '—', 'start' => $overlap['period_start'], 'end' => $overlap['period_end']]) }}</span>
+                                    @endforeach
+                                @endif
+                                @if($intake->library_file_id)
+                                    <br><a href="{{ route('admin.library.download', $intake->library_file_id) }}" style="font-size:.75rem">📄 {{ __('Invoice filed → Library') }}</a>
+                                @endif
                             @elseif($intake->error)
                                 <span class="text-danger">{{ $intake->error }}</span>
                             @elseif($intake->detected_type === 'ffessm_brevet' && $intake->status === 'routed')
@@ -270,7 +321,7 @@
                             @endif
                         </td>
                         <td>
-                            @if($intake->status === 'needs_review' && ! in_array($intake->detected_type, ['ffessm_brevet', 'insurance_invoice'], true))
+                            @if($intake->status === 'needs_review' && ! in_array($intake->detected_type, ['ffessm_brevet', 'insurance_invoice', 'ffessm_invoice'], true))
                                 <div class="dropdown">
                                     <button class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">{{ __('Set type') }}</button>
                                     <div class="dropdown-menu p-2" style="min-width:220px">
@@ -302,6 +353,12 @@
                                 <form method="POST" action="{{ route('admin.document-intake.reclassify', $intake) }}">
                                     @csrf
                                     <input type="hidden" name="type" value="insurance_invoice">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">🔄 {{ __('Retry') }}</button>
+                                </form>
+                            @elseif($intake->detected_type === 'ffessm_invoice' && $intake->status === 'failed')
+                                <form method="POST" action="{{ route('admin.document-intake.reclassify', $intake) }}">
+                                    @csrf
+                                    <input type="hidden" name="type" value="ffessm_invoice">
                                     <button type="submit" class="btn btn-sm btn-outline-primary">🔄 {{ __('Retry') }}</button>
                                 </form>
                             @endif

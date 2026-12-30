@@ -14,6 +14,7 @@ use App\Models\Season;
 use App\Models\User;
 use App\Services\BankReconciliationService;
 use App\Services\DocumentClassifierService;
+use App\Services\FfessmInvoiceImportService;
 use App\Services\InsuranceBonAPayerService;
 use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
@@ -69,6 +70,7 @@ class DocumentIntakeBonAPayerTest extends TestCase
             app(BankReconciliationService::class),
             app(LedgerStatementImportService::class),
             app(InsuranceInvoiceImportService::class),
+            app(FfessmInvoiceImportService::class),
         );
         $intake->refresh();
     }

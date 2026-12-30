@@ -10,6 +10,7 @@ use App\Jobs\ClassifyDocumentIntake;
 use App\Models\DocumentIntake;
 use App\Models\Federation;
 use App\Services\InsuranceBonAPayerService;
+use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,7 +72,51 @@ class DocumentIntakeController extends Controller
             })
             ->map(fn (Collection $batch): ?string => $batch->first()->batch_decision);
 
-        return view('admin.document-intake.index', compact('intakes', 'federations', 'batchSummary', 'awaitingDecision'));
+        $ffessmOverlaps = $this->ffessmOverlaps();
+
+        return view('admin.document-intake.index', compact('intakes', 'federations', 'batchSummary', 'awaitingDecision', 'ffessmOverlaps'));
+    }
+
+    /**
+     * Two FFESSM invoices whose billing periods overlap is the only
+     * generic, always-fresh signal that one of them was retracted and
+     * reissued (the PDF itself never says so) — computed here, across every
+     * invoice regardless of which was imported first, rather than stamped
+     * once at import time, so the flag never goes stale and shows on both
+     * sides of the pair.
+     *
+     * @return array<int, array<int, array{number: string|null, period_start: string, period_end: string}>>
+     */
+    private function ffessmOverlaps(): array
+    {
+        $invoices = DocumentIntake::where('detected_type', 'ffessm_invoice')
+            ->whereNotIn('status', ['failed', 'duplicate'])
+            ->whereNotNull('import_result')
+            ->get()
+            ->filter(fn (DocumentIntake $i): bool => ($i->import_result['period_start'] ?? null) !== null && ($i->import_result['period_end'] ?? null) !== null)
+            ->values();
+
+        $overlaps = [];
+        foreach ($invoices as $a) {
+            $aStart = Carbon::createFromFormat('d/m/Y', $a->import_result['period_start']);
+            $aEnd = Carbon::createFromFormat('d/m/Y', $a->import_result['period_end']);
+            foreach ($invoices as $b) {
+                if ($a->id === $b->id) {
+                    continue;
+                }
+                $bStart = Carbon::createFromFormat('d/m/Y', $b->import_result['period_start']);
+                $bEnd = Carbon::createFromFormat('d/m/Y', $b->import_result['period_end']);
+                if ($bStart->lte($aEnd) && $bEnd->gte($aStart)) {
+                    $overlaps[$a->id][] = [
+                        'number' => $b->import_result['invoice_number'] ?? null,
+                        'period_start' => $b->import_result['period_start'],
+                        'period_end' => $b->import_result['period_end'],
+                    ];
+                }
+            }
+        }
+
+        return $overlaps;
     }
 
     /**
@@ -178,7 +223,7 @@ class DocumentIntakeController extends Controller
         // FFESSM-brevet zones each declare their own type up front, so the
         // mimetypes accepted narrow to whatever that zone actually sends.
         $request->validate([
-            'intake_type' => 'nullable|in:licence_scan,bank_statement,ffessm_brevet,insurance_invoice',
+            'intake_type' => 'nullable|in:licence_scan,bank_statement,ffessm_brevet,insurance_invoice,ffessm_invoice',
             'federation_id' => 'nullable|exists:federations,id',
             'files' => 'required|array|min:1',
             // 5MB is generous for a scanned document and keeps the limit under
@@ -195,6 +240,8 @@ class DocumentIntakeController extends Controller
                 'bank_statement' => 'file|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel|max:5120',
                 // An insurer's bordereau is always a generated PDF, never a scan.
                 'insurance_invoice' => 'file|mimetypes:application/pdf|max:5120',
+                // FFESSM's recurring licence/brevet invoice is also always a generated PDF.
+                'ffessm_invoice' => 'file|mimetypes:application/pdf|max:5120',
                 default => 'file|mimetypes:application/pdf,image/jpeg,image/png|max:5120',
             },
         ]);
@@ -229,7 +276,7 @@ class DocumentIntakeController extends Controller
     public function reclassify(Request $request, DocumentIntake $intake): RedirectResponse
     {
         $v = $request->validate([
-            'type' => 'required|in:licence_scan,bank_statement,ffessm_brevet,insurance_invoice',
+            'type' => 'required|in:licence_scan,bank_statement,ffessm_brevet,insurance_invoice,ffessm_invoice',
             'federation_id' => 'required_if:type,licence_scan|nullable|exists:federations,id',
         ]);
 
