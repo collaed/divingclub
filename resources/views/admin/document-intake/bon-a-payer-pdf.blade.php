@@ -19,6 +19,11 @@
         tr.grand-total td { font-weight: bold; background: #dde7f0; font-size: 11px; }
         .excluded { margin-top: 10px; font-size: 9px; color: #a33; }
         .footer { margin-top: 12px; font-size: 8px; color: #888; }
+        .thumb-page { page-break-before: always; }
+        .thumb-cell { display: inline-block; width: 90mm; height: 125mm; margin: 0 2mm 4mm 0; vertical-align: top; text-align: center; border: 1px solid #ccc; padding: 2mm; box-sizing: border-box; }
+        .thumb-cell .thumb-label { font-size: 9px; font-weight: bold; margin-bottom: 2mm; }
+        .thumb-cell img { max-width: 100%; max-height: 100mm; }
+        .thumb-cell .thumb-caption { font-size: 7px; color: #888; margin-top: 2mm; }
     </style>
 </head>
 <body>
@@ -82,5 +87,23 @@
     <p class="footer">
         {{ __('⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.') }}
     </p>
+
+    @php $thumbnailed = collect($documents)->filter(fn (array $d) => $d['thumbnail'] !== null); @endphp
+    @if($thumbnailed->isNotEmpty())
+        @foreach($thumbnailed->chunk(4) as $chunk)
+            <div class="thumb-page">
+                @if($loop->first)
+                    <h2>{{ __('Appendix — original bordereaux') }}</h2>
+                @endif
+                @foreach($chunk as $document)
+                    <div class="thumb-cell">
+                        <div class="thumb-label">{{ $document['reference'] }}</div>
+                        <img src="{{ $document['thumbnail'] }}" alt="{{ $document['reference'] }}">
+                        <div class="thumb-caption">{{ __('Copy for reference — original filed in the Library') }}</div>
+                    </div>
+                @endforeach
+            </div>
+        @endforeach
+    @endif
 </body>
 </html>

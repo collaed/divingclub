@@ -1844,5 +1844,7 @@
     "Still processing…": "Toujours en cours…",
     "This upload": "Cet import",
     "Worth a check: :names": "À vérifier : :names",
-    ":name (:days day(s) off)": ":name (:days jour(s) d'écart)"
+    ":name (:days day(s) off)": ":name (:days jour(s) d'écart)",
+    "Appendix — original bordereaux": "Annexe — bordereaux originaux",
+    "Copy for reference — original filed in the Library": "Copie pour information — original classé en Bibliothèque"
 }

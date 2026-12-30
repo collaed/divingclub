@@ -70,6 +70,7 @@ class InsuranceBonAPayerService
                 'date' => $importResult['date'] ?? null,
                 'rows' => array_map(fn (array $r): array => [...$r, 'flagged' => in_array($r['name'], $flagged, true)], $rowDetails),
                 'subtotal' => $subtotal,
+                'thumbnail' => $this->renderThumbnail($intake->file_path),
             ];
         }
 
@@ -168,5 +169,38 @@ class InsuranceBonAPayerService
         $duesYear = (int) Season::currentDuesYear($reference);
 
         return ($duesYear - 1).'-'.$duesYear;
+    }
+
+    /**
+     * A base64 PNG data URI of the original bordereau's first page, for the
+     * "Bon à payer" PDF's appendix — or null if the file is missing or
+     * poppler-utils (pdftoppm) can't render it, so the appendix simply skips
+     * that document rather than failing the whole recap.
+     */
+    private function renderThumbnail(string $filePath): ?string
+    {
+        if (! Storage::disk('local')->exists($filePath)) {
+            return null;
+        }
+
+        $outDir = tempnam(sys_get_temp_dir(), 'bap_thumb_');
+        @unlink($outDir);
+        @mkdir($outDir);
+
+        try {
+            $source = escapeshellarg(Storage::disk('local')->path($filePath));
+            $prefix = escapeshellarg("{$outDir}/thumb");
+            exec("pdftoppm -png -r 150 -f 1 -l 1 {$source} {$prefix} 2>/dev/null", result_code: $code);
+
+            $pages = glob("{$outDir}/thumb*.png");
+            if ($code !== 0 || $pages === [] || $pages === false) {
+                return null;
+            }
+
+            return 'data:image/png;base64,'.base64_encode(file_get_contents($pages[0]));
+        } finally {
+            @array_map('unlink', glob("{$outDir}/*"));
+            @rmdir($outDir);
+        }
     }
 }

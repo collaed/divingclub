@@ -1288,5 +1288,7 @@
     "Still processing…": "Käsitellään vielä…",
     "This upload": "Tämä lähetys",
     "Worth a check: :names": "Kannattaa tarkistaa: :names",
-    ":name (:days day(s) off)": ":name (:days päivän ero)"
+    ":name (:days day(s) off)": ":name (:days päivän ero)",
+    "Appendix — original bordereaux": "Liite — alkuperäiset erittelyt",
+    "Copy for reference — original filed in the Library": "Kopio tiedoksi — alkuperäinen arkistoitu Kirjastoon"
 }

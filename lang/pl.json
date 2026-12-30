@@ -1288,5 +1288,7 @@
     "Still processing…": "Wciąż przetwarzane…",
     "This upload": "Ten import",
     "Worth a check: :names": "Warto sprawdzić: :names",
-    ":name (:days day(s) off)": ":name (:days dzień/dni różnicy)"
+    ":name (:days day(s) off)": ":name (:days dzień/dni różnicy)",
+    "Appendix — original bordereaux": "Załącznik — oryginalne rejestry",
+    "Copy for reference — original filed in the Library": "Kopia informacyjna — oryginał zapisany w Bibliotece"
 }

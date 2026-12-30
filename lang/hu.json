@@ -1288,5 +1288,7 @@
     "Still processing…": "Még feldolgozás alatt…",
     "This upload": "Ez a feltöltés",
     "Worth a check: :names": "Érdemes ellenőrizni: :names",
-    ":name (:days day(s) off)": ":name (:days nap eltérés)"
+    ":name (:days day(s) off)": ":name (:days nap eltérés)",
+    "Appendix — original bordereaux": "Melléklet — eredeti jegyzékek",
+    "Copy for reference — original filed in the Library": "Másolat tájékoztatásul — az eredeti a Könyvtárban található"
 }
