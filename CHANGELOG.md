@@ -5,6 +5,39 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-30 — prod at 53cc7cf4
+
+### New
+- Insurance bordereaux from LAFONT can now be uploaded straight into Document
+  Intake: each one is matched to the right members by their FFESSM licence,
+  and the whole batch is recapped into a single "Bon à payer" payment
+  authorization PDF, filed — together with the original invoices — into the
+  Library's accounting folder for the season (e.g. `/Bureau/Compta/2026-2027`).
+  Re-uploading a bordereau that's already been processed is detected and
+  skipped automatically rather than being applied twice. Whoever uploads a
+  batch sees a summary with warnings: members not matched, payments not yet
+  reconciled, and a bordereau whose date is more than a week off from the
+  member's recorded insurance-registration date. The bureau can also jump
+  straight from a member's profile to their filed bordereau.
+- The Admin menu is reorganized into hubs — Communications, Content, Diving
+  Config, People & Compliance, Finance Tools, Governance, Settings, and a new
+  System Health page — each collapsing several scattered entries into one.
+  Members and Payments, the two most-used pages, stay pinned at the top.
+
+### Fixed
+- A bordereau whose header couldn't be read used to go through silently
+  without its totals being checked; it now reliably fails and shows up for a
+  manual review instead.
+- The "Bon à payer" PDF now always renders in the club's configured working
+  language (Admin → Settings → Default Language), not whichever language
+  happened to be active in the background queue that processed it.
+
+### Needs attention
+- Production's Default Language setting (Admin → Settings) is currently
+  unset, so bordereau/"Bon à payer" PDFs will render in English until it's
+  set — same as it already defaults today. Set it to French there if you
+  want the same behavior as staging.
+
 ## 2026-12-20 — prod at 154a8784
 
 ### Changed
