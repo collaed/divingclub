@@ -106,7 +106,7 @@
                             @foreach($row as $document)
                                 <td class="thumb-cell">
                                     <div class="thumb-label">{{ $document['reference'] }}</div>
-                                    <img src="{{ $document['thumbnail'] }}" alt="{{ $document['reference'] }}">
+                                    <img src="{{ $document['thumbnail'] }}" alt="{{ $document['reference'] }}" width="302" height="427">
                                     <div class="thumb-caption">{{ __('Copy for reference — original filed in the Library') }}</div>
                                 </td>
                             @endforeach
