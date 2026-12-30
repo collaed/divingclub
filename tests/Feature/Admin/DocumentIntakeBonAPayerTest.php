@@ -17,6 +17,7 @@ use App\Services\DocumentClassifierService;
 use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -154,6 +155,32 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $this->assertSame($intake->library_file_id, $licence->bordereau_library_file_id);
     }
 
+    public function test_the_filed_invoice_is_named_and_filed_by_the_bordereaus_own_date_not_todays(): void
+    {
+        // A document processed well after the bordereau's own date (e.g. a
+        // retry days later) must still be named and filed by when it was
+        // actually issued — not by whatever day it happened to be uploaded
+        // or retried.
+        $this->travel(45)->days();
+
+        $batchId = (string) Str::uuid();
+        $text = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00999999 29/10/2026 1 25,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            29/10/2026 Loisir 1 A-99-500009 IOTA Ida 25,00 €
+            TEXT;
+
+        $intake = $this->makeIntake('late.pdf', $batchId);
+        $this->classify($intake, $text);
+
+        $filedBordereau = LibraryFile::find($intake->library_file_id);
+        $this->assertSame('Facture assurances optionnelles 29-10-2026 - F00999999.pdf', $filedBordereau->original_name);
+        $duesYear = (int) Season::currentDuesYear(Carbon::createFromFormat('d/m/Y', '29/10/2026'));
+        $this->assertSame('/Bureau/Compta/'.($duesYear - 1).'-'.$duesYear, $filedBordereau->folder);
+    }
+
     public function test_a_single_file_batch_still_generates_its_own_recap(): void
     {
         $batchId = (string) Str::uuid();
@@ -208,6 +235,63 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $file = LibraryFile::find($goodIntake->bon_a_payer_file_id);
         $this->assertStringContainsString('33,50', $file->description);
         $this->assertStringNotContainsString('25,00', $file->description); // the failed one's amount is never counted
+    }
+
+    public function test_retrying_a_previously_failed_sibling_regenerates_the_stale_recap(): void
+    {
+        // Confirmed live on production: a batch's recap is only ever built
+        // once — every member gets stamped with its file id, even one
+        // excluded for having failed, so the UI can always point back to
+        // the batch's recap. That stale stamp must not block a fresh
+        // regeneration once the failed sibling is retried and succeeds,
+        // or its amount never makes it into the payment authorization.
+        $batchId = (string) Str::uuid();
+        $badText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00444444 23/12/2026 2 25,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            23/12/2026 Loisir 1 A-99-500004 DELTA Denise 25,00 €
+            TEXT;
+        $goodText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00555555 24/12/2026 1 33,50 €
+            Date Formule N° licence Licencié(e) Cotisation
+            24/12/2026 Loisir 1 Top A-99-500005 EPSILON Eric 33,50 €
+            TEXT;
+
+        $badIntake = $this->makeIntake('bad.pdf', $batchId);
+        $goodIntake = $this->makeIntake('good.pdf', $batchId);
+
+        $this->classify($badIntake, $badText);
+        $this->classify($goodIntake, $goodText);
+
+        $staleFileId = $goodIntake->bon_a_payer_file_id;
+        $this->assertNotNull($staleFileId);
+
+        $this->travel(1)->day();
+
+        $retryText = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00444444 23/12/2026 2 50,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            23/12/2026 Loisir 1 A-99-500004 DELTA Denise 25,00 €
+            23/12/2026 Loisir 1 A-99-500008 THETA Theo 25,00 €
+            TEXT;
+        $badIntake->update(['status' => 'processing', 'error' => null]);
+        $this->classify($badIntake, $retryText);
+
+        $this->assertNotSame('failed', $badIntake->status);
+        $this->assertNotSame($staleFileId, $badIntake->bon_a_payer_file_id);
+
+        $goodIntake->refresh();
+        $this->assertSame($badIntake->bon_a_payer_file_id, $goodIntake->bon_a_payer_file_id);
+
+        $file = LibraryFile::find($badIntake->bon_a_payer_file_id);
+        $this->assertStringContainsString('F00444444', $file->description);
+        $this->assertStringContainsString('83,50', $file->description); // 50,00 + 33,50 — the retried sibling's amount is now counted
     }
 
     public function test_a_batch_where_every_document_fails_generates_no_recap(): void

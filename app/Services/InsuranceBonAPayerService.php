@@ -128,6 +128,11 @@ class InsuranceBonAPayerService
 
         $batchDate = $intake->created_at ?? now();
         $bordereauNumber = $importResult['bordereau_number'] ?? $intake->bordereau_number;
+        // A retried intake's created_at is today, not the bordereau's own
+        // date — name and file the invoice by the date it was actually
+        // issued, so a late retry doesn't land it in the wrong season or
+        // under a filename that just says "today".
+        $invoiceDate = isset($importResult['date']) ? Carbon::createFromFormat('d/m/Y', $importResult['date']) : $batchDate;
 
         $path = 'library/'.Str::random(40).'.pdf';
         Storage::disk('local')->put($path, Storage::disk('local')->get($intake->file_path));
@@ -142,11 +147,11 @@ class InsuranceBonAPayerService
 
         $file = LibraryFile::create([
             'filename' => basename($path),
-            'original_name' => "Facture assurances optionnelles {$batchDate->format('d-m-Y')} - {$bordereauNumber}.pdf",
+            'original_name' => "Facture assurances optionnelles {$invoiceDate->format('d-m-Y')} - {$bordereauNumber}.pdf",
             'path' => $path,
             'mime_type' => 'application/pdf',
             'size' => Storage::disk('local')->size($path),
-            'folder' => '/Bureau/Compta/'.$this->seasonLabel($batchDate),
+            'folder' => '/Bureau/Compta/'.$this->seasonLabel($invoiceDate),
             'visibility' => 'bureau',
             'description' => $description,
             'uploaded_by' => $intake->uploaded_by,
