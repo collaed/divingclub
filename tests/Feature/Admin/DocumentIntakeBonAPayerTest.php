@@ -155,6 +155,29 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $this->assertSame($intake->library_file_id, $licence->bordereau_library_file_id);
     }
 
+    public function test_reclassifying_an_already_filed_intake_does_not_file_a_second_copy(): void
+    {
+        $batchId = (string) Str::uuid();
+        $text = <<<'TEXT'
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00123123 20/12/2026 1 25,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            20/12/2026 Loisir 1 A-99-500010 KAPPA Kim 25,00 €
+            TEXT;
+
+        $intake = $this->makeIntake('reclassified.pdf', $batchId);
+        $this->classify($intake, $text);
+        $firstFileId = $intake->library_file_id;
+        $this->assertNotNull($firstFileId);
+
+        $intake->update(['status' => 'processing']);
+        $this->classify($intake, $text);
+
+        $this->assertSame($firstFileId, $intake->library_file_id);
+        $this->assertSame(2, LibraryFile::count()); // the one invoice filed once + 1 recap — not 2 invoices
+    }
+
     public function test_the_filed_invoice_is_named_and_filed_by_the_bordereaus_own_date_not_todays(): void
     {
         // A document processed well after the bordereau's own date (e.g. a
@@ -237,14 +260,16 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $this->assertStringNotContainsString('25,00', $file->description); // the failed one's amount is never counted
     }
 
-    public function test_retrying_a_previously_failed_sibling_regenerates_the_stale_recap(): void
+    public function test_retrying_a_previously_failed_sibling_of_an_already_recapped_batch_does_not_silently_regenerate(): void
     {
-        // Confirmed live on production: a batch's recap is only ever built
-        // once — every member gets stamped with its file id, even one
-        // excluded for having failed, so the UI can always point back to
-        // the batch's recap. That stale stamp must not block a fresh
-        // regeneration once the failed sibling is retried and succeeds,
-        // or its amount never makes it into the payment authorization.
+        // Deliberate: a batch's recap may already have been acted on
+        // (paid). Silently regenerating it once a failed sibling is later
+        // retried and succeeds would replace its total without anyone
+        // deciding to — risking a double payment on what was already
+        // settled. Folding a late success back in needs an explicit human
+        // decision (not built yet), so for now the existing recap is left
+        // untouched and the retried sibling's amount is not reflected
+        // anywhere — a known, safer gap, not a fix.
         $batchId = (string) Str::uuid();
         $badText = <<<'TEXT'
             BORDEREAU D'ADHESIONS VALANT FACTURE
@@ -267,8 +292,8 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $this->classify($badIntake, $badText);
         $this->classify($goodIntake, $goodText);
 
-        $staleFileId = $goodIntake->bon_a_payer_file_id;
-        $this->assertNotNull($staleFileId);
+        $existingFileId = $goodIntake->bon_a_payer_file_id;
+        $this->assertNotNull($existingFileId);
 
         $this->travel(1)->day();
 
@@ -284,14 +309,13 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $this->classify($badIntake, $retryText);
 
         $this->assertNotSame('failed', $badIntake->status);
-        $this->assertNotSame($staleFileId, $badIntake->bon_a_payer_file_id);
+        $this->assertSame($existingFileId, $badIntake->bon_a_payer_file_id); // stale stamp, not yet reflected — expected for now
 
         $goodIntake->refresh();
-        $this->assertSame($badIntake->bon_a_payer_file_id, $goodIntake->bon_a_payer_file_id);
+        $this->assertSame($existingFileId, $goodIntake->bon_a_payer_file_id); // untouched
 
-        $file = LibraryFile::find($badIntake->bon_a_payer_file_id);
-        $this->assertStringContainsString('F00444444', $file->description);
-        $this->assertStringContainsString('83,50', $file->description); // 50,00 + 33,50 — the retried sibling's amount is now counted
+        $file = LibraryFile::find($existingFileId);
+        $this->assertStringNotContainsString('F00444444', $file->description); // the retried sibling's amount is not reflected — the known gap
     }
 
     public function test_a_batch_where_every_document_fails_generates_no_recap(): void

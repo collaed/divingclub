@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Models\DocumentIntake;
-use App\Models\LibraryFile;
 use App\Models\LicenceScan;
 use App\Models\User;
 use App\Services\BankReconciliationService;
@@ -272,9 +271,14 @@ class ClassifyDocumentIntake implements ShouldQueue
                 ]),
         ]);
 
-        $libraryFile = app(InsuranceBonAPayerService::class)->fileOriginalBordereau($intake, $result);
-        if ($libraryFile) {
-            $intake->update(['library_file_id' => $libraryFile->id]);
+        // A retry of an intake that already succeeded once (e.g. reclassified
+        // after a later, unrelated fix) must not file a second copy of the
+        // same original invoice into the Library.
+        if (! $intake->library_file_id) {
+            $libraryFile = app(InsuranceBonAPayerService::class)->fileOriginalBordereau($intake, $result);
+            if ($libraryFile) {
+                $intake->update(['library_file_id' => $libraryFile->id]);
+            }
         }
 
         if ($intake->batch_id) {
@@ -301,13 +305,19 @@ class ClassifyDocumentIntake implements ShouldQueue
     /**
      * Once every file in an upload batch has finished processing, recap
      * whichever of them turned out to be insurance bordereaux into one
-     * "Bon à payer" PDF — never twice for the same batch unless a sibling
-     * has changed since the existing recap was generated (the staleness
-     * check below), and never before every sibling intake is past
-     * 'processing' (a job finishing early must not generate a partial recap
-     * of a still-uploading batch). Locking the batch's own rows for the
-     * duration of this check is what keeps two jobs finishing at nearly the
-     * same moment from both generating a PDF.
+     * "Bon à payer" PDF — never twice for the same batch (the
+     * bon_a_payer_file_id check), and never before every sibling intake is
+     * past 'processing' (a job finishing early must not generate a partial
+     * recap of a still-uploading batch). Locking the batch's own rows for
+     * the duration of this check is what keeps two jobs finishing at nearly
+     * the same moment from both generating a PDF.
+     *
+     * Deliberately does not regenerate once a recap already exists, even if
+     * a sibling is later retried and succeeds — a prior recap may already
+     * have been acted on (paid), and silently replacing its total risks a
+     * double payment. Folding a late success back in needs an explicit,
+     * human decision (see the pending bordereau-batch-decision work), not
+     * an automatic regeneration.
      */
     private function maybeFinalizeBatch(string $batchId): void
     {
@@ -317,29 +327,13 @@ class ClassifyDocumentIntake implements ShouldQueue
             if ($batch->contains(fn (DocumentIntake $i): bool => $i->status === 'processing')) {
                 return;
             }
+            if ($batch->contains(fn (DocumentIntake $i): bool => $i->bon_a_payer_file_id !== null)) {
+                return;
+            }
 
             $invoices = $batch->where('detected_type', 'insurance_invoice');
             if ($invoices->isEmpty()) {
                 return;
-            }
-
-            $existingFileId = $batch->firstWhere('bon_a_payer_file_id', '!=', null)?->bon_a_payer_file_id;
-            if ($existingFileId !== null) {
-                $existingFile = LibraryFile::find($existingFileId);
-                // Every batch member gets stamped with the recap's file id,
-                // even one excluded from it (failed/duplicate), so a row in
-                // the UI can always point back to its batch's recap — but
-                // that means a sibling retried after the recap was already
-                // generated carries a stale stamp from before its own
-                // success, not proof it's already reflected in the PDF.
-                // Only a sibling updated after the recap was built is stale.
-                $stale = $existingFile === null || $invoices
-                    ->whereNotIn('status', ['failed', 'duplicate'])
-                    ->contains(fn (DocumentIntake $i): bool => $i->updated_at->gt($existingFile->created_at));
-
-                if (! $stale) {
-                    return;
-                }
             }
 
             $file = app(InsuranceBonAPayerService::class)->generate($invoices);
