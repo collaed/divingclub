@@ -297,12 +297,14 @@
                                     @if(! empty($r['period_unparseable']))
                                         <span class="text-warning">⚠️ {{ __('Could not read the billing period — check manually.') }}</span>
                                     @else
-                                        <span class="{{ $r['licence_expected'] === $r['licence_actual'] ? 'text-success' : 'text-warning' }}">
-                                            {{ $r['licence_expected'] === $r['licence_actual'] ? '✅' : '⚠️' }}
+                                        {{-- Informational only: licence_request_date/brevet_date aren't kept
+                                             per period on the club's own records, so these counts rarely line
+                                             up even for a perfectly normal invoice — not a reliable mismatch
+                                             signal, just a number to glance at. --}}
+                                        <span class="text-muted">
                                             {{ __('Licences: invoice :expected, on file :actual', ['expected' => $r['licence_expected'], 'actual' => $r['licence_actual']]) }}
                                         </span>
-                                        <br><span class="{{ $r['brevet_expected'] === $r['brevet_actual'] ? 'text-success' : 'text-warning' }}">
-                                            {{ $r['brevet_expected'] === $r['brevet_actual'] ? '✅' : '⚠️' }}
+                                        <br><span class="text-muted">
                                             {{ __('Brevets: invoice :expected, on file :actual', ['expected' => $r['brevet_expected'], 'actual' => $r['brevet_actual']]) }}
                                         </span>
                                     @endif
