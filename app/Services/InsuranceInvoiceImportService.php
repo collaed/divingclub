@@ -34,11 +34,15 @@ class InsuranceInvoiceImportService
 
     // `pdftotext -layout` pads every column to its visual width, so a real
     // bordereau's header/row values start well after the line's beginning —
-    // [ \t]* absorbs that padding without letting \s swallow the newline and
-    // anchor on the wrong line.
-    private const HEADER_PATTERN = '/^[ \t]*(F\d+)\s+(\d{2}\/\d{2}\/\d{4})\s+(\d+)\s+([\d\s\x{A0}\x{202F}]+,\d{2})\s*€/mu';
+    // [ \t\f]* absorbs that padding without letting \s swallow the newline
+    // and anchor on the wrong line. \f specifically: a row that happens to
+    // fall right after a page break gets pdftotext's form-feed glued to its
+    // start with no newline in between (no repeated header on page 2
+    // either), which [ \t]* alone didn't absorb — losing exactly one row on
+    // every bordereau long enough to span pages.
+    private const HEADER_PATTERN = '/^[ \t\f]*(F\d+)\s+(\d{2}\/\d{2}\/\d{4})\s+(\d+)\s+([\d\s\x{A0}\x{202F}]+,\d{2})\s*€/mu';
 
-    private const ROW_PATTERN = '/^[ \t]*(\d{2}\/\d{2}\/\d{4})\s+('.self::FORMULE_PATTERN.')\s+([A-Z]-[\dA-Z]+-\d+)\s+(.+?)\s+([\d\s\x{A0}\x{202F}]+,\d{2})\s*€\s*$/mu';
+    private const ROW_PATTERN = '/^[ \t\f]*(\d{2}\/\d{2}\/\d{4})\s+('.self::FORMULE_PATTERN.')\s+([A-Z]-[\dA-Z]+-\d+)\s+(.+?)\s+([\d\s\x{A0}\x{202F}]+,\d{2})\s*€\s*$/mu';
 
     public function __construct(private MembershipRenewalService $renewals) {}
 
