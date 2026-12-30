@@ -98,9 +98,17 @@
         {{ __('⚠ = member not reconciled, or no matching payment found — the amount is still owed to the insurer and is included in the total above.') }}
     </p>
 
-    @php $thumbnailed = collect($documents)->filter(fn (array $d) => $d['thumbnail'] !== null); @endphp
-    @if($thumbnailed->isNotEmpty())
-        @foreach($thumbnailed->chunk(4) as $chunk)
+    @php
+        $thumbCells = collect($documents)->flatMap(function (array $d) {
+            $total = count($d['thumbnails']);
+
+            return collect($d['thumbnails'])->values()->map(fn (string $src, int $i) => [
+                'reference' => $d['reference'], 'page' => $i + 1, 'total' => $total, 'src' => $src,
+            ]);
+        });
+    @endphp
+    @if($thumbCells->isNotEmpty())
+        @foreach($thumbCells->chunk(4) as $chunk)
             <div class="thumb-page">
                 @if($loop->first)
                     <h2>{{ __('Appendix — original bordereaux') }}</h2>
@@ -108,10 +116,10 @@
                 <table class="thumb-grid">
                     @foreach($chunk->chunk(2) as $row)
                         <tr>
-                            @foreach($row as $document)
+                            @foreach($row as $cell)
                                 <td class="thumb-cell">
-                                    <div class="thumb-label">{{ $document['reference'] }}</div>
-                                    <img src="{{ $document['thumbnail'] }}" alt="{{ $document['reference'] }}" width="242" height="340">
+                                    <div class="thumb-label">{{ $cell['reference'] }}@if($cell['total'] > 1) — {{ __('page :page/:total', ['page' => $cell['page'], 'total' => $cell['total']]) }}@endif</div>
+                                    <img src="{{ $cell['src'] }}" alt="{{ $cell['reference'] }}" width="242" height="340">
                                     <div class="thumb-caption">{{ __('Copy for reference — original filed in the Library') }}</div>
                                 </td>
                             @endforeach

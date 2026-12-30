@@ -1825,6 +1825,7 @@
     "By :name": "Par :name",
     "Bordereau :reference": "Bordereau :reference",
     "received :date": "reçu le :date",
+    "page :page/:total": "page :page/:total",
     "Tier": "Formule",
     "Coverage date": "Date d'adhésion",
     "Subtotal": "Sous-total",

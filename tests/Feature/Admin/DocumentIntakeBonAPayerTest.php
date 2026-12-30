@@ -18,6 +18,7 @@ use App\Services\InsuranceBonAPayerService;
 use App\Services\InsuranceInvoiceImportService;
 use App\Services\LedgerStatementImportService;
 use App\Services\PdfTextExtractionService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -125,6 +126,23 @@ class DocumentIntakeBonAPayerTest extends TestCase
         $this->assertSame('bureau', $file->visibility);
         $this->assertStringContainsString('84,50', $file->description); // 25,00 + 59,50
         $this->assertStringStartsWith('Bap assurances optionnelles ', $file->original_name);
+    }
+
+    public function test_the_appendix_renders_every_page_of_a_multi_page_bordereau(): void
+    {
+        if (trim((string) shell_exec('which pdftoppm')) === '') {
+            $this->markTestSkipped('pdftoppm (poppler-utils) is not available in this environment.');
+        }
+
+        Storage::disk('local')->put('document-intake/uploads/multipage.pdf', Pdf::loadHTML(
+            '<html><body><div>Page 1</div><div style="page-break-before: always;">Page 2</div><div style="page-break-before: always;">Page 3</div></body></html>'
+        )->output());
+
+        $method = new \ReflectionMethod(InsuranceBonAPayerService::class, 'renderThumbnails');
+        $thumbnails = $method->invoke(app(InsuranceBonAPayerService::class), 'document-intake/uploads/multipage.pdf');
+
+        $this->assertCount(3, $thumbnails);
+        $this->assertStringStartsWith('data:image/png;base64,', $thumbnails[0]);
     }
 
     public function test_a_matched_bordereau_is_filed_into_the_library_and_linked_from_the_licence(): void

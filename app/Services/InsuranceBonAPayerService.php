@@ -223,7 +223,7 @@ class InsuranceBonAPayerService
                 'date' => $importResult['date'] ?? null,
                 'rows' => array_map(fn (array $r): array => [...$r, 'flagged' => in_array($r['name'], $flagged, true)], $rowDetails),
                 'subtotal' => $subtotal,
-                'thumbnail' => $this->renderThumbnail($intake->file_path),
+                'thumbnails' => $this->renderThumbnails($intake->file_path),
             ];
         }
 
@@ -303,15 +303,18 @@ class InsuranceBonAPayerService
     }
 
     /**
-     * A base64 PNG data URI of the original bordereau's first page, for the
-     * "Bon à payer" PDF's appendix — or null if the file is missing or
+     * Base64 PNG data URIs of every page of the original bordereau, for the
+     * "Bon à payer" PDF's appendix — the treasurer wants to see the whole
+     * document, not just its first page. Empty if the file is missing or
      * poppler-utils (pdftoppm) can't render it, so the appendix simply skips
      * that document rather than failing the whole recap.
+     *
+     * @return array<int, string>
      */
-    private function renderThumbnail(string $filePath): ?string
+    private function renderThumbnails(string $filePath): array
     {
         if (! Storage::disk('local')->exists($filePath)) {
-            return null;
+            return [];
         }
 
         $outDir = tempnam(sys_get_temp_dir(), 'bap_thumb_');
@@ -321,14 +324,18 @@ class InsuranceBonAPayerService
         try {
             $source = escapeshellarg(Storage::disk('local')->path($filePath));
             $prefix = escapeshellarg("{$outDir}/thumb");
-            exec("pdftoppm -png -r 150 -f 1 -l 1 {$source} {$prefix} 2>/dev/null", result_code: $code);
+            exec("pdftoppm -png -r 150 {$source} {$prefix} 2>/dev/null", result_code: $code);
 
             $pages = glob("{$outDir}/thumb*.png");
             if ($code !== 0 || $pages === [] || $pages === false) {
-                return null;
+                return [];
             }
 
-            return 'data:image/png;base64,'.base64_encode(file_get_contents($pages[0]));
+            // pdftoppm pads each page suffix to a consistent digit width, so
+            // a plain string sort always puts them back in page order.
+            sort($pages);
+
+            return array_map(fn (string $p): string => 'data:image/png;base64,'.base64_encode(file_get_contents($p)), $pages);
         } finally {
             @array_map('unlink', glob("{$outDir}/*"));
             @rmdir($outDir);
