@@ -276,6 +276,30 @@ class DocumentIntakeInsuranceInvoiceTest extends TestCase
         $this->assertNotNull($intake->error);
     }
 
+    public function test_a_row_split_across_a_pdftotext_page_break_still_parses(): void
+    {
+        // On a real multi-page bordereau, pdftotext -layout glues a raw form
+        // feed (\f) to the start of whatever row falls right after a page
+        // break, with no repeated header on the next page — found live on a
+        // 21-row bordereau that only parsed 20 rows. [ \t]* alone didn't
+        // absorb that \f, silently dropping exactly one row.
+        $text = <<<TEXT
+            BORDEREAU D'ADHESIONS VALANT FACTURE
+            Numéro du bordereau Date de création Nombre d’adhésions Montant à payer
+            F00999994 25/11/2026 2 50,00 €
+            Date Formule N° licence Licencié(e) Cotisation
+            25/11/2026 Loisir 1 A-99-500001 ROUX Alice 25,00 €
+            LAFONT ASSURANCES S.A.S. - 2, rue Jean Lantier – 75001 PARIS
+            \f25/11/2026 Loisir 1 A-99-500002 ROUX Bernard 25,00 €
+            TEXT;
+
+        $intake = $this->makeIntake();
+        $this->classify($intake, $text);
+
+        $this->assertNotSame('failed', $intake->status);
+        $this->assertCount(2, $intake->import_result['row_details']);
+    }
+
     public function test_upload_rejects_a_non_pdf_file(): void
     {
         Bus::fake();
