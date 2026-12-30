@@ -32,9 +32,13 @@ class InsuranceInvoiceImportService
     /** Longest-first so "Loisir 1 Top" matches before "Loisir 1". */
     private const FORMULE_PATTERN = 'Loisir \d Top|Loisir \d|Aucune';
 
-    private const HEADER_PATTERN = '/^(F\d+)\s+(\d{2}\/\d{2}\/\d{4})\s+(\d+)\s+([\d\s\x{A0}\x{202F}]+,\d{2})\s*€/mu';
+    // `pdftotext -layout` pads every column to its visual width, so a real
+    // bordereau's header/row values start well after the line's beginning —
+    // [ \t]* absorbs that padding without letting \s swallow the newline and
+    // anchor on the wrong line.
+    private const HEADER_PATTERN = '/^[ \t]*(F\d+)\s+(\d{2}\/\d{2}\/\d{4})\s+(\d+)\s+([\d\s\x{A0}\x{202F}]+,\d{2})\s*€/mu';
 
-    private const ROW_PATTERN = '/^(\d{2}\/\d{2}\/\d{4})\s+('.self::FORMULE_PATTERN.')\s+([A-Z]-[\dA-Z]+-\d+)\s+(.+?)\s+([\d\s\x{A0}\x{202F}]+,\d{2})\s*€\s*$/mu';
+    private const ROW_PATTERN = '/^[ \t]*(\d{2}\/\d{2}\/\d{4})\s+('.self::FORMULE_PATTERN.')\s+([A-Z]-[\dA-Z]+-\d+)\s+(.+?)\s+([\d\s\x{A0}\x{202F}]+,\d{2})\s*€\s*$/mu';
 
     public function __construct(private MembershipRenewalService $renewals) {}
 
