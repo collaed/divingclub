@@ -5,6 +5,31 @@ What reached production, newest first. Conventions are in
 
 ## Unreleased
 
+## 2026-12-30 — prod at f0dd3b0f
+
+### New
+- When a bordereau batch finishes with some documents failing and others
+  ready to pay, the bureau is now asked once whether to generate the "Bon à
+  payer" for the ready ones now or hold the whole batch — that choice is
+  remembered, so a later retry of the failed one either joins the original
+  batch's payment (if it was held) or gets its own small follow-up recap
+  referencing the original (if the rest was already paid), instead of its
+  amount silently never being reflected anywhere.
+
+### Fixed
+- A bordereau row split across a page break by the PDF text extractor could
+  be dropped instead of imported.
+- A bordereau retried after already succeeding once no longer risks filing a
+  second copy of the same invoice into the Library.
+- A filed invoice is now named and placed in the Library by the bordereau's
+  own date, not the date it happened to be (re)processed.
+
+### Data changes
+- `bon_a_payer_file_id` stamps that were broadcast to every member of a
+  batch (including ones excluded from that payment authorization, or
+  unrelated document types sharing the same upload) are cleared, keeping
+  only the ones actually included in each generated PDF.
+
 ## 2026-12-30 — prod at 53cc7cf4
 
 ### New
