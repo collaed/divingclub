@@ -23,7 +23,11 @@
         table.thumb-grid { table-layout: fixed; }
         td.thumb-cell { width: 50%; height: 125mm; text-align: center; vertical-align: top; border: 1px solid #ccc; padding: 2mm; box-sizing: border-box; }
         .thumb-cell .thumb-label { font-size: 9px; font-weight: bold; margin-bottom: 2mm; }
-        .thumb-cell img { max-width: 100%; max-height: 100mm; }
+        /* Explicit width/height (not max-*): the source PNG's own pixel size
+           (a full A4 page at 150dpi) reads as a much larger box to DomPDF's
+           page-break calculation than its eventual rendered size, forcing a
+           break before every row — a fixed box sidesteps that entirely. */
+        .thumb-cell img { width: 80mm; height: 113mm; }
         .thumb-cell .thumb-caption { font-size: 7px; color: #888; margin-top: 2mm; }
     </style>
 </head>
